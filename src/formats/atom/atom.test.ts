@@ -51,6 +51,79 @@ describe('toAtom', () => {
     expect(out).toContain('<uri>https://example.com/otnc</uri>')
   })
 
+  const peopleAndCategories: FeedInput = {
+    options: {
+      ...input.options,
+      author: { name: 'Feed author', url: '/about' },
+      contributors: [{ name: 'Feed contributor', url: 'people/editor' }],
+      categories: [{ term: 'news', scheme: '/topics' }],
+    },
+    items: [
+      {
+        ...input.items[0],
+        author: [{ name: 'Item author', url: 'authors/writer' }, { name: 'No URL' }],
+        contributors: [{ name: 'Item contributor', url: '/contributors/reviewer' }],
+        categories: [{ term: 'tech', scheme: 'topics/tech' }, { term: 'plain' }],
+      },
+    ],
+  }
+
+  it('resolves Atom 1.0 feed and entry person URIs against baseUrl', () => {
+    const out = toAtom(peopleAndCategories, { baseUrl: 'https://example.com/blog/' })
+    for (const url of [
+      'https://example.com/about',
+      'https://example.com/blog/people/editor',
+      'https://example.com/blog/authors/writer',
+      'https://example.com/contributors/reviewer',
+    ]) {
+      expect(out).toContain(`<uri>${url}</uri>`)
+    }
+    expect(out.match(/<uri>/g)).toHaveLength(4)
+  })
+
+  it('resolves Atom 1.0 feed and entry category schemes against baseUrl', () => {
+    const out = toAtom(peopleAndCategories, { baseUrl: 'https://example.com/blog/' })
+    expect(out).toContain('term="news" scheme="https://example.com/topics"')
+    expect(out).toContain('term="tech" scheme="https://example.com/blog/topics/tech"')
+    expect(out).toContain('<category term="plain"/>')
+  })
+
+  it('resolves Atom 0.3 feed and entry author URLs against baseUrl', () => {
+    const out = toAtom(peopleAndCategories, {
+      atomVersion: '0.3',
+      baseUrl: 'https://example.com/blog/',
+    })
+    expect(out).toContain('<url>https://example.com/about</url>')
+    expect(out).toContain('<url>https://example.com/blog/authors/writer</url>')
+    expect(out.match(/<url>/g)).toHaveLength(2)
+  })
+
+  it('keeps relative person URLs and category schemes without a baseUrl', () => {
+    const out = toAtom(peopleAndCategories)
+    expect(out).toContain('<uri>/about</uri>')
+    expect(out).toContain('<uri>people/editor</uri>')
+    expect(out).toContain('<uri>authors/writer</uri>')
+    expect(out).toContain('<uri>/contributors/reviewer</uri>')
+    expect(out).toContain('term="news" scheme="/topics"')
+    expect(out).toContain('term="tech" scheme="topics/tech"')
+  })
+
+  it('preserves absolute person URIs and category scheme identifiers with baseUrl', () => {
+    const out = toAtom(
+      {
+        options: {
+          ...input.options,
+          author: { name: 'Author', url: 'https://example.net' },
+          categories: [{ term: 'news', scheme: 'urn:example:topics' }],
+        },
+        items: input.items,
+      },
+      { baseUrl: 'https://example.com/blog/' },
+    )
+    expect(out).toContain('<uri>https://example.net</uri>')
+    expect(out).toContain('term="news" scheme="urn:example:topics"')
+  })
+
   it('escapes text and attributes', () => {
     const out = toAtom({
       ...input,

@@ -34,10 +34,10 @@ export function toAtom10(input: FeedInput, opts: SerializeOptions): string {
     const marker = pagingMarker(options.paging)
     if (marker) feed.push(el(`fh:${marker}`))
   }
-  feed.push(...atomPeople(options.author, options.contributors, 'uri'))
+  feed.push(...atomPeople(options.author, options.contributors, 'uri', base))
   feed.push(tag('generator', options.generator ?? 'hono-feed'))
   if (options.copyright) feed.push(tag('rights', options.copyright))
-  feed.push(...atomCategories(options.categories))
+  feed.push(...atomCategories(options.categories, base))
   // RFC 4287 §4.2.8: icon is a small square, logo a 2:1 image — same roles as RSS <image> and JSON Feed icon/favicon.
   if (options.favicon) feed.push(tag('icon', absolutize(options.favicon, base)))
   if (options.image) feed.push(tag('logo', absolutize(options.image, base)))
@@ -83,8 +83,8 @@ function atomEntry10(item: FeedItem, options: FeedOptions, base?: string): Node 
     ch.push(tag('source', [tag('title', item.source.title), self]))
   }
 
-  ch.push(...atomPeople(item.author, item.contributors, 'uri'))
-  ch.push(...atomCategories(item.categories))
+  ch.push(...atomPeople(item.author, item.contributors, 'uri', base))
+  ch.push(...atomCategories(item.categories, base))
 
   ch.push(...atomEnclosureLinks(item.enclosure, base))
 
