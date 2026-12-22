@@ -154,6 +154,7 @@ interface Negotiation {
   rssVersion: RssVersion | undefined
   atomVersion: AtomVersion | undefined
   jsonFeedVersion: JsonFeedVersion | undefined
+  formatQueried: boolean
   versionQueried: boolean
   base: string
   url: URL
@@ -184,11 +185,15 @@ function resolveNegotiation(c: Context, options: ServeFeedOptions): Negotiation 
 
   let format: FeedFormat
   let negotiated = false
+  let formatQueried = false
   if (explicitFormat) {
     format = explicitFormat
   } else {
     let f: FeedFormat | null = null
-    if (detectFormatFromQuery) f = formatFromQuery(url.searchParams.get(formatQueryParam))
+    if (detectFormatFromQuery) {
+      f = formatFromQuery(url.searchParams.get(formatQueryParam))
+      if (f) formatQueried = true
+    }
     if (!f && detectFromExtension) f = formatFromExtension(url.pathname)
     if (f) {
       format = f
@@ -238,7 +243,17 @@ function resolveNegotiation(c: Context, options: ServeFeedOptions): Negotiation 
     }
   }
 
-  return { format, negotiated, rssVersion, atomVersion, jsonFeedVersion, versionQueried, base, url }
+  return {
+    format,
+    negotiated,
+    rssVersion,
+    atomVersion,
+    jsonFeedVersion,
+    formatQueried,
+    versionQueried,
+    base,
+    url,
+  }
 }
 
 // WebSub §4: a hub and the feed's self URL can be discovered from `Link` headers as well as from the document, which lets a hub find them without parsing the feed.
@@ -267,6 +282,7 @@ function finishServeFeed(
     rssVersion,
     atomVersion,
     jsonFeedVersion,
+    formatQueried,
     versionQueried,
     base,
     url,
@@ -284,7 +300,6 @@ function finishServeFeed(
 
   // Validate with the request-derived feedUrl folded in, so rules that accept it as a fallback (RSS channel <link>, Atom feed id) are satisfiable. Absolutizing against `base` rather than the request origin keeps a relative or internal-only URL out of the document when `baseUrl` is set (e.g. behind a reverse proxy).
   const feedUrl = absolutize(resolved.options.feedUrl, base) ?? new URL(url.pathname, base).href
-  validateInput({ options: { ...resolved.options, feedUrl }, items: resolved.items }, format)
   const serializeOpts = {
     pretty,
     baseUrl: base,
@@ -298,10 +313,11 @@ function finishServeFeed(
 
   let body: string
   try {
+    validateInput({ options: { ...resolved.options, feedUrl }, items: resolved.items }, format)
     body = SERIALIZERS[format](resolved, serializeOpts)
   } catch (err) {
-    // A version picked from the query (rather than pinned in code) can't be generated from this data: that's the requester's fault, not a server bug, so answer 422 instead of letting it bubble up as an uncaught error.
-    if (versionQueried && err instanceof TypeError) {
+    // A format or version picked from the query (rather than pinned in code) can't be generated from this data: that's the requester's fault, not a server bug, so answer 422 instead of letting it bubble up as an uncaught error.
+    if ((formatQueried || versionQueried) && err instanceof TypeError) {
       return c.text(err.message, 422, NO_STORE)
     }
     throw err

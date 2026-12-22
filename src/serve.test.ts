@@ -322,6 +322,111 @@ describe('serveFeed', () => {
       expect(() => serveFeed(c, buildFeed(), { rssVersion: '0.91' })).toThrow(TypeError)
     })
 
+    it('answers 422 when query-selected Atom fails validation (missing author or item link/content), marked no-store', async () => {
+      const rssOnly = new Feed({
+        title: 'example blog',
+        link: 'https://example.com/',
+        updated: new Date('2026-06-29T00:00:00Z'),
+      }).addItem({
+        title: 'post 1',
+        description: 'summary',
+        published: new Date('2026-06-29T00:00:00Z'),
+      })
+
+      const a = new Hono()
+      a.get('/feed', (c) => serveFeed(c, rssOnly, { detectFromQuery: true }))
+
+      const atomDefault = await a.request('/feed?format=atom')
+      expect(atomDefault.status).toBe(422)
+      expect(atomDefault.headers.get('cache-control')).toBe('no-store')
+      expect(await atomDefault.text()).toContain('author')
+
+      const atom03 = await a.request('/feed?format=atom&version=0.3')
+      expect(atom03.status).toBe(422)
+      expect(atom03.headers.get('cache-control')).toBe('no-store')
+
+      const noItemLink = new Feed({
+        title: 'example blog',
+        link: 'https://example.com/',
+        author: { name: 'otnc' },
+      }).addItem({
+        title: 'post 1',
+        id: 'https://example.com/1',
+        published: new Date('2026-06-29T00:00:00Z'),
+      })
+      const a2 = new Hono()
+      a2.get('/feed', (c) => serveFeed(c, noItemLink, { detectFromQuery: true }))
+      const missingLinkRes = await a2.request('/feed?format=atom')
+      expect(missingLinkRes.status).toBe(422)
+      expect(missingLinkRes.headers.get('cache-control')).toBe('no-store')
+      expect(await missingLinkRes.text()).toContain('link')
+    })
+
+    it('answers 422 when query-selected old RSS versions fail item/data requirements, marked no-store', async () => {
+      const noItemLink = new Feed({
+        title: 'example blog',
+        link: 'https://example.com/',
+        language: 'en',
+      }).addItem({
+        title: 'post 1',
+        description: 'summary',
+      })
+      const a = new Hono()
+      a.get('/feed', (c) => serveFeed(c, noItemLink, { detectFromQuery: true }))
+
+      const rss091 = await a.request('/feed?version=0.91')
+      expect(rss091.status).toBe(422)
+      expect(rss091.headers.get('cache-control')).toBe('no-store')
+      expect(await rss091.text()).toContain('RSS 0.91 item requires "link"')
+
+      const rss090 = await a.request('/feed?version=0.90')
+      expect(rss090.status).toBe(422)
+      expect(rss090.headers.get('cache-control')).toBe('no-store')
+      expect(await rss090.text()).toContain('RSS 0.90 item requires "link"')
+    })
+
+    it('answers 422 for query-selected incompatible XML version combinations, and throws when pinned in code', async () => {
+      const a = new Hono()
+      a.get('/feed', (c) =>
+        serveFeed(c, buildFeedWithLanguage(), { detectFromQuery: true, xmlVersion: '1.1' }),
+      )
+
+      // RSS 2.0 + XML 1.1 succeeds by default.
+      const ok = await a.request('/feed')
+      expect(ok.status).toBe(200)
+
+      const atomQuery = await a.request('/feed?format=atom')
+      expect(atomQuery.status).toBe(422)
+      expect(atomQuery.headers.get('cache-control')).toBe('no-store')
+      expect(await atomQuery.text()).toContain('XML 1.0')
+
+      const atomVersionQuery = await a.request('/feed?format=atom&version=1.0')
+      expect(atomVersionQuery.status).toBe(422)
+      expect(atomVersionQuery.headers.get('cache-control')).toBe('no-store')
+
+      const rss090Query = await a.request('/feed?version=0.90')
+      expect(rss090Query.status).toBe(422)
+      expect(rss090Query.headers.get('cache-control')).toBe('no-store')
+      expect(await rss090Query.text()).toContain('XML 1.0')
+
+      const c = {
+        req: { url: 'https://example.com/feed', method: 'GET', header: () => undefined },
+      } as unknown as Parameters<typeof serveFeed>[0]
+      expect(() => serveFeed(c, buildFeed(), { format: 'atom', xmlVersion: '1.1' })).toThrow(
+        TypeError,
+      )
+      expect(() => serveFeed(c, buildFeed(), { rssVersion: '0.90', xmlVersion: '1.1' })).toThrow(
+        TypeError,
+      )
+      expect(() =>
+        serveFeed(
+          c,
+          { options: { title: 't', link: 'https://example.com/' }, items: [] },
+          { format: 'atom' },
+        ),
+      ).toThrow(TypeError)
+    })
+
     it('lets formatQueryParam and versionQueryParam be renamed', async () => {
       const a = new Hono()
       a.get('/feed', (c) =>
