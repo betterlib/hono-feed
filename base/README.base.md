@@ -353,10 +353,11 @@ Prefer the object when its fields cover what you need, since it can't misspell a
 
 ## Extra response headers
 
-Two optional headers cover cases that would otherwise need a wrapper around `serveFeed`. Neither is sent by default:
+`serveFeed` sends `Content-Language` automatically whenever `feed.options.language` is set (on RSS, Atom and JSON Feed responses, and preserved on `304` responses when known). Three options let you control or add extra response headers:
 
+- `contentLanguage` overrides `Content-Language` with a language tag or comma-separated list (e.g. `'en-US'` or `'en, ja'`), or passes `false` to omit the header even when `feed.options.language` is set.
 - `robots` sends `X-Robots-Tag`. `robots: 'noindex'` keeps the feed out of search results, while readers can still fetch it.
-- `contentDisposition` sends `Content-Disposition`. Pass `{ filename: 'feed.xml' }` for `inline; filename="feed.xml"`, add `type: 'attachment'` to make browsers download the feed instead of rendering it, or pass a raw string to send it as-is. A non-ASCII filename also gets an RFC 8187 `filename*`. Control characters in either value throw, so a value taken from user input can't split the header.
+- `contentDisposition` sends `Content-Disposition`. Pass `{ filename: 'feed.xml' }` for `inline; filename="feed.xml"`, add `type: 'attachment'` to make browsers download the feed instead of rendering it, or pass a raw string to send it as-is. A non-ASCII filename also gets an RFC 8187 `filename*`. Invalid language tags or control characters in any of these values throw `TypeError`, so a value taken from user input can't split or corrupt the headers.
 
 ```ts
 serveFeed(c, input, {
@@ -383,10 +384,11 @@ Two options avoid that, and they can be combined:
 
 ## 追加のレスポンスヘッダー
 
-`serveFeed` を自分でラップしなくて済むように、省略可能なヘッダーを 2 つ用意しています。どちらも既定では送りません。
+`serveFeed` は、`feed.options.language` が設定されていると自動で `Content-Language` ヘッダーを送ります (RSS、Atom、JSON Feed のいずれでも送られ、言語が分かっている `304` レスポンスでも維持されます)。次の 3 つのオプションでヘッダーの追加や制御ができます。
 
+- `contentLanguage` は、`Content-Language` を任意の言語タグやカンマ区切りの一覧 (`'en-US'` や `'en, ja'` など)で上書きします。`false` を渡すと、`feed.options.language` が設定されていてもヘッダーを送りません。
 - `robots` は `X-Robots-Tag` を送ります。`robots: 'noindex'` を指定すると、フィードは検索結果に出なくなり、リーダーからは引き続き取得できます。
-- `contentDisposition` は `Content-Disposition` を送ります。`{ filename: 'feed.xml' }` なら `inline; filename="feed.xml"` になります。`type: 'attachment'` を追加すると、ブラウザーで表示せずダウンロードさせます。文字列を渡した場合は、そのまま送ります。ファイル名が ASCII 以外なら、RFC 8187 の `filename*` も付きます。どちらの値も制御文字を含むと例外を投げるので、ユーザー入力から作った値でヘッダーが分割されることはありません。
+- `contentDisposition` は `Content-Disposition` を送ります。`{ filename: 'feed.xml' }` なら `inline; filename="feed.xml"` になります。`type: 'attachment'` を追加すると、ブラウザーで表示せずダウンロードさせます。文字列を渡した場合は、そのまま送ります。ファイル名が ASCII 以外なら、RFC 8187 の `filename*` も付きます。いずれの値も不正な言語タグや制御文字を含むと `TypeError` を投げるので、ユーザー入力から作った値でヘッダーが分割・破損することはありません。
 
 ```ts
 serveFeed(c, input, {
@@ -613,6 +615,7 @@ All options for `serveFeed(c, input, options?)`:
 | `etagFrom` | `() => string \| Promise<string>` | – | Answer `If-None-Match` from a value that is cheap to get, without resolving `input` or serializing (see [Skipping work on a 304](#skipping-work-on-a-304)) |
 | `lastModified` | `boolean` | `true` | Send `Last-Modified` from `feed.updated` |
 | `baseUrl` | `string` | request origin | Base for turning relative URLs into absolute ones |
+| `contentLanguage` | `string \| false` | `feed.options.language` | Override `Content-Language`, or `false` to omit |
 | `pretty` | `boolean` | `false` | Indent the output for readability |
 | `rssVersion` | `RssVersion` | `'2.0'` | Which RSS version / structure to emit |
 | `atomVersion` | `AtomVersion` | `'1.0'` | Which Atom version to emit |
@@ -652,6 +655,7 @@ new Feed({ title: 'Blog', link: 'https://example.com/', absolutizeContent: true 
 | `etagFrom` | `() => string \| Promise<string>` | – | `input` の解決やシリアライズをせずに、低コストで取れる値で `If-None-Match` に答える ([304 で処理を省く](#304-で処理を省く)を参照) |
 | `lastModified` | `boolean` | `true` | `feed.updated` から `Last-Modified` を送る |
 | `baseUrl` | `string` | リクエストの origin | 相対 URL を絶対 URL に変換するときの基準 |
+| `contentLanguage` | `string \| false` | `feed.options.language` | `Content-Language` の上書き、または `false` で省略 |
 | `pretty` | `boolean` | `false` | 出力をインデントして読みやすくする |
 | `rssVersion` | `RssVersion` | `'2.0'` | 出力する RSS のバージョンと構造 |
 | `atomVersion` | `AtomVersion` | `'1.0'` | 出力する Atom のバージョン |

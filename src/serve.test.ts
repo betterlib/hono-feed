@@ -897,3 +897,113 @@ describe('robots and contentDisposition options', () => {
     expect(res.headers.get('x-robots-tag')).toBe('noindex')
   })
 })
+
+describe('Content-Language header', () => {
+  const feedWithLang = (language?: string) =>
+    new Feed({
+      title: 't',
+      link: 'https://example.com/',
+      language,
+      author: { name: 'a' },
+      updated: new Date('2026-06-29T00:00:00Z'),
+    }).addItem({
+      title: 'a',
+      link: 'https://example.com/1',
+      description: 'd',
+      published: new Date('2026-06-29T00:00:00Z'),
+    })
+
+  it('sends Content-Language from feed language across RSS, Atom, and JSON Feed', async () => {
+    const a = new Hono()
+    a.get('/feed', (c) => serveFeed(c, feedWithLang('en-US'), { detectFromQuery: true }))
+
+    for (const format of ['rss', 'atom', 'json'] as const) {
+      const res = await a.request(`https://example.com/feed?format=${format}`)
+      expect(res.status).toBe(200)
+      expect(res.headers.get('content-language')).toBe('en-US')
+    }
+  })
+
+  it('omits Content-Language when language is absent or empty', async () => {
+    const a = new Hono()
+    a.get('/unset', (c) => serveFeed(c, feedWithLang(undefined)))
+    a.get('/empty', (c) => serveFeed(c, feedWithLang('')))
+
+    expect(
+      (await a.request('https://example.com/unset')).headers.get('content-language'),
+    ).toBeNull()
+    expect(
+      (await a.request('https://example.com/empty')).headers.get('content-language'),
+    ).toBeNull()
+  })
+
+  it('keeps Content-Language on HEAD and conditional 304 responses', async () => {
+    const a = new Hono()
+    a.get('/feed', (c) => serveFeed(c, feedWithLang('ja')))
+    a.get('/no-etag', (c) => serveFeed(c, feedWithLang('ja'), { etag: false }))
+
+    const head = await a.request('https://example.com/feed', { method: 'HEAD' })
+    expect(head.status).toBe(200)
+    expect(head.headers.get('content-language')).toBe('ja')
+
+    const first = await a.request('https://example.com/feed')
+    const byEtag = await a.request('https://example.com/feed', {
+      headers: { 'if-none-match': first.headers.get('etag') ?? '' },
+    })
+    expect(byEtag.status).toBe(304)
+    expect(byEtag.headers.get('content-language')).toBe('ja')
+
+    const byDate = await a.request('https://example.com/no-etag', {
+      headers: { 'if-modified-since': 'Wed, 01 Jul 2026 00:00:00 GMT' },
+    })
+    expect(byDate.status).toBe(304)
+    expect(byDate.headers.get('content-language')).toBe('ja')
+  })
+
+  it('supports contentLanguage override and false opt-out, including on etagFrom 304', async () => {
+    const a = new Hono()
+    a.get('/override', (c) =>
+      serveFeed(c, feedWithLang('en'), { contentLanguage: 'en-US, ja', etagFrom: () => 'rev-1' }),
+    )
+    a.get('/optout', (c) => serveFeed(c, feedWithLang('en'), { contentLanguage: false }))
+    a.get('/etag-only', (c) => serveFeed(c, () => feedWithLang('en'), { etagFrom: () => 'rev-2' }))
+
+    const override200 = await a.request('https://example.com/override')
+    expect(override200.headers.get('content-language')).toBe('en-US, ja')
+
+    const override304 = await a.request('https://example.com/override', {
+      headers: { 'if-none-match': 'W/"rev-1"' },
+    })
+    expect(override304.status).toBe(304)
+    expect(override304.headers.get('content-language')).toBe('en-US, ja')
+
+    const optout = await a.request('https://example.com/optout')
+    expect(optout.headers.get('content-language')).toBeNull()
+
+    // On etagFrom 304 without an explicit contentLanguage, input isn't resolved so language isn't known.
+    const etag304 = await a.request('https://example.com/etag-only', {
+      headers: { 'if-none-match': 'W/"rev-2"' },
+    })
+    expect(etag304.status).toBe(304)
+    expect(etag304.headers.get('content-language')).toBeNull()
+
+    const etag200 = await a.request('https://example.com/etag-only')
+    expect(etag200.status).toBe(200)
+    expect(etag200.headers.get('content-language')).toBe('en')
+  })
+
+  it('rejects control characters and invalid language tags instead of corrupting headers', () => {
+    const c = {
+      req: { url: 'https://example.com/feed', method: 'GET', header: () => undefined },
+    } as unknown as Parameters<typeof serveFeed>[0]
+
+    for (const bad of ['en\r\nSet-Cookie: a=b', 'en\nb', 'en; q=0.5', 'en_US', '日本語', '   ']) {
+      expect(() => serveFeed(c, feedWithLang(bad))).toThrow(TypeError)
+    }
+
+    for (const badOpt of ['', 'en\r\nX: y', '*', 'en, ', 'en bad']) {
+      expect(() => extraHeaders({ contentLanguage: badOpt })).toThrow(TypeError)
+      expect(() => serveFeed(c, feedWithLang('en'), { contentLanguage: badOpt })).toThrow(TypeError)
+    }
+  })
+})

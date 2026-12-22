@@ -240,10 +240,11 @@ Prefer the object when its fields cover what you need, since it can't misspell a
 
 ## Extra response headers
 
-Two optional headers cover cases that would otherwise need a wrapper around `serveFeed`. Neither is sent by default:
+`serveFeed` sends `Content-Language` automatically whenever `feed.options.language` is set (on RSS, Atom and JSON Feed responses, and preserved on `304` responses when known). Three options let you control or add extra response headers:
 
+- `contentLanguage` overrides `Content-Language` with a language tag or comma-separated list (e.g. `'en-US'` or `'en, ja'`), or passes `false` to omit the header even when `feed.options.language` is set.
 - `robots` sends `X-Robots-Tag`. `robots: 'noindex'` keeps the feed out of search results, while readers can still fetch it.
-- `contentDisposition` sends `Content-Disposition`. Pass `{ filename: 'feed.xml' }` for `inline; filename="feed.xml"`, add `type: 'attachment'` to make browsers download the feed instead of rendering it, or pass a raw string to send it as-is. A non-ASCII filename also gets an RFC 8187 `filename*`. Control characters in either value throw, so a value taken from user input can't split the header.
+- `contentDisposition` sends `Content-Disposition`. Pass `{ filename: 'feed.xml' }` for `inline; filename="feed.xml"`, add `type: 'attachment'` to make browsers download the feed instead of rendering it, or pass a raw string to send it as-is. A non-ASCII filename also gets an RFC 8187 `filename*`. Invalid language tags or control characters in any of these values throw `TypeError`, so a value taken from user input can't split or corrupt the headers.
 
 ```ts
 serveFeed(c, input, {
@@ -407,6 +408,7 @@ All options for `serveFeed(c, input, options?)`:
 | `etagFrom` | `() => string \| Promise<string>` | – | Answer `If-None-Match` from a value that is cheap to get, without resolving `input` or serializing (see [Skipping work on a 304](#skipping-work-on-a-304)) |
 | `lastModified` | `boolean` | `true` | Send `Last-Modified` from `feed.updated` |
 | `baseUrl` | `string` | request origin | Base for turning relative URLs into absolute ones |
+| `contentLanguage` | `string \| false` | `feed.options.language` | Override `Content-Language`, or `false` to omit |
 | `pretty` | `boolean` | `false` | Indent the output for readability |
 | `rssVersion` | `RssVersion` | `'2.0'` | Which RSS version / structure to emit |
 | `atomVersion` | `AtomVersion` | `'1.0'` | Which Atom version to emit |

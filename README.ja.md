@@ -240,10 +240,11 @@ app.get('/feed', (c) =>
 
 ## 追加のレスポンスヘッダー
 
-`serveFeed` を自分でラップしなくて済むように、省略可能なヘッダーを 2 つ用意しています。どちらも既定では送りません。
+`serveFeed` は、`feed.options.language` が設定されていると自動で `Content-Language` ヘッダーを送ります (RSS、Atom、JSON Feed のいずれでも送られ、言語が分かっている `304` レスポンスでも維持されます)。次の 3 つのオプションでヘッダーの追加や制御ができます。
 
+- `contentLanguage` は、`Content-Language` を任意の言語タグやカンマ区切りの一覧 (`'en-US'` や `'en, ja'` など)で上書きします。`false` を渡すと、`feed.options.language` が設定されていてもヘッダーを送りません。
 - `robots` は `X-Robots-Tag` を送ります。`robots: 'noindex'` を指定すると、フィードは検索結果に出なくなり、リーダーからは引き続き取得できます。
-- `contentDisposition` は `Content-Disposition` を送ります。`{ filename: 'feed.xml' }` なら `inline; filename="feed.xml"` になります。`type: 'attachment'` を追加すると、ブラウザーで表示せずダウンロードさせます。文字列を渡した場合は、そのまま送ります。ファイル名が ASCII 以外なら、RFC 8187 の `filename*` も付きます。どちらの値も制御文字を含むと例外を投げるので、ユーザー入力から作った値でヘッダーが分割されることはありません。
+- `contentDisposition` は `Content-Disposition` を送ります。`{ filename: 'feed.xml' }` なら `inline; filename="feed.xml"` になります。`type: 'attachment'` を追加すると、ブラウザーで表示せずダウンロードさせます。文字列を渡した場合は、そのまま送ります。ファイル名が ASCII 以外なら、RFC 8187 の `filename*` も付きます。いずれの値も不正な言語タグや制御文字を含むと `TypeError` を投げるので、ユーザー入力から作った値でヘッダーが分割・破損することはありません。
 
 ```ts
 serveFeed(c, input, {
@@ -407,6 +408,7 @@ new Feed({ title: 'Blog', link: 'https://example.com/', absolutizeContent: true 
 | `etagFrom` | `() => string \| Promise<string>` | – | `input` の解決やシリアライズをせずに、低コストで取れる値で `If-None-Match` に答える ([304 で処理を省く](#304-で処理を省く)を参照) |
 | `lastModified` | `boolean` | `true` | `feed.updated` から `Last-Modified` を送る |
 | `baseUrl` | `string` | リクエストの origin | 相対 URL を絶対 URL に変換するときの基準 |
+| `contentLanguage` | `string \| false` | `feed.options.language` | `Content-Language` の上書き、または `false` で省略 |
 | `pretty` | `boolean` | `false` | 出力をインデントして読みやすくする |
 | `rssVersion` | `RssVersion` | `'2.0'` | 出力する RSS のバージョンと構造 |
 | `atomVersion` | `AtomVersion` | `'1.0'` | 出力する Atom のバージョン |

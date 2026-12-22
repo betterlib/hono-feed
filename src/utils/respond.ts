@@ -10,10 +10,38 @@ const ENCODER = new TextEncoder()
 
 export const DEFAULT_CACHE_CONTROL = 'public, max-age=3600'
 
+const LANGUAGE_TAG = /^[A-Za-z]{1,8}(?:-[A-Za-z0-9]{1,8})*$/
+
 function assertHeaderSafe(name: string, value: string): void {
   if (hasControlCharacter(value)) {
     throw new TypeError(`hono-feed: ${name} must not contain control characters`)
   }
+}
+
+/** Validate a BCP 47 language tag (or comma-separated list of tags for `Content-Language`). */
+export function contentLanguageValue(
+  value: string,
+  label = 'contentLanguage',
+  allowList = true,
+): string {
+  assertHeaderSafe(label, value)
+  const parts = allowList ? value.split(',') : [value]
+  const tags = parts.map((part) => part.trim())
+  if (tags.length === 0 || tags.some((tag) => !LANGUAGE_TAG.test(tag))) {
+    throw new TypeError(`hono-feed: ${label} must be a valid language tag`)
+  }
+  return tags.join(', ')
+}
+
+/** Resolve the `Content-Language` header value from `ServeFeedOptions.contentLanguage` and `feed.options.language`. */
+export function resolveContentLanguage(
+  option: string | false | undefined,
+  feedLanguage?: string,
+): string | undefined {
+  if (option === false) return undefined
+  if (typeof option === 'string') return contentLanguageValue(option, 'contentLanguage', true)
+  if (!feedLanguage) return undefined
+  return contentLanguageValue(feedLanguage, 'feed.language', false)
 }
 
 /** `Content-Disposition` value; a non-ASCII name gets an ASCII fallback plus an RFC 8187 `filename*`. */
@@ -30,10 +58,11 @@ export function contentDispositionValue(value: string | ContentDispositionOption
   return parts.join('; ')
 }
 
-/** Headers contributed by the `robots` and `contentDisposition` serve options. */
+/** Headers contributed by the `robots`, `contentDisposition` and `contentLanguage` serve options. */
 export function extraHeaders(options: {
   robots?: string
   contentDisposition?: string | ContentDispositionOptions
+  contentLanguage?: string | false
 }): Record<string, string> {
   const headers: Record<string, string> = {}
   if (options.robots) {
@@ -42,6 +71,13 @@ export function extraHeaders(options: {
   }
   if (options.contentDisposition) {
     headers['Content-Disposition'] = contentDispositionValue(options.contentDisposition)
+  }
+  if (typeof options.contentLanguage === 'string') {
+    headers['Content-Language'] = contentLanguageValue(
+      options.contentLanguage,
+      'contentLanguage',
+      true,
+    )
   }
   return headers
 }
@@ -116,6 +152,8 @@ export interface RespondOptions {
   vary?: boolean
   /** A ready `Link` header value. */
   link?: string
+  /** A ready `Content-Language` header value. */
+  contentLanguage?: string
   /** Additional ready headers (see `extraHeaders`). */
   extraHeaders?: Record<string, string>
 }
@@ -127,6 +165,7 @@ export function respond(c: Context, body: string, options: RespondOptions): Resp
   if (cacheControl) headers['Cache-Control'] = cacheControl
   if (options.vary) headers.Vary = 'Accept'
   if (options.link) headers.Link = options.link
+  if (options.contentLanguage) headers['Content-Language'] = options.contentLanguage
   Object.assign(headers, options.extraHeaders)
 
   // etagFrom already gave us the canonical tag; don't also hash the body.
