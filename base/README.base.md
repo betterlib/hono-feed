@@ -681,6 +681,8 @@ The defaults, **RSS 2.0**, **Atom 1.0** and **JSON Feed 1.1**, are the current r
 :::kiritan{locale=en}
 If you need an older version, note that **RSS comes in two families.** `0.91` through `0.94` and `2.0` share the familiar `<rss version="…">` shape. The RDF family is a different document: `0.90` is Netscape's original "RDF Site Summary", `1.0` adds the Dublin Core and content modules, and `1.1` uses a `<Channel>` root. RSS 1.0 and 1.1 are **supported, not deprecated**; use them when a consumer specifically wants RDF.
 
+The supported format and version lists are also exported as readonly runtime constants (`FEED_FORMATS`, `RSS_VERSIONS`, `ATOM_VERSIONS` and `JSON_FEED_VERSIONS` from `hono-feed`, plus each version list from `hono-feed/rss`, `hono-feed/atom` and `hono-feed/json`) for building format pickers, validating query parameters or generating discovery links.
+
 > [!WARNING]
 > **RSS 0.9x, Atom 0.3 and JSON Feed 1.0 are deprecated.** They still produce valid output, but each logs a coded `DeprecationWarning` once (`HONOFEED_DEP000N`; see [HONOFEED_DEP.md](HONOFEED_DEP.md) for the list), through `process.emitWarning` on Node.js or `console.warn` on edge runtimes. To silence it, set `suppressDeprecationWarnings: true` or the `HONO_FEED_NO_DEPRECATION` environment variable, or run Node.js with `--no-deprecation`.
 
@@ -690,6 +692,8 @@ In RSS 2.0, the `podcast` field on `FeedOptions` (feed level) and `FeedItem` (ep
 :::
 :::kiritan{locale=ja}
 古いバージョンを使う場合は、**RSS に 2 つの系統がある**ことに注意してください。`0.91` から `0.94` と `2.0` は、おなじみの `<rss version="…">` という形です。RDF 系統はまったく別の形のドキュメントです。`0.90` は Netscape による最初の "RDF Site Summary"、`1.0` は Dublin Core とコンテンツのモジュールを加えたもの、`1.1` は `<Channel>` をルートにしたものです。RSS 1.0 と 1.1 は**サポート対象で、非推奨ではありません**。RDF 形式を求める利用者がいる場合に使ってください。
+
+サポートされているフォーマットとバージョンの一覧は、読み取り専用の定数としてもエクスポートされています (`hono-feed` から `FEED_FORMATS`、`RSS_VERSIONS`、`ATOM_VERSIONS`、`JSON_FEED_VERSIONS`、さらに `hono-feed/rss`・`hono-feed/atom`・`hono-feed/json` から各バージョン一覧)。フォーマット選択 UI の構築、クエリパラメーターの検証、ディスカバリーリンクの生成などに使えます。
 
 > [!WARNING]
 > **RSS 0.9x、Atom 0.3、JSON Feed 1.0 は非推奨です。** 有効な出力は引き続き生成しますが、それぞれコード付きの `DeprecationWarning` (`HONOFEED_DEP000N`。一覧は [HONOFEED_DEP.ja.md](HONOFEED_DEP.ja.md) を参照)を一度だけ出力します。出力には、Node.js では `process.emitWarning`、エッジランタイムでは `console.warn` を使います。警告を止めるには、`suppressDeprecationWarnings: true` を指定するか、環境変数 `HONO_FEED_NO_DEPRECATION` を設定するか、Node.js を `--no-deprecation` で起動します。

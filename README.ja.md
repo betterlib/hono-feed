@@ -427,6 +427,8 @@ new Feed({ title: 'Blog', link: 'https://example.com/', absolutizeContent: true 
 
 古いバージョンを使う場合は、**RSS に 2 つの系統がある**ことに注意してください。`0.91` から `0.94` と `2.0` は、おなじみの `<rss version="…">` という形です。RDF 系統はまったく別の形のドキュメントです。`0.90` は Netscape による最初の "RDF Site Summary"、`1.0` は Dublin Core とコンテンツのモジュールを加えたもの、`1.1` は `<Channel>` をルートにしたものです。RSS 1.0 と 1.1 は**サポート対象で、非推奨ではありません**。RDF 形式を求める利用者がいる場合に使ってください。
 
+サポートされているフォーマットとバージョンの一覧は、読み取り専用の定数としてもエクスポートされています (`hono-feed` から `FEED_FORMATS`、`RSS_VERSIONS`、`ATOM_VERSIONS`、`JSON_FEED_VERSIONS`、さらに `hono-feed/rss`・`hono-feed/atom`・`hono-feed/json` から各バージョン一覧)。フォーマット選択 UI の構築、クエリパラメーターの検証、ディスカバリーリンクの生成などに使えます。
+
 > [!WARNING]
 > **RSS 0.9x、Atom 0.3、JSON Feed 1.0 は非推奨です。** 有効な出力は引き続き生成しますが、それぞれコード付きの `DeprecationWarning` (`HONOFEED_DEP000N`。一覧は [HONOFEED\_DEP.ja.md](HONOFEED_DEP.ja.md) を参照)を一度だけ出力します。出力には、Node.js では `process.emitWarning`、エッジランタイムでは `console.warn` を使います。警告を止めるには、`suppressDeprecationWarnings: true` を指定するか、環境変数 `HONO_FEED_NO_DEPRECATION` を設定するか、Node.js を `--no-deprecation` で起動します。
 

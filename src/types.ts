@@ -1,6 +1,6 @@
 // Each `*_VERSIONS`/`FEED_FORMATS` array is the single source of truth for its type: the type is derived from the array below it, so runtime validation (see negotiate.ts) can import the array instead of re-listing the literals and risking drift.
 
-export const FEED_FORMATS = ['rss', 'atom', 'json'] as const
+export const FEED_FORMATS = Object.freeze(['rss', 'atom', 'json'] as const)
 export type FeedFormat = (typeof FEED_FORMATS)[number]
 
 /** Supported XML declaration versions (used by RSS and Atom output). */
@@ -12,15 +12,24 @@ export type XmlVersion = '1.0' | '1.1'
  * - `'0.90'` / `'1.0'` — RDF (`<rdf:RDF>`): Netscape 0.90 and RSS 1.0 (RDF Site Summary)
  * - `'1.1'` — RSS 1.1 (RDF, `<Channel>` in the `purl.org/net/rss1.1#` namespace)
  */
-export const RSS_VERSIONS = ['2.0', '0.94', '0.93', '0.92', '0.91', '1.1', '1.0', '0.90'] as const
+export const RSS_VERSIONS = Object.freeze([
+  '2.0',
+  '0.94',
+  '0.93',
+  '0.92',
+  '0.91',
+  '1.1',
+  '1.0',
+  '0.90',
+] as const)
 export type RssVersion = (typeof RSS_VERSIONS)[number]
 
 /** Supported Atom versions. `'0.3'` is the deprecated predecessor of Atom 1.0. */
-export const ATOM_VERSIONS = ['1.0', '0.3'] as const
+export const ATOM_VERSIONS = Object.freeze(['1.0', '0.3'] as const)
 export type AtomVersion = (typeof ATOM_VERSIONS)[number]
 
 /** Supported JSON Feed versions (mapped to the canonical `version` URL). */
-export const JSON_FEED_VERSIONS = ['1', '1.1'] as const
+export const JSON_FEED_VERSIONS = Object.freeze(['1', '1.1'] as const)
 export type JsonFeedVersion = (typeof JSON_FEED_VERSIONS)[number]
 
 export interface Author {

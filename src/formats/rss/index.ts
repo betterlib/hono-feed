@@ -6,6 +6,8 @@ import { toRSS10 } from './rss10'
 import { toRSS11 } from './rss11'
 import { toRSS090 } from './rss090'
 
+export type { RssVersion } from '../../types'
+export { RSS_VERSIONS } from '../../types'
 export { validateInput } from '../../validate'
 
 // RSS versions superseded by RSS 2.0; selecting one logs a deprecation warning.

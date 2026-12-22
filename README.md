@@ -427,6 +427,8 @@ The defaults, **RSS 2.0**, **Atom 1.0** and **JSON Feed 1.1**, are the current r
 
 If you need an older version, note that **RSS comes in two families.** `0.91` through `0.94` and `2.0` share the familiar `<rss version="…">` shape. The RDF family is a different document: `0.90` is Netscape's original "RDF Site Summary", `1.0` adds the Dublin Core and content modules, and `1.1` uses a `<Channel>` root. RSS 1.0 and 1.1 are **supported, not deprecated**; use them when a consumer specifically wants RDF.
 
+The supported format and version lists are also exported as readonly runtime constants (`FEED_FORMATS`, `RSS_VERSIONS`, `ATOM_VERSIONS` and `JSON_FEED_VERSIONS` from `hono-feed`, plus each version list from `hono-feed/rss`, `hono-feed/atom` and `hono-feed/json`) for building format pickers, validating query parameters or generating discovery links.
+
 > [!WARNING]
 > **RSS 0.9x, Atom 0.3 and JSON Feed 1.0 are deprecated.** They still produce valid output, but each logs a coded `DeprecationWarning` once (`HONOFEED_DEP000N`; see [HONOFEED\_DEP.md](HONOFEED_DEP.md) for the list), through `process.emitWarning` on Node.js or `console.warn` on edge runtimes. To silence it, set `suppressDeprecationWarnings: true` or the `HONO_FEED_NO_DEPRECATION` environment variable, or run Node.js with `--no-deprecation`.
 
