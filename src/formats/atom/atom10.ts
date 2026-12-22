@@ -4,7 +4,14 @@ import { extraLinkNodes } from '../../utils/links'
 import { toList } from '../../utils/list'
 import { pagingMarker, pagingRels } from '../../utils/paging'
 import { absolutize } from '../../utils/url'
-import { el, type Node, specToNode, tag, xmlDocument } from '../../utils/xml'
+import {
+  el,
+  type Node,
+  specToNode,
+  tag,
+  validateCustomNamespaces,
+  xmlDocument,
+} from '../../utils/xml'
 import { hasMedia, MEDIA_NS, mediaItemNodes } from '../media'
 import { atomCategories, atomEnclosureLinks, atomPeople } from './elements'
 import { atomFeedIdentity, requireAtomId } from './identity'
@@ -53,7 +60,7 @@ export function toAtom10(input: FeedInput, opts: SerializeOptions): string {
     'xml:lang': options.language,
     'xmlns:fh': hasFh ? 'http://purl.org/syndication/history/1.0' : undefined,
     'xmlns:media': items.some((item) => hasMedia(item, options)) ? MEDIA_NS : undefined,
-    ...options.customNamespaces,
+    ...validateCustomNamespaces(options.customNamespaces),
   }
   return xmlDocument(el('feed', attrs, feed), { pretty: opts.pretty, version: opts.xmlVersion })
 }

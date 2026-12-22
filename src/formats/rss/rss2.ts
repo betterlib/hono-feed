@@ -4,7 +4,16 @@ import { extraLinkNodes } from '../../utils/links'
 import { toList } from '../../utils/list'
 import { pagingMarker, pagingRels } from '../../utils/paging'
 import { absolutize, isUrl, selfUrl } from '../../utils/url'
-import { cdata, el, type Node, raw, specToNode, tag, xmlDocument } from '../../utils/xml'
+import {
+  cdata,
+  el,
+  type Node,
+  raw,
+  specToNode,
+  tag,
+  validateCustomNamespaces,
+  xmlDocument,
+} from '../../utils/xml'
 import { hasMedia, MEDIA_NS, mediaItemNodes } from '../media'
 import {
   ITUNES_NS,
@@ -50,7 +59,11 @@ export function toRSS2(input: FeedInput, opts: SerializeOptions): string {
 
   const root = el(
     'rss',
-    { version, ...rootNamespaces(options, items, caps), ...options.customNamespaces },
+    {
+      version,
+      ...rootNamespaces(options, items, caps),
+      ...validateCustomNamespaces(options.customNamespaces),
+    },
     [tag('channel', channel)],
   )
   return xmlDocument(root, { pretty: opts.pretty, version: opts.xmlVersion })

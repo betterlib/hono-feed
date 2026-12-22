@@ -181,6 +181,34 @@ describe('toRSS', () => {
     expect(out.indexOf('<itunes:author>')).toBeLessThan(out.indexOf('<item>'))
   })
 
+  it('validates customNamespaces keys/values and lets explicit entries override built-in declarations', () => {
+    expect(() =>
+      toRSS({
+        ...input,
+        options: { ...input.options, customNamespaces: { 'xmlns:bad name': 'urn:x' } },
+      }),
+    ).toThrow(TypeError)
+    expect(() =>
+      toRSS({
+        ...input,
+        options: { ...input.options, customNamespaces: { 'xmlns:xmlns': 'urn:x' } },
+      }),
+    ).toThrow(TypeError)
+    expect(() =>
+      toRSS({
+        ...input,
+        options: { ...input.options, customNamespaces: { 'xmlns:x': '' } },
+      }),
+    ).toThrow(TypeError)
+
+    const overridden = toRSS({
+      ...input,
+      options: { ...input.options, customNamespaces: { 'xmlns:atom': 'urn:custom-atom' } },
+    })
+    expect(overridden).toContain('xmlns:atom="urn:custom-atom"')
+    expect(overridden).not.toContain('http://www.w3.org/2005/Atom')
+  })
+
   it('emits customXml unconditionally even on RSS 0.91 (no built-in gating to opt out of)', () => {
     const out = toRSS(
       { ...input, options: { ...input.options, customXml: [{ name: 'x:extra', text: 'v' }] } },
@@ -657,6 +685,28 @@ describe('toRSS', () => {
     const rss11 = toRSS(withCustom, { rssVersion: '1.1', feedUrl: 'https://example.com/feed' })
     expect(rss11).toContain('xmlns:x="urn:x"')
     expect(rss11).toContain('<x:extra>v</x:extra>')
+
+    for (const rssVersion of ['1.0', '1.1'] as const) {
+      expect(() =>
+        toRSS(
+          {
+            ...input,
+            options: { ...input.options, customNamespaces: { 'xmlns:bad name': 'urn:x' } },
+          },
+          { rssVersion, feedUrl: 'https://example.com/feed' },
+        ),
+      ).toThrow(TypeError)
+
+      const overridden = toRSS(
+        {
+          ...input,
+          options: { ...input.options, customNamespaces: { 'xmlns:dc': 'urn:custom-dc' } },
+        },
+        { rssVersion, feedUrl: 'https://example.com/feed' },
+      )
+      expect(overridden).toContain('xmlns:dc="urn:custom-dc"')
+      expect(overridden).not.toContain('http://purl.org/dc/elements/1.1/')
+    }
   })
 
   it('0.91 requires a per-item <link>, even though later 0.9x/2.0 versions do not', () => {

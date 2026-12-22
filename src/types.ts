@@ -356,7 +356,9 @@ export interface FeedOptions {
    * Extra elements appended after the built-in channel/feed elements (XML formats only) — escape hatch for namespaced modules (iTunes, Media RSS, Dublin Core, …). RDF (RSS 1.0/1.1) and legacy RSS 0.9x accept these unconditionally; there's no built-in gating to opt out of.
    */
   customXml?: XmlElementSpec[]
-  /** Extra `xmlns:*` declarations for the root element, e.g. `{ 'xmlns:itunes': '...' }`. */
+  /**
+   * Extra `xmlns` / `xmlns:*` declarations for the root element, e.g. `{ 'xmlns:itunes': '...' }`. Keys must be `'xmlns'` or `'xmlns:<NCName>'` (respecting the reserved `xml`/`xmlns` prefix rules), values must be non-empty, and explicit entries win over built-in or automatic declarations.
+   */
   customNamespaces?: Record<string, string>
   /**
    * Extra keys merged into the JSON Feed object. Per the JSON Feed spec, custom keys should start with `_`. A built-in key always wins on collision — this can only add, not override.

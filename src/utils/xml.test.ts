@@ -7,6 +7,7 @@ import {
   raw,
   specToNode,
   stripInvalidXmlChars,
+  validateCustomNamespaces,
   xmlDocument,
 } from './xml'
 
@@ -211,5 +212,57 @@ describe('specToNode', () => {
 
   it('validates nested children too', () => {
     expect(() => specToNode({ name: 'parent', children: [{ name: 'a b' }] })).toThrow(TypeError)
+  })
+})
+
+describe('validateCustomNamespaces', () => {
+  it('accepts xmlns, valid xmlns:<NCName> prefixes, and canonical xmlns:xml', () => {
+    expect(
+      validateCustomNamespaces({
+        xmlns: 'urn:default',
+        'xmlns:itunes': 'http://www.itunes.com/dtds/podcast-1.0.dtd',
+        'xmlns:dc-1_0.ext': 'urn:dc',
+        'xmlns:xml': 'http://www.w3.org/XML/1998/namespace',
+      }),
+    ).toBeDefined()
+    expect(validateCustomNamespaces(undefined)).toBeUndefined()
+  })
+
+  it('rejects non-xmlns keys and invalid NCName prefixes', () => {
+    for (const key of [
+      'version',
+      'xml:lang',
+      'xmlns:',
+      'xmlns:bad name',
+      'xmlns:bad"quote',
+      'xmlns:a:b',
+      'xmlns:1abc',
+      'xmlns:a="1" onload',
+    ]) {
+      expect(() => validateCustomNamespaces({ [key]: 'urn:example' })).toThrow(TypeError)
+    }
+  })
+
+  it('rejects reserved xml and xmlns prefix misuse per XML Namespaces 1.0 §3', () => {
+    expect(() => validateCustomNamespaces({ 'xmlns:xmlns': 'urn:anything' })).toThrow(TypeError)
+    expect(() =>
+      validateCustomNamespaces({ 'xmlns:xmlns': 'http://www.w3.org/2000/xmlns/' }),
+    ).toThrow(TypeError)
+    expect(() => validateCustomNamespaces({ 'xmlns:xml': 'urn:wrong' })).toThrow(TypeError)
+    expect(() =>
+      validateCustomNamespaces({ 'xmlns:other': 'http://www.w3.org/XML/1998/namespace' }),
+    ).toThrow(TypeError)
+    expect(() =>
+      validateCustomNamespaces({ 'xmlns:other': 'http://www.w3.org/2000/xmlns/' }),
+    ).toThrow(TypeError)
+    expect(() => validateCustomNamespaces({ xmlns: 'http://www.w3.org/2000/xmlns/' })).toThrow(
+      TypeError,
+    )
+  })
+
+  it('rejects empty or whitespace-only namespace URI values', () => {
+    expect(() => validateCustomNamespaces({ 'xmlns:x': '' })).toThrow(TypeError)
+    expect(() => validateCustomNamespaces({ 'xmlns:x': '   ' })).toThrow(TypeError)
+    expect(() => validateCustomNamespaces({ xmlns: '' })).toThrow(TypeError)
   })
 })
