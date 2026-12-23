@@ -27,12 +27,13 @@ async function checkAndLabelConflict({
   if (mergeable === null) return
 
   const hasConflict = mergeable === false
-  const current = await github.rest.issues.listLabelsOnIssue({
+  const current = await github.paginate(github.rest.issues.listLabelsOnIssue, {
     owner,
     repo,
     issue_number: pull_number,
+    per_page: 100,
   })
-  const hasLabel = current.data.some((l) => l.name === 'conflict')
+  const hasLabel = current.some((l) => l.name === 'conflict')
 
   if (hasConflict && !hasLabel) {
     await github.rest.issues.addLabels({
