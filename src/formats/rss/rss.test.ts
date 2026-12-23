@@ -427,6 +427,30 @@ describe('toRSS', () => {
     expect(toRSS(withSource, { rssVersion: '0.92' })).not.toContain('<source')
   })
 
+  it('ignores Atom-only source id and updated in RSS 2.0', () => {
+    const withAtomSource: FeedInput = {
+      options: { title: 't', link: 'https://example.com/', language: 'en' },
+      items: [
+        {
+          title: 'a',
+          link: 'https://example.com/1',
+          source: {
+            title: 'Original & Co',
+            url: 'https://example.com/original.xml',
+            id: 'urn:uuid:original-feed',
+            updated: new Date('2026-12-01T12:00:00.000Z'),
+          },
+        },
+      ],
+    }
+    const out = toRSS(withAtomSource)
+    expect(out).toContain(
+      '<source url="https://example.com/original.xml">Original &amp; Co</source>',
+    )
+    expect(out).not.toContain('urn:uuid:original-feed')
+    expect(out).not.toContain('2026-12-01T12:00:00.000Z')
+  })
+
   it('honours xmlVersion and rssVersion', () => {
     const out = toRSS(input, { xmlVersion: '1.1', rssVersion: '0.92' })
     expect(out.startsWith('<?xml version="1.1" encoding="utf-8"?>')).toBe(true)
