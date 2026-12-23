@@ -30,6 +30,7 @@ export type {
   PodcastChapters,
   PodcastEpisode,
   PodcastFunding,
+  PodcastImage,
   PodcastImages,
   PodcastLicense,
   PodcastLocation,

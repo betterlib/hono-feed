@@ -120,7 +120,30 @@ export interface PodcastLocation {
   osm?: string
 }
 
-/** `podcast:images` (Podcasting 2.0) — responsive artwork as an HTML `srcset`-style string. */
+/**
+ * `podcast:image` (Podcasting 2.0) — one artwork image. Repeat it for other sizes, aspect ratios or purposes. Apps assume a square image when neither `aspectRatio` nor `purpose` is set.
+ */
+export interface PodcastImage {
+  href: string
+  /** Text alternative for the image. */
+  alt?: string
+  /** Emitted as `aspect-ratio`, in CSS syntax, e.g. `'1/1'` or `'16/9'`. */
+  aspectRatio?: string
+  /** Width in pixels. */
+  width?: number
+  /** Height in pixels. */
+  height?: number
+  /** MIME type, for anything other than a common image format, e.g. `'video/mp4'`. */
+  type?: string
+  /** Space-separated usage tokens, e.g. `'artwork social'`. */
+  purpose?: string
+}
+
+/**
+ * `podcast:images` (Podcasting 2.0) — responsive artwork as an HTML `srcset`-style string.
+ *
+ * @deprecated The namespace replaced this element with `podcast:image`; use `PodcastImage`.
+ */
 export interface PodcastImages {
   /** e.g. `'https://x.test/a-320.jpg 320w, https://x.test/a-640.jpg 640w'`. */
   srcset: string
@@ -227,7 +250,13 @@ export interface FeedPodcast {
   medium?: 'podcast' | 'music' | 'video' | 'film' | 'audiobook' | 'newsletter' | 'blog'
   /** `podcast:location`. */
   location?: PodcastLocation
-  /** `podcast:images`. */
+  /** `podcast:image` — one element per entry. Named apart from `image`, which is `itunes:image`. */
+  podcastImage?: PodcastImage | PodcastImage[]
+  /**
+   * `podcast:images`.
+   *
+   * @deprecated Use `podcastImage`. Setting this logs `HONOFEED_DEP0004`.
+   */
   images?: PodcastImages
   /** `podcast:trailer` — one element per entry. */
   trailer?: PodcastTrailer[]
@@ -263,7 +292,13 @@ export interface ItemPodcast {
   license?: PodcastLicense
   /** `podcast:location`. */
   location?: PodcastLocation
-  /** `podcast:images`. */
+  /** `podcast:image` — one element per entry. Named apart from `image`, which is `itunes:image`. */
+  podcastImage?: PodcastImage | PodcastImage[]
+  /**
+   * `podcast:images`.
+   *
+   * @deprecated Use `podcastImage`. Setting this logs `HONOFEED_DEP0004`.
+   */
   images?: PodcastImages
   /** `podcast:socialInteract` — one element per entry. */
   socialInteract?: PodcastSocialInteract[]
@@ -514,7 +549,7 @@ export interface SerializeOptions {
   atomVersion?: AtomVersion
   /** JSON Feed version. Default '1.1'. */
   jsonFeedVersion?: JsonFeedVersion
-  /** Do not emit deprecation warnings for deprecated versions. Default false. */
+  /** Do not emit deprecation warnings for deprecated versions and options. Default false. */
   suppressDeprecationWarnings?: boolean
 }
 
@@ -585,7 +620,7 @@ export interface ServeFeedOptions {
   atomVersion?: AtomVersion
   /** JSON Feed version. Default '1.1'. */
   jsonFeedVersion?: JsonFeedVersion
-  /** Do not emit deprecation warnings for deprecated versions. Default false. */
+  /** Do not emit deprecation warnings for deprecated versions and options. Default false. */
   suppressDeprecationWarnings?: boolean
   /**
    * A validator resolvable *before* the feed input exists — a content revision, a `max(updated_at)` scalar, … — checked against `If-None-Match` ahead of resolving `input` or serializing anything, so a match answers 304 without either. Only `If-None-Match` is checked this early (there's no `updated` date yet for `If-Modified-Since`); per RFC 9110 §13.1.3 a request carrying `If-None-Match` ignores `If-Modified-Since` anyway, so this still covers the common revalidation case.

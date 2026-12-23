@@ -1,8 +1,10 @@
 import type {
   Enclosure,
+  FeedInput,
   FeedItem,
   FeedOptions,
   ItemPodcast,
+  PodcastImage,
   PodcastImages,
   PodcastLicense,
   PodcastLocation,
@@ -43,6 +45,7 @@ function hasPodcastNsFeedFields(p: NonNullable<FeedOptions['podcast']>): boolean
     p.license !== undefined ||
     p.medium !== undefined ||
     p.location !== undefined ||
+    toList(p.podcastImage).length > 0 ||
     p.images !== undefined ||
     (p.trailer?.length ?? 0) > 0 ||
     (p.socialInteract?.length ?? 0) > 0
@@ -70,6 +73,7 @@ function hasPodcastNsItemFields(p: ItemPodcast): boolean {
     (p.person?.length ?? 0) > 0 ||
     p.license !== undefined ||
     p.location !== undefined ||
+    toList(p.podcastImage).length > 0 ||
     p.images !== undefined ||
     (p.socialInteract?.length ?? 0) > 0 ||
     p.podcastSeason !== undefined ||
@@ -83,6 +87,7 @@ function sharedPodcastNodes(
     person?: PodcastPerson[]
     license?: PodcastLicense
     location?: PodcastLocation
+    podcastImage?: PodcastImage | PodcastImage[]
     images?: PodcastImages
     socialInteract?: PodcastSocialInteract[]
   },
@@ -111,6 +116,19 @@ function sharedPodcastNodes(
   if (p.location) {
     nodes.push(
       el('podcast:location', { geo: p.location.geo, osm: p.location.osm }, p.location.name),
+    )
+  }
+  for (const image of toList(p.podcastImage)) {
+    nodes.push(
+      el('podcast:image', {
+        href: absolutize(image.href, base),
+        alt: image.alt,
+        'aspect-ratio': image.aspectRatio,
+        width: image.width,
+        height: image.height,
+        type: image.type,
+        purpose: image.purpose,
+      }),
     )
   }
   if (p.images) nodes.push(el('podcast:images', { srcset: p.images.srcset }))
@@ -156,6 +174,14 @@ function itunesDuration(
   enclosure: Enclosure | undefined,
 ): number | undefined {
   return podcast?.duration ?? enclosure?.duration
+}
+
+/** Whether the deprecated `podcast.images` is set on the feed or any item. */
+export function usesPodcastImages({ options, items }: FeedInput): boolean {
+  return (
+    options.podcast?.images !== undefined ||
+    items.some((item) => item.podcast?.images !== undefined)
+  )
 }
 
 /** Build the channel-level podcast elements (iTunes + Podcasting 2.0). RSS 2.0 only. */
