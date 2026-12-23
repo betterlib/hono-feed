@@ -34,10 +34,11 @@ pnpm install --frozen-lockfile
 | `pnpm test` | Run the tests once with vitest (`pnpm test:watch` to keep them running) |
 | `pnpm test:coverage` | Run the tests with a coverage report (prints the path to the HTML report when done) |
 | `pnpm typecheck` | Type-check with `tsc --noEmit` |
-| `pnpm check` | Lint, format and organize imports, writing the fixes (Biome) |
-| `pnpm run ci` | The same checks without writing — what CI runs |
+| `pnpm check` | Lint, format and organize imports, writing the fixes (Biome), then type-check |
+| `pnpm run ci` | The same Biome checks without writing — what CI runs |
 | `pnpm build:docs` | Regenerate the localized docs from `base/*.base.md` (Kiritan) |
 | `pnpm check:docs` | Fail if a generated doc is out of sync with its base file |
+| `pnpm check:package` | Build, then check the package's exports and types and load every entry point |
 
 Before opening a pull request, make sure the full set passes:
 :::
@@ -52,16 +53,17 @@ Before opening a pull request, make sure the full set passes:
 | `pnpm test` | vitest でテストを 1 回実行する (`pnpm test:watch` で実行し続ける) |
 | `pnpm test:coverage` | カバレッジレポート付きでテストを実行する (終了時に HTML レポートのパスを表示する) |
 | `pnpm typecheck` | `tsc --noEmit` で型チェックする |
-| `pnpm check` | リント、フォーマット、import の整理を行い、修正を書き込む (Biome) |
-| `pnpm run ci` | 書き込みなしで同じ検査を行う。CI が実行するもの |
+| `pnpm check` | リント、フォーマット、import の整理を行い、修正を書き込む (Biome)。続けて型チェックもする |
+| `pnpm run ci` | 書き込みなしで同じ Biome の検査を行う。CI が実行するもの |
 | `pnpm build:docs` | `base/*.base.md` から多言語のドキュメントを再生成する (Kiritan) |
 | `pnpm check:docs` | 生成されたドキュメントが base ファイルと食い違っていれば失敗する |
+| `pnpm check:package` | ビルドしたうえで、パッケージの exports と型を検査し、すべてのエントリーポイントを読み込めるか確かめる |
 
 Pull Request を出す前に、すべての検査が通ることを確認してください。
 :::
 
 ```sh
-pnpm run ci && pnpm typecheck && pnpm test && pnpm build && pnpm check:docs
+pnpm run ci && pnpm typecheck && pnpm test && pnpm check:docs && pnpm check:package
 ```
 
 :::kiritan{locale=en}

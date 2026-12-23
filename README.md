@@ -405,8 +405,10 @@ All options for `serveFeed(c, input, options?)`:
 | `cacheControl` | `string \| CacheControlDirectives \| false` | `'public, max-age=3600'` | `Cache-Control` header (see [Cache-Control](#cache-control); `false` to omit) |
 | `etag` | `boolean \| ((body: string) => string)` | `true` | Send an `ETag` and answer `304` on a match: `true` for the built-in weak FNV-1a-64 hash, a function for your own tag (e.g. from a revision you already track), or `false` to omit |
 | `etagFrom` | `() => string \| Promise<string>` | – | Answer `If-None-Match` from a value that is cheap to get, without resolving `input` or serializing (see [Skipping work on a 304](#skipping-work-on-a-304)) |
-| `lastModified` | `boolean` | `true` | Send `Last-Modified` from `feed.updated` |
+| `lastModified` | `boolean` | `true` | Send `Last-Modified` from `feed.updated`, or from the latest item date when it is unset |
 | `baseUrl` | `string` | request origin | Base for turning relative URLs into absolute ones |
+| `robots` | `string` | – | `X-Robots-Tag` header, e.g. `'noindex'` (see [Extra response headers](#extra-response-headers)) |
+| `contentDisposition` | `string \| ContentDispositionOptions` | – | `Content-Disposition` header, e.g. `{ filename: 'feed.xml' }` (see [Extra response headers](#extra-response-headers)) |
 | `pretty` | `boolean` | `false` | Indent the output for readability |
 | `rssVersion` | `RssVersion` | `'2.0'` | Which RSS version / structure to emit |
 | `atomVersion` | `AtomVersion` | `'1.0'` | Which Atom version to emit |

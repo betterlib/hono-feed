@@ -22,15 +22,16 @@ pnpm install --frozen-lockfile
 | `pnpm test` | Run the tests once with vitest (`pnpm test:watch` to keep them running) |
 | `pnpm test:coverage` | Run the tests with a coverage report (prints the path to the HTML report when done) |
 | `pnpm typecheck` | Type-check with `tsc --noEmit` |
-| `pnpm check` | Lint, format and organize imports, writing the fixes (Biome) |
-| `pnpm run ci` | The same checks without writing — what CI runs |
+| `pnpm check` | Lint, format and organize imports, writing the fixes (Biome), then type-check |
+| `pnpm run ci` | The same Biome checks without writing — what CI runs |
 | `pnpm build:docs` | Regenerate the localized docs from `base/*.base.md` (Kiritan) |
 | `pnpm check:docs` | Fail if a generated doc is out of sync with its base file |
+| `pnpm check:package` | Build, then check the package's exports and types and load every entry point |
 
 Before opening a pull request, make sure the full set passes:
 
 ```sh
-pnpm run ci && pnpm typecheck && pnpm test && pnpm build && pnpm check:docs
+pnpm run ci && pnpm typecheck && pnpm test && pnpm check:docs && pnpm check:package
 ```
 
 ## Conventions

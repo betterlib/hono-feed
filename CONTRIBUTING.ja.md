@@ -22,15 +22,16 @@ pnpm install --frozen-lockfile
 | `pnpm test` | vitest でテストを 1 回実行する (`pnpm test:watch` で実行し続ける) |
 | `pnpm test:coverage` | カバレッジレポート付きでテストを実行する (終了時に HTML レポートのパスを表示する) |
 | `pnpm typecheck` | `tsc --noEmit` で型チェックする |
-| `pnpm check` | リント、フォーマット、import の整理を行い、修正を書き込む (Biome) |
-| `pnpm run ci` | 書き込みなしで同じ検査を行う。CI が実行するもの |
+| `pnpm check` | リント、フォーマット、import の整理を行い、修正を書き込む (Biome)。続けて型チェックもする |
+| `pnpm run ci` | 書き込みなしで同じ Biome の検査を行う。CI が実行するもの |
 | `pnpm build:docs` | `base/*.base.md` から多言語のドキュメントを再生成する (Kiritan) |
 | `pnpm check:docs` | 生成されたドキュメントが base ファイルと食い違っていれば失敗する |
+| `pnpm check:package` | ビルドしたうえで、パッケージの exports と型を検査し、すべてのエントリーポイントを読み込めるか確かめる |
 
 Pull Request を出す前に、すべての検査が通ることを確認してください。
 
 ```sh
-pnpm run ci && pnpm typecheck && pnpm test && pnpm build && pnpm check:docs
+pnpm run ci && pnpm typecheck && pnpm test && pnpm check:docs && pnpm check:package
 ```
 
 ## 規約

@@ -561,7 +561,7 @@ export interface ServeFeedOptions {
    * - `false`: no ETag.
    */
   etag?: boolean | ((body: string) => string)
-  /** Emit Last-Modified (from feed.updated). Default true. */
+  /** Emit Last-Modified from `feed.updated`, or from the latest item date when it is unset. Default true. */
   lastModified?: boolean
   /** Base URL for absolutizing relative URLs. Defaults to the request origin. */
   baseUrl?: string

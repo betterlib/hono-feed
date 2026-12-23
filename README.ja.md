@@ -405,8 +405,10 @@ new Feed({ title: 'Blog', link: 'https://example.com/', absolutizeContent: true 
 | `cacheControl` | `string \| CacheControlDirectives \| false` | `'public, max-age=3600'` | `Cache-Control` ヘッダー ([Cache-Control](#cache-control) を参照。`false` で省略) |
 | `etag` | `boolean \| ((body: string) => string)` | `true` | `ETag` を送り、一致したら `304` を返す。`true` は組み込みの弱い FNV-1a-64 ハッシュ、関数は独自のタグ (すでに管理しているリビジョンなど)、`false` は送らない |
 | `etagFrom` | `() => string \| Promise<string>` | – | `input` の解決やシリアライズをせずに、低コストで取れる値で `If-None-Match` に答える ([304 で処理を省く](#304-で処理を省く)を参照) |
-| `lastModified` | `boolean` | `true` | `feed.updated` から `Last-Modified` を送る |
+| `lastModified` | `boolean` | `true` | `feed.updated` から `Last-Modified` を送る。未設定なら記事の最も新しい日付を使う |
 | `baseUrl` | `string` | リクエストの origin | 相対 URL を絶対 URL に変換するときの基準 |
+| `robots` | `string` | – | `X-Robots-Tag` ヘッダー。`'noindex'` など ([追加のレスポンスヘッダー](#追加のレスポンスヘッダー) を参照) |
+| `contentDisposition` | `string \| ContentDispositionOptions` | – | `Content-Disposition` ヘッダー。`{ filename: 'feed.xml' }` など ([追加のレスポンスヘッダー](#追加のレスポンスヘッダー) を参照) |
 | `pretty` | `boolean` | `false` | 出力をインデントして読みやすくする |
 | `rssVersion` | `RssVersion` | `'2.0'` | 出力する RSS のバージョンと構造 |
 | `atomVersion` | `AtomVersion` | `'1.0'` | 出力する Atom のバージョン |
