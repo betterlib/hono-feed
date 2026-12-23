@@ -30,6 +30,7 @@ export type {
   PodcastChapters,
   PodcastEpisode,
   PodcastFunding,
+  PodcastImage,
   PodcastImages,
   PodcastLicense,
   PodcastLocation,
@@ -44,6 +45,12 @@ export type {
   ServeFeedOptions,
   XmlElementSpec,
   XmlVersion,
+} from './types'
+export {
+  ATOM_VERSIONS,
+  FEED_FORMATS,
+  JSON_FEED_VERSIONS,
+  RSS_VERSIONS,
 } from './types'
 export { feedExtensionMap } from './utils/mime'
 export type { Paginated, PaginateOptions } from './utils/paging'

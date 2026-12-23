@@ -1,7 +1,12 @@
 import type { Author, Category, Enclosure } from '../../types'
 import { toList } from '../../utils/list'
-import { absolutize } from '../../utils/url'
+import { absolutize, hasIriScheme } from '../../utils/url'
 import { el, type Node, tag } from '../../utils/xml'
+
+/** Resolve a relative IRI without rewriting an existing absolute identifier. */
+function resolveAtomIri(value: string | undefined, base: string | undefined): string | undefined {
+  return value && hasIriScheme(value) ? value : absolutize(value, base)
+}
 
 /**
  * Atom 0.3 and 1.0 share the same person-construct shape for both `<author>` (RFC 4287 §4.2.1) and `<contributor>` (§4.2.3); only the URL element's name (and the element itself) differs.
@@ -9,11 +14,12 @@ import { el, type Node, tag } from '../../utils/xml'
 function atomAuthorEl(
   a: Author,
   urlTag: 'uri' | 'url',
+  base: string | undefined,
   elementName: 'author' | 'contributor' = 'author',
 ): Node {
   const ch: Node[] = [tag('name', a.name)]
   if (a.email) ch.push(tag('email', a.email))
-  if (a.url) ch.push(tag(urlTag, a.url))
+  if (a.url) ch.push(tag(urlTag, resolveAtomIri(a.url, base)))
   return tag(elementName, ch)
 }
 
@@ -22,17 +28,21 @@ export function atomPeople(
   authors: Author | Author[] | undefined,
   contributors: Author[] | undefined,
   urlTag: 'uri' | 'url',
+  base: string | undefined,
 ): Node[] {
   return [
-    ...toList(authors).map((a) => atomAuthorEl(a, urlTag)),
-    ...(contributors ?? []).map((c) => atomAuthorEl(c, urlTag, 'contributor')),
+    ...toList(authors).map((a) => atomAuthorEl(a, urlTag, base)),
+    ...(contributors ?? []).map((c) => atomAuthorEl(c, urlTag, base, 'contributor')),
   ]
 }
 
 /** One `<category>` per entry (RFC 4287 §4.2.2). */
-export function atomCategories(categories: Category[] | undefined): Node[] {
+export function atomCategories(
+  categories: Category[] | undefined,
+  base: string | undefined,
+): Node[] {
   return (categories ?? []).map((cat) =>
-    el('category', { term: cat.term, scheme: cat.scheme, label: cat.label }),
+    el('category', { term: cat.term, scheme: resolveAtomIri(cat.scheme, base), label: cat.label }),
   )
 }
 

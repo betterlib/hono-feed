@@ -34,10 +34,11 @@ pnpm install --frozen-lockfile
 | `pnpm test` | Run the tests once with vitest (`pnpm test:watch` to keep them running) |
 | `pnpm test:coverage` | Run the tests with a coverage report (prints the path to the HTML report when done) |
 | `pnpm typecheck` | Type-check with `tsc --noEmit` |
-| `pnpm check` | Lint, format and organize imports, writing the fixes (Biome) |
-| `pnpm run ci` | The same checks without writing — what CI runs |
+| `pnpm check` | Lint, format and organize imports, writing the fixes (Biome), then type-check |
+| `pnpm run ci` | The same Biome checks without writing — what CI runs |
 | `pnpm build:docs` | Regenerate the localized docs from `base/*.base.md` (Kiritan) |
 | `pnpm check:docs` | Fail if a generated doc is out of sync with its base file |
+| `pnpm check:package` | Build, then check the package's exports and types and load every entry point |
 
 Before opening a pull request, make sure the full set passes:
 :::
@@ -52,16 +53,17 @@ Before opening a pull request, make sure the full set passes:
 | `pnpm test` | vitest でテストを 1 回実行する (`pnpm test:watch` で実行し続ける) |
 | `pnpm test:coverage` | カバレッジレポート付きでテストを実行する (終了時に HTML レポートのパスを表示する) |
 | `pnpm typecheck` | `tsc --noEmit` で型チェックする |
-| `pnpm check` | リント、フォーマット、import の整理を行い、修正を書き込む (Biome) |
-| `pnpm run ci` | 書き込みなしで同じ検査を行う。CI が実行するもの |
+| `pnpm check` | リント、フォーマット、import の整理を行い、修正を書き込む (Biome)。続けて型チェックもする |
+| `pnpm run ci` | 書き込みなしで同じ Biome の検査を行う。CI が実行するもの |
 | `pnpm build:docs` | `base/*.base.md` から多言語のドキュメントを再生成する (Kiritan) |
 | `pnpm check:docs` | 生成されたドキュメントが base ファイルと食い違っていれば失敗する |
+| `pnpm check:package` | ビルドしたうえで、パッケージの exports と型を検査し、すべてのエントリーポイントを読み込めるか確かめる |
 
 Pull Request を出す前に、すべての検査が通ることを確認してください。
 :::
 
 ```sh
-pnpm run ci && pnpm typecheck && pnpm test && pnpm build && pnpm check:docs
+pnpm run ci && pnpm typecheck && pnpm test && pnpm check:docs && pnpm check:package
 ```
 
 :::kiritan{locale=en}
@@ -91,7 +93,9 @@ Keep each change focused and add tests for any new behaviour. When something is 
 
 ## Releasing (maintainers)
 
-Releasing is one manual step. From the Actions tab, run the `release` workflow (`workflow_dispatch`) and give it a `version` input — either a bump keyword (`patch` / `minor` / `major` / `prerelease`) or an explicit version like `0.2.0`. The workflow runs the checks and build, bumps `package.json`, publishes to npm with provenance, regenerates `CHANGELOG.md` with [git-cliff](https://git-cliff.org) (`cliff.toml`), pushes the version commit and tag, and creates a GitHub Release whose notes are the new changelog section. The changelog is built from [Conventional Commits](https://www.conventionalcommits.org) — `feat`, `fix`, `perf`, `refactor` and `docs` are listed, everything else is left out — so write commit messages in that form, and don't edit `CHANGELOG.md` by hand. It needs an `NPM_TOKEN` secret. The version commit and tag are pushed, and the GitHub Release is created, with the `betterlib-bot` GitHub App token (the `RELEASE_APP_CLIENT_ID` variable and the `RELEASE_APP_PRIVATE_KEY` secret, both set at the organization level), because only that App may bypass the `main` ruleset.
+Releasing is one manual step. From the Actions tab, run the `release` workflow (`workflow_dispatch`) and give it a `version` input — either a bump keyword (`patch` / `minor` / `major` / `prerelease`) or an explicit version like `0.2.0`. The workflow runs the checks and build, bumps `package.json`, publishes to npm with provenance, regenerates `CHANGELOG.md` with [git-cliff](https://git-cliff.org) (`cliff.toml`), pushes the version commit and tag, and creates a GitHub Release whose notes are the new changelog section. The changelog is built from [Conventional Commits](https://www.conventionalcommits.org) — `feat`, `fix`, `perf`, `refactor` and `docs` are listed, everything else is left out, and a release with nothing to list says "No user-facing changes." — so write commit messages in that form, and don't edit `CHANGELOG.md` by hand. Publishing uses npm [trusted publishing](https://docs.npmjs.com/trusted-publishers/) (OIDC), so it needs no npm token. The version commit and tag are pushed, and the GitHub Release is created, with the `betterlib-bot` GitHub App token (the `RELEASE_APP_CLIENT_ID` variable and the `RELEASE_APP_PRIVATE_KEY` secret, both set at the organization level), because only that App may bypass the `main` ruleset.
+
+If a run fails partway, open that run and choose **Re-run failed jobs**. It repeats the release from the same commit and skips whatever is already done: a version that is on npm isn't published again, an existing tag is never moved, and an existing GitHub Release is left alone. Don't start a new run with a bump keyword to recover, because once the version commit is on `main` the keyword selects the next version. A new run with the explicit version works too, unless `main` has moved since the version was published. In that case it stops, because the tag would no longer match the code on npm.
 
 ## License
 
@@ -124,7 +128,9 @@ By contributing, you agree that your contributions are licensed under the [MIT L
 
 ## リリース (メンテナー向け)
 
-リリースの手作業は 1 つだけです。Actions タブから `release` ワークフロー (`workflow_dispatch`)を実行し、`version` 入力を渡します。値は、バージョンを上げるキーワード (`patch` / `minor` / `major` / `prerelease`)か、`0.2.0` のような明示的なバージョンです。ワークフローは検査とビルドを実行し、`package.json` のバージョンを更新して、provenance 付きで npm に公開します。その後、[git-cliff](https://git-cliff.org) (`cliff.toml`)で `CHANGELOG.md` を再生成し、バージョンのコミットとタグを push して、新しい changelog の節をノートにした GitHub Release を作成します。changelog は [Conventional Commits](https://www.conventionalcommits.org) から作られます。一覧に載るのは `feat`、`fix`、`perf`、`refactor`、`docs` で、それ以外は載りません。コミットメッセージはこの形式で書き、`CHANGELOG.md` は手で編集しないでください。`NPM_TOKEN` シークレットが必要です。バージョンのコミットとタグの push、GitHub Release の作成には `main` の ruleset を bypass できる `betterlib-bot` GitHub App のトークン(organization の `RELEASE_APP_CLIENT_ID` 変数と `RELEASE_APP_PRIVATE_KEY` シークレット)を使います。
+リリースの手作業は 1 つだけです。Actions タブから `release` ワークフロー (`workflow_dispatch`)を実行し、`version` 入力を渡します。値は、バージョンを上げるキーワード (`patch` / `minor` / `major` / `prerelease`)か、`0.2.0` のような明示的なバージョンです。ワークフローは検査とビルドを実行し、`package.json` のバージョンを更新して、provenance 付きで npm に公開します。その後、[git-cliff](https://git-cliff.org) (`cliff.toml`)で `CHANGELOG.md` を再生成し、バージョンのコミットとタグを push して、新しい changelog の節をノートにした GitHub Release を作成します。changelog は [Conventional Commits](https://www.conventionalcommits.org) から作られます。一覧に載るのは `feat`、`fix`、`perf`、`refactor`、`docs` で、それ以外は載りません。載せるものがないリリースには「No user-facing changes.」と書かれます。コミットメッセージはこの形式で書き、`CHANGELOG.md` は手で編集しないでください。npm への公開には [trusted publishing](https://docs.npmjs.com/trusted-publishers/) (OIDC)を使うので、npm のトークンは不要です。バージョンのコミットとタグの push、GitHub Release の作成には `main` の ruleset を bypass できる `betterlib-bot` GitHub App のトークン(organization の `RELEASE_APP_CLIENT_ID` 変数と `RELEASE_APP_PRIVATE_KEY` シークレット)を使います。
+
+実行が途中で失敗したときは、その実行を開いて **Re-run failed jobs** を選びます。同じコミットからリリースをやり直し、済んでいる処理は飛ばします。npm に公開済みのバージョンは再び公開せず、既存のタグは動かさず、既存の GitHub Release にも触れません。復旧のために、バージョンを上げるキーワードで新しく実行しないでください。バージョンのコミットが `main` に入ったあとでは、キーワードが次のバージョンを指すためです。明示的なバージョンで新しく実行しても復旧できますが、公開後に `main` が進んでいる場合は停止します。タグが npm 上のコードと一致しなくなるためです。
 
 ## ライセンス
 

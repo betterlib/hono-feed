@@ -80,11 +80,60 @@ export function tag(name: string, children?: Node[] | Node): ElNode {
 
 // A pragmatic ASCII subset of the XML `Name` production, with one optional namespace-prefix colon. Names are structural and never escaped by `el()`, so `<`/`>`/whitespace must be rejected.
 const XML_NAME = /^[A-Za-z_][\w.-]*(?::[A-Za-z_][\w.-]*)?$/
+// A pragmatic ASCII subset of XML `NCName` (no colon): a namespace prefix cannot itself contain `:`.
+const XML_NCNAME = /^[A-Za-z_][\w.-]*$/
+const XML_RESERVED_URI = 'http://www.w3.org/XML/1998/namespace'
+const XMLNS_RESERVED_URI = 'http://www.w3.org/2000/xmlns/'
 
 function assertXmlName(name: string, what: string): void {
   if (!XML_NAME.test(name)) {
     throw new TypeError(`hono-feed: invalid XML ${what}: ${JSON.stringify(name)}`)
   }
+}
+
+/**
+ * Validate `customNamespaces` entries before spreading them onto a root element. Keys must be `'xmlns'` or `'xmlns:<NCName>'` (respecting the reserved `xml`/`xmlns` prefix rules of Namespaces in XML 1.0 §3), and values must be non-empty strings.
+ */
+export function validateCustomNamespaces(
+  namespaces?: Record<string, string>,
+): Record<string, string> | undefined {
+  if (!namespaces) return undefined
+  for (const [key, value] of Object.entries(namespaces)) {
+    if (key !== 'xmlns') {
+      if (!key.startsWith('xmlns:')) {
+        throw new TypeError(
+          `hono-feed: invalid customNamespaces key ${JSON.stringify(key)} — expected "xmlns" or "xmlns:<prefix>"`,
+        )
+      }
+      const prefix = key.slice(6)
+      if (!XML_NCNAME.test(prefix)) {
+        throw new TypeError(`hono-feed: invalid customNamespaces prefix in ${JSON.stringify(key)}`)
+      }
+      if (prefix === 'xmlns') {
+        throw new TypeError(
+          'hono-feed: customNamespaces must not declare the reserved "xmlns" prefix',
+        )
+      }
+    }
+
+    if (typeof value !== 'string' || value.trim().length === 0) {
+      throw new TypeError(
+        `hono-feed: customNamespaces[${JSON.stringify(key)}] must be a non-empty namespace URI`,
+      )
+    }
+
+    if (key === 'xmlns:xml' && value !== XML_RESERVED_URI) {
+      throw new TypeError(
+        `hono-feed: customNamespaces["xmlns:xml"] may only bind to ${XML_RESERVED_URI}`,
+      )
+    }
+    if (key !== 'xmlns:xml' && (value === XML_RESERVED_URI || value === XMLNS_RESERVED_URI)) {
+      throw new TypeError(
+        `hono-feed: customNamespaces[${JSON.stringify(key)}] must not bind to reserved namespace URI ${value}`,
+      )
+    }
+  }
+  return namespaces
 }
 
 /**

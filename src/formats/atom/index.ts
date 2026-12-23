@@ -4,6 +4,8 @@ import { withAbsoluteContent } from '../content'
 import { toAtom03 } from './atom03'
 import { toAtom10 } from './atom10'
 
+export type { AtomVersion } from '../../types'
+export { ATOM_VERSIONS } from '../../types'
 export { validateInput } from '../../validate'
 
 /** Serialize the neutral model to Atom. `atomVersion` '0.3' emits the deprecated 0.3. */

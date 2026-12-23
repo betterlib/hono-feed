@@ -47,6 +47,50 @@ describe('validateInput', () => {
     expect(() => validateInput(bad, 'rss')).toThrow(/feed\.published.*valid Date/)
   })
 
+  it('rejects an invalid podcast trailer pubDate', () => {
+    const bad: FeedInput = {
+      options: {
+        title: 't',
+        link: 'https://example.com/',
+        podcast: {
+          trailer: [
+            {
+              title: 'Trailer',
+              url: 'https://example.com/trailer.mp3',
+              pubDate: new Date('nope'),
+            },
+          ],
+        },
+      },
+      items: [],
+    }
+
+    expect(() => validateInput(bad, 'rss')).toThrow(
+      /feed\.podcast\.trailer\[0\]\.pubDate.*valid Date/,
+    )
+  })
+
+  it('accepts a valid podcast trailer pubDate', () => {
+    const good: FeedInput = {
+      options: {
+        title: 't',
+        link: 'https://example.com/',
+        podcast: {
+          trailer: [
+            {
+              title: 'Trailer',
+              url: 'https://example.com/trailer.mp3',
+              pubDate: new Date('2026-06-29T00:00:00Z'),
+            },
+          ],
+        },
+      },
+      items: [],
+    }
+
+    expect(() => validateInput(good, 'rss')).not.toThrow()
+  })
+
   it('requires link or feedUrl for RSS (channel <link> is mandatory)', () => {
     expect(() => validateInput({ options: { title: 't' }, items: [] }, 'rss')).toThrow(
       /RSS feed requires "link"/,
@@ -303,6 +347,43 @@ describe('validateInput', () => {
     ).not.toThrow()
   })
 
+  it('validates optional Atom source id and updated', () => {
+    const withSource = (source: {
+      title: string
+      url: string
+      id?: string
+      updated?: Date
+    }): FeedInput => ({
+      options: { title: 't', link: 'https://example.com/', author: { name: 'a' } },
+      items: [
+        {
+          title: 'a',
+          link: 'https://example.com/1',
+          updated: new Date('2026-12-01T00:00:00Z'),
+          source,
+        },
+      ],
+    })
+    const base = { title: 'T', url: 'https://o.example/f' }
+    expect(() => validateInput(withSource({ ...base, id: 'relative-id' }), 'atom')).toThrow(
+      /item\[0\] "source.id" must be an absolute IRI/,
+    )
+    expect(() =>
+      validateInput(withSource({ ...base, updated: new Date('invalid') }), 'atom'),
+    ).toThrow(/item\[0\].source.updated must be a valid Date/)
+    expect(() =>
+      validateInput(
+        withSource({
+          ...base,
+          id: 'urn:uuid:original-feed',
+          updated: new Date('2026-12-01T00:00:00Z'),
+        }),
+        'atom',
+      ),
+    ).not.toThrow()
+    expect(() => validateInput(withSource({ ...base, id: 'relative-id' }), 'rss')).not.toThrow()
+  })
+
   it('requires a url on every enclosure, in every format', () => {
     const withEnclosures = (enclosure: { url: string; type: string }[]): FeedInput => ({
       ...valid,
@@ -318,5 +399,321 @@ describe('validateInput', () => {
     expect(() =>
       validateInput(withEnclosures([{ url: '/a.mp3', type: 'audio/mpeg' }]), 'rss'),
     ).not.toThrow()
+  })
+
+  describe('numeric field validation', () => {
+    const baseTrailer = {
+      title: 'Trailer',
+      url: 'https://example.com/trailer.mp3',
+      pubDate: new Date('2026-06-29T00:00:00Z'),
+    }
+
+    const integerCases: Array<{
+      name: string
+      pattern: RegExp
+      build: (value: number) => FeedInput
+    }> = [
+      {
+        name: 'feed.links[].length',
+        pattern: /feed\.links\[0\]\.length/,
+        build: (v) => ({
+          ...valid,
+          options: {
+            ...valid.options,
+            links: [{ rel: 'related', href: 'https://a.test', length: v }],
+          },
+        }),
+      },
+      {
+        name: 'item[].links[].length',
+        pattern: /item\[0\]\.links\[0\]\.length/,
+        build: (v) => ({
+          ...valid,
+          items: [
+            { ...valid.items[0], links: [{ rel: 'related', href: 'https://a.test', length: v }] },
+          ],
+        }),
+      },
+      {
+        name: 'enclosure.length',
+        pattern: /item\[0\]\.enclosure\[0\]\.length/,
+        build: (v) => ({
+          ...valid,
+          items: [
+            {
+              ...valid.items[0],
+              enclosure: { url: 'https://a.test/a.mp3', type: 'audio/mpeg', length: v },
+            },
+          ],
+        }),
+      },
+      {
+        name: 'media.thumbnails[].width',
+        pattern: /item\[0\]\.media\.thumbnails\[0\]\.width/,
+        build: (v) => ({
+          ...valid,
+          items: [
+            {
+              ...valid.items[0],
+              media: { thumbnails: [{ url: 'https://a.test/t.jpg', width: v }] },
+            },
+          ],
+        }),
+      },
+      {
+        name: 'media.thumbnails[].height',
+        pattern: /item\[0\]\.media\.thumbnails\[0\]\.height/,
+        build: (v) => ({
+          ...valid,
+          items: [
+            {
+              ...valid.items[0],
+              media: { thumbnails: [{ url: 'https://a.test/t.jpg', height: v }] },
+            },
+          ],
+        }),
+      },
+      {
+        name: 'media.contents[].width',
+        pattern: /item\[0\]\.media\.contents\[0\]\.width/,
+        build: (v) => ({
+          ...valid,
+          items: [
+            { ...valid.items[0], media: { contents: [{ url: 'https://a.test/v.mp4', width: v }] } },
+          ],
+        }),
+      },
+      {
+        name: 'media.contents[].height',
+        pattern: /item\[0\]\.media\.contents\[0\]\.height/,
+        build: (v) => ({
+          ...valid,
+          items: [
+            {
+              ...valid.items[0],
+              media: { contents: [{ url: 'https://a.test/v.mp4', height: v }] },
+            },
+          ],
+        }),
+      },
+      {
+        name: 'media.contents[].fileSize',
+        pattern: /item\[0\]\.media\.contents\[0\]\.fileSize/,
+        build: (v) => ({
+          ...valid,
+          items: [
+            {
+              ...valid.items[0],
+              media: { contents: [{ url: 'https://a.test/v.mp4', fileSize: v }] },
+            },
+          ],
+        }),
+      },
+      {
+        name: 'feed.podcast.trailer[].length',
+        pattern: /feed\.podcast\.trailer\[0\]\.length/,
+        build: (v) => ({
+          ...valid,
+          options: { ...valid.options, podcast: { trailer: [{ ...baseTrailer, length: v }] } },
+        }),
+      },
+      {
+        name: 'feed.podcast.trailer[].season',
+        pattern: /feed\.podcast\.trailer\[0\]\.season/,
+        build: (v) => ({
+          ...valid,
+          options: { ...valid.options, podcast: { trailer: [{ ...baseTrailer, season: v }] } },
+        }),
+      },
+      {
+        name: 'feed.podcast.socialInteract[].priority',
+        pattern: /feed\.podcast\.socialInteract\[0\]\.priority/,
+        build: (v) => ({
+          ...valid,
+          options: {
+            ...valid.options,
+            podcast: { socialInteract: [{ protocol: 'activitypub', priority: v }] },
+          },
+        }),
+      },
+      {
+        name: 'item[].podcast.episode',
+        pattern: /item\[0\]\.podcast\.episode/,
+        build: (v) => ({
+          ...valid,
+          items: [{ ...valid.items[0], podcast: { episode: v } }],
+        }),
+      },
+      {
+        name: 'item[].podcast.season',
+        pattern: /item\[0\]\.podcast\.season/,
+        build: (v) => ({
+          ...valid,
+          items: [{ ...valid.items[0], podcast: { season: v } }],
+        }),
+      },
+      {
+        name: 'item[].podcast.podcastSeason.number',
+        pattern: /item\[0\]\.podcast\.podcastSeason\.number/,
+        build: (v) => ({
+          ...valid,
+          items: [{ ...valid.items[0], podcast: { podcastSeason: { number: v } } }],
+        }),
+      },
+      {
+        name: 'item[].podcast.socialInteract[].priority',
+        pattern: /item\[0\]\.podcast\.socialInteract\[0\]\.priority/,
+        build: (v) => ({
+          ...valid,
+          items: [
+            {
+              ...valid.items[0],
+              podcast: { socialInteract: [{ protocol: 'activitypub', priority: v }] },
+            },
+          ],
+        }),
+      },
+      {
+        name: 'feed.podcast.podcastImage[].width',
+        pattern: /feed\.podcast\.podcastImage\[0\]\.width/,
+        build: (v) => ({
+          ...valid,
+          options: {
+            ...valid.options,
+            podcast: { podcastImage: { href: 'https://a.test/i.jpg', width: v } },
+          },
+        }),
+      },
+      {
+        name: 'feed.podcast.podcastImage[].height',
+        pattern: /feed\.podcast\.podcastImage\[0\]\.height/,
+        build: (v) => ({
+          ...valid,
+          options: {
+            ...valid.options,
+            podcast: { podcastImage: { href: 'https://a.test/i.jpg', height: v } },
+          },
+        }),
+      },
+      {
+        name: 'item[].podcast.podcastImage[].width',
+        pattern: /item\[0\]\.podcast\.podcastImage\[0\]\.width/,
+        build: (v) => ({
+          ...valid,
+          items: [
+            {
+              ...valid.items[0],
+              podcast: { podcastImage: [{ href: 'https://a.test/i.jpg', width: v }] },
+            },
+          ],
+        }),
+      },
+      {
+        name: 'item[].podcast.podcastImage[].height',
+        pattern: /item\[0\]\.podcast\.podcastImage\[0\]\.height/,
+        build: (v) => ({
+          ...valid,
+          items: [
+            {
+              ...valid.items[0],
+              podcast: { podcastImage: [{ href: 'https://a.test/i.jpg', height: v }] },
+            },
+          ],
+        }),
+      },
+    ]
+
+    for (const { name, pattern, build } of integerCases) {
+      it(`rejects invalid integers for ${name} and accepts 0 and positive integers`, () => {
+        for (const bad of [
+          Number.NaN,
+          Number.POSITIVE_INFINITY,
+          Number.NEGATIVE_INFINITY,
+          -1,
+          1.5,
+        ]) {
+          expect(() => validateInput(build(bad), 'rss')).toThrow(pattern)
+        }
+        expect(() => validateInput(build(0), 'rss')).not.toThrow()
+        expect(() => validateInput(build(42), 'rss')).not.toThrow()
+      })
+    }
+
+    const finiteCases: Array<{
+      name: string
+      pattern: RegExp
+      build: (value: number) => FeedInput
+    }> = [
+      {
+        name: 'media.contents[].duration',
+        pattern: /item\[0\]\.media\.contents\[0\]\.duration/,
+        build: (v) => ({
+          ...valid,
+          items: [
+            {
+              ...valid.items[0],
+              media: { contents: [{ url: 'https://a.test/v.mp4', duration: v }] },
+            },
+          ],
+        }),
+      },
+      {
+        name: 'enclosure.duration',
+        pattern: /item\[0\]\.enclosure\[0\]\.duration/,
+        build: (v) => ({
+          ...valid,
+          items: [
+            {
+              ...valid.items[0],
+              enclosure: { url: 'https://a.test/a.mp3', type: 'audio/mpeg', duration: v },
+            },
+          ],
+        }),
+      },
+      {
+        name: 'item[].podcast.duration',
+        pattern: /item\[0\]\.podcast\.duration/,
+        build: (v) => ({
+          ...valid,
+          items: [{ ...valid.items[0], podcast: { duration: v } }],
+        }),
+      },
+      {
+        name: 'item[].podcast.podcastEpisode.number',
+        pattern: /item\[0\]\.podcast\.podcastEpisode\.number/,
+        build: (v) => ({
+          ...valid,
+          items: [{ ...valid.items[0], podcast: { podcastEpisode: { number: v } } }],
+        }),
+      },
+    ]
+
+    for (const { name, pattern, build } of finiteCases) {
+      it(`rejects non-finite and negative values for ${name} while allowing decimals`, () => {
+        for (const bad of [Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY, -0.5]) {
+          expect(() => validateInput(build(bad), 'rss')).toThrow(pattern)
+        }
+        expect(() => validateInput(build(0), 'rss')).not.toThrow()
+        expect(() => validateInput(build(12.5), 'rss')).not.toThrow()
+        expect(() => validateInput(build(42), 'rss')).not.toThrow()
+      })
+    }
+
+    it('rejects non-finite values for ttl and skipHours', () => {
+      for (const bad of [Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]) {
+        expect(() =>
+          validateInput(
+            { options: { title: 't', link: 'https://example.com/', ttl: bad }, items: [] },
+            'rss',
+          ),
+        ).toThrow(/"ttl"/)
+        expect(() =>
+          validateInput(
+            { options: { title: 't', link: 'https://example.com/', skipHours: [bad] }, items: [] },
+            'rss',
+          ),
+        ).toThrow(/skipHours/)
+      }
+    })
   })
 })

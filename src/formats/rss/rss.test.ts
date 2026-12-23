@@ -181,6 +181,34 @@ describe('toRSS', () => {
     expect(out.indexOf('<itunes:author>')).toBeLessThan(out.indexOf('<item>'))
   })
 
+  it('validates customNamespaces keys/values and lets explicit entries override built-in declarations', () => {
+    expect(() =>
+      toRSS({
+        ...input,
+        options: { ...input.options, customNamespaces: { 'xmlns:bad name': 'urn:x' } },
+      }),
+    ).toThrow(TypeError)
+    expect(() =>
+      toRSS({
+        ...input,
+        options: { ...input.options, customNamespaces: { 'xmlns:xmlns': 'urn:x' } },
+      }),
+    ).toThrow(TypeError)
+    expect(() =>
+      toRSS({
+        ...input,
+        options: { ...input.options, customNamespaces: { 'xmlns:x': '' } },
+      }),
+    ).toThrow(TypeError)
+
+    const overridden = toRSS({
+      ...input,
+      options: { ...input.options, customNamespaces: { 'xmlns:atom': 'urn:custom-atom' } },
+    })
+    expect(overridden).toContain('xmlns:atom="urn:custom-atom"')
+    expect(overridden).not.toContain('http://www.w3.org/2005/Atom')
+  })
+
   it('emits customXml unconditionally even on RSS 0.91 (no built-in gating to opt out of)', () => {
     const out = toRSS(
       { ...input, options: { ...input.options, customXml: [{ name: 'x:extra', text: 'v' }] } },
@@ -399,6 +427,30 @@ describe('toRSS', () => {
     expect(toRSS(withSource, { rssVersion: '0.92' })).not.toContain('<source')
   })
 
+  it('ignores Atom-only source id and updated in RSS 2.0', () => {
+    const withAtomSource: FeedInput = {
+      options: { title: 't', link: 'https://example.com/', language: 'en' },
+      items: [
+        {
+          title: 'a',
+          link: 'https://example.com/1',
+          source: {
+            title: 'Original & Co',
+            url: 'https://example.com/original.xml',
+            id: 'urn:uuid:original-feed',
+            updated: new Date('2026-12-01T12:00:00.000Z'),
+          },
+        },
+      ],
+    }
+    const out = toRSS(withAtomSource)
+    expect(out).toContain(
+      '<source url="https://example.com/original.xml">Original &amp; Co</source>',
+    )
+    expect(out).not.toContain('urn:uuid:original-feed')
+    expect(out).not.toContain('2026-12-01T12:00:00.000Z')
+  })
+
   it('honours xmlVersion and rssVersion', () => {
     const out = toRSS(input, { xmlVersion: '1.1', rssVersion: '0.92' })
     expect(out.startsWith('<?xml version="1.1" encoding="utf-8"?>')).toBe(true)
@@ -510,6 +562,50 @@ describe('toRSS', () => {
     })
     expect(out).toContain('<author>ada@example.com (Ada)</author>')
     expect(out).not.toContain('<dc:creator>')
+    expect(out).not.toContain('xmlns:dc')
+  })
+
+  it('emits one <dc:creator> per named author, in order, when the first has no email', () => {
+    const out = toRSS({
+      options: { title: 't', link: 'https://example.com/' },
+      items: [
+        {
+          title: 'a',
+          link: 'https://example.com/1',
+          author: [{ name: 'A' }, { name: '' }, { name: 'B', email: 'b@example.com' }],
+        },
+      ],
+    })
+    expect(out).toContain('xmlns:dc="http://purl.org/dc/elements/1.1/"')
+    expect(out.match(/<dc:creator>[^<]*<\/dc:creator>/g)).toEqual([
+      '<dc:creator>A</dc:creator>',
+      '<dc:creator>B</dc:creator>',
+    ])
+    expect(out).not.toContain('<author>')
+  })
+
+  it('declares xmlns:dc when only a later author has a name', () => {
+    const out = toRSS({
+      options: { title: 't', link: 'https://example.com/' },
+      items: [{ title: 'a', link: 'https://example.com/1', author: [{ name: '' }, { name: 'B' }] }],
+    })
+    expect(out).toContain('xmlns:dc="http://purl.org/dc/elements/1.1/"')
+    expect(out.match(/<dc:creator>[^<]*<\/dc:creator>/g)).toEqual(['<dc:creator>B</dc:creator>'])
+  })
+
+  it('keeps only <author> when the first of several authors has an email', () => {
+    const out = toRSS({
+      options: { title: 't', link: 'https://example.com/' },
+      items: [
+        {
+          title: 'a',
+          link: 'https://example.com/1',
+          author: [{ name: 'A', email: 'a@example.com' }, { name: 'B' }],
+        },
+      ],
+    })
+    expect(out).toContain('<author>a@example.com (A)</author>')
+    expect(out).not.toContain('dc:creator')
     expect(out).not.toContain('xmlns:dc')
   })
 
@@ -657,6 +753,28 @@ describe('toRSS', () => {
     const rss11 = toRSS(withCustom, { rssVersion: '1.1', feedUrl: 'https://example.com/feed' })
     expect(rss11).toContain('xmlns:x="urn:x"')
     expect(rss11).toContain('<x:extra>v</x:extra>')
+
+    for (const rssVersion of ['1.0', '1.1'] as const) {
+      expect(() =>
+        toRSS(
+          {
+            ...input,
+            options: { ...input.options, customNamespaces: { 'xmlns:bad name': 'urn:x' } },
+          },
+          { rssVersion, feedUrl: 'https://example.com/feed' },
+        ),
+      ).toThrow(TypeError)
+
+      const overridden = toRSS(
+        {
+          ...input,
+          options: { ...input.options, customNamespaces: { 'xmlns:dc': 'urn:custom-dc' } },
+        },
+        { rssVersion, feedUrl: 'https://example.com/feed' },
+      )
+      expect(overridden).toContain('xmlns:dc="urn:custom-dc"')
+      expect(overridden).not.toContain('http://purl.org/dc/elements/1.1/')
+    }
   })
 
   it('0.91 requires a per-item <link>, even though later 0.9x/2.0 versions do not', () => {
@@ -758,6 +876,26 @@ describe('toRSS', () => {
       )
       expect(out).toContain('<dc:creator>otnc</dc:creator>')
     })
+
+    it('emits one dc:creator per named author, in order', () => {
+      const out = toRSS(
+        {
+          options: { title: 't', link: 'https://example.com/' },
+          items: [
+            {
+              title: 'a',
+              link: 'https://example.com/1',
+              author: [{ name: 'A', email: 'a@example.com' }, { name: '' }, { name: 'B' }],
+            },
+          ],
+        },
+        { rssVersion: '1.0' },
+      )
+      expect(out.match(/<dc:creator>[^<]*<\/dc:creator>/g)).toEqual([
+        '<dc:creator>A</dc:creator>',
+        '<dc:creator>B</dc:creator>',
+      ])
+    })
   })
 
   describe('RSS 1.1 (<Channel>)', () => {
@@ -765,6 +903,33 @@ describe('toRSS', () => {
       expect(() => toRSS({ options: { title: 't' }, items: [] }, { rssVersion: '1.1' })).toThrow(
         /RSS 1.1 requires "feedUrl" or "link"/,
       )
+    })
+
+    it('emits one dc:creator per named author, in order', () => {
+      const out = toRSS(
+        {
+          options: { title: 't', link: 'https://example.com/' },
+          items: [
+            { title: 'a', link: 'https://example.com/1', author: [{ name: 'A' }, { name: 'B' }] },
+          ],
+        },
+        { rssVersion: '1.1' },
+      )
+      expect(out.match(/<dc:creator>[^<]*<\/dc:creator>/g)).toEqual([
+        '<dc:creator>A</dc:creator>',
+        '<dc:creator>B</dc:creator>',
+      ])
+    })
+
+    it('keeps a single author as one dc:creator', () => {
+      const out = toRSS(
+        {
+          options: { title: 't', link: 'https://example.com/' },
+          items: [{ title: 'a', link: 'https://example.com/1', author: { name: 'A' } }],
+        },
+        { rssVersion: '1.1' },
+      )
+      expect(out.match(/<dc:creator>[^<]*<\/dc:creator>/g)).toEqual(['<dc:creator>A</dc:creator>'])
     })
 
     it('emits dc:rights and xml:lang when set', () => {

@@ -1,7 +1,13 @@
 import type { CacheControlDirectives } from '../types'
+import { assertNonNegativeInteger } from './number'
 
 /** Serialize `CacheControlDirectives` into a `Cache-Control` header value. */
 export function serializeCacheControl(directives: CacheControlDirectives): string {
+  assertNonNegativeInteger(directives.maxAge, 'cacheControl.maxAge')
+  assertNonNegativeInteger(directives.sMaxAge, 'cacheControl.sMaxAge')
+  assertNonNegativeInteger(directives.staleWhileRevalidate, 'cacheControl.staleWhileRevalidate')
+  assertNonNegativeInteger(directives.staleIfError, 'cacheControl.staleIfError')
+
   const parts: string[] = []
   if (directives.noStore) parts.push('no-store')
   if (directives.noCache) parts.push('no-cache')

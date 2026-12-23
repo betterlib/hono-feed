@@ -31,4 +31,17 @@ describe('serializeCacheControl', () => {
         'must-revalidate, proxy-revalidate, immutable, stale-while-revalidate=30, stale-if-error=300',
     )
   })
+
+  it('rejects NaN, Infinity, -Infinity, negative, and fractional numeric directives', () => {
+    const directives = ['maxAge', 'sMaxAge', 'staleWhileRevalidate', 'staleIfError'] as const
+    const invalid = [Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY, -1, 1.5]
+    for (const key of directives) {
+      for (const value of invalid) {
+        expect(() => serializeCacheControl({ [key]: value })).toThrow(
+          new RegExp(`cacheControl\\.${key}`),
+        )
+      }
+      expect(() => serializeCacheControl({ [key]: 0 })).not.toThrow()
+    }
+  })
 })

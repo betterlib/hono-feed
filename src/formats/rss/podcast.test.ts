@@ -206,6 +206,22 @@ describe('RSS 2.0 podcast namespaces (iTunes / Podcasting 2.0)', () => {
     )
   })
 
+  it('rounds both podcast and enclosure durations to the nearest second for iTunes', () => {
+    const out = toRSS({
+      ...base,
+      items: [
+        { ...base.items[0], podcast: { duration: 62.25 } },
+        {
+          title: 'Second episode',
+          link: 'https://example.com/b',
+          enclosure: { url: 'https://example.com/b.mp3', type: 'audio/mpeg', duration: 1801.5 },
+        },
+      ],
+    })
+    expect(out).toContain('<itunes:duration>62</itunes:duration>')
+    expect(out).toContain('<itunes:duration>1802</itunes:duration>')
+  })
+
   it('itunes:duration prefers item.podcast.duration over enclosure.duration', () => {
     const out = toRSS({
       ...base,

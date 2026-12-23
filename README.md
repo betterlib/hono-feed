@@ -190,7 +190,7 @@ app.get('/feed', (c) => serveFeed(c, buildFeed(), { detectFromQuery: true }))
 // GET /feed?format=rss&version=0.91
 ```
 
-A value outside the accepted set (see [Feed versions](#feed-versions)) answers `400 Bad Request`. A valid value that the feed data can't satisfy, such as `?version=0.91` without `language`, answers `422 Unprocessable Entity` instead of throwing, because the request caused the failure. The same failure with a version set in code still throws, because that is a bug in the route. Both error responses send `Cache-Control: no-store` whatever `cacheControl` says, because the same URL can succeed once the feed data changes.
+A value outside the accepted set (see [Feed versions](#feed-versions)) answers `400 Bad Request`. A valid value that the feed data can't satisfy, such as `?version=0.91` without `language` or `?format=atom` without an author, answers `422 Unprocessable Entity` instead of throwing, because the request caused the failure. The same failure with a format or version set in code still throws, because that is a bug in the route. Data that is invalid in every format, such as a missing title, always throws. Both error responses send `Cache-Control: no-store` whatever `cacheControl` says, because the same URL can succeed once the feed data changes.
 
 `detectFromQuery` turns on both `detectFormatFromQuery` and `detectVersionFromQuery`. Set one of them instead to detect only the format or only the version:
 
@@ -406,9 +406,11 @@ All options for `serveFeed(c, input, options?)`:
 | `cacheControl` | `string \| CacheControlDirectives \| false` | `'public, max-age=3600'` | `Cache-Control` header (see [Cache-Control](#cache-control); `false` to omit) |
 | `etag` | `boolean \| ((body: string) => string)` | `true` | Send an `ETag` and answer `304` on a match: `true` for the built-in weak FNV-1a-64 hash, a function for your own tag (e.g. from a revision you already track), or `false` to omit |
 | `etagFrom` | `() => string \| Promise<string>` | – | Answer `If-None-Match` from a value that is cheap to get, without resolving `input` or serializing (see [Skipping work on a 304](#skipping-work-on-a-304)) |
-| `lastModified` | `boolean` | `true` | Send `Last-Modified` from `feed.updated` |
+| `lastModified` | `boolean` | `true` | Send `Last-Modified` from `feed.updated`, or from the latest item date when it is unset |
 | `baseUrl` | `string` | request origin | Base for turning relative URLs into absolute ones |
 | `contentLanguage` | `string \| false` | `feed.options.language` | Override `Content-Language`, or `false` to omit |
+| `robots` | `string` | – | `X-Robots-Tag` header, e.g. `'noindex'` (see [Extra response headers](#extra-response-headers)) |
+| `contentDisposition` | `string \| ContentDispositionOptions` | – | `Content-Disposition` header, e.g. `{ filename: 'feed.xml' }` (see [Extra response headers](#extra-response-headers)) |
 | `pretty` | `boolean` | `false` | Indent the output for readability |
 | `rssVersion` | `RssVersion` | `'2.0'` | Which RSS version / structure to emit |
 | `atomVersion` | `AtomVersion` | `'1.0'` | Which Atom version to emit |
@@ -428,6 +430,8 @@ The defaults, **RSS 2.0**, **Atom 1.0** and **JSON Feed 1.1**, are the current r
 | `xmlVersion` | `'1.0'`, `'1.1'` | `'1.0'` |
 
 If you need an older version, note that **RSS comes in two families.** `0.91` through `0.94` and `2.0` share the familiar `<rss version="…">` shape. The RDF family is a different document: `0.90` is Netscape's original "RDF Site Summary", `1.0` adds the Dublin Core and content modules, and `1.1` uses a `<Channel>` root. RSS 1.0 and 1.1 are **supported, not deprecated**; use them when a consumer specifically wants RDF.
+
+The supported format and version lists are also exported as readonly runtime constants (`FEED_FORMATS`, `RSS_VERSIONS`, `ATOM_VERSIONS` and `JSON_FEED_VERSIONS` from `hono-feed`, plus each version list from `hono-feed/rss`, `hono-feed/atom` and `hono-feed/json`) for building format pickers, validating query parameters or generating discovery links.
 
 > [!WARNING]
 > **RSS 0.9x, Atom 0.3 and JSON Feed 1.0 are deprecated.** They still produce valid output, but each logs a coded `DeprecationWarning` once (`HONOFEED_DEP000N`; see [HONOFEED\_DEP.md](HONOFEED_DEP.md) for the list), through `process.emitWarning` on Node.js or `console.warn` on edge runtimes. To silence it, set `suppressDeprecationWarnings: true` or the `HONO_FEED_NO_DEPRECATION` environment variable, or run Node.js with `--no-deprecation`.
@@ -491,7 +495,8 @@ Beyond `guid` / `locked` / `funding` / `transcript` / `chapters`, these [Podcast
 | `podcast:person` | `person: [{ name, role?, group?, img?, href? }]` | same |
 | `podcast:license` | `license: { identifier, url? }` | same |
 | `podcast:location` | `location: { name, geo?, osm? }` | same |
-| `podcast:images` | `images: { srcset }` | same |
+| `podcast:image` | `podcastImage: { href, alt?, aspectRatio?, width?, height?, type?, purpose? }` | same |
+| `podcast:images` (deprecated) | `images: { srcset }` | same |
 | `podcast:socialInteract` | `socialInteract: [{ protocol, uri?, accountId?, accountUrl?, priority? }]` | same |
 | `podcast:medium` | `medium: 'podcast' \| 'music' \| 'video' \| …` | — |
 | `podcast:trailer` | `trailer: [{ title, url, pubDate, length?, type?, season? }]` | — |
@@ -511,7 +516,7 @@ feed.addItem({
 })
 ```
 
-URLs (`img`, `href`, the license `url`, `uri`, `accountUrl`, the trailer `url`) are resolved against `baseUrl`. `podcastSeason` and `podcastEpisode` are separate from the iTunes `season` and `episode` because the Podcasting 2.0 versions can carry a name or display label and a fractional number. `podcast:value` (Value4Value) and `podcast:liveItem` are not modeled; use `customXml` if you need them.
+URLs (`img`, `href`, the license `url`, `uri`, `accountUrl`, the trailer `url`) are resolved against `baseUrl`. `podcastImage` takes one image or an array, and is separate from `image`, which is `itunes:image`. The namespace deprecated `podcast:images` in its favor, so setting `images` still emits the element but logs a [`HONOFEED_DEP0004`](HONOFEED_DEP.md) warning. `podcastSeason` and `podcastEpisode` are separate from the iTunes `season` and `episode` because the Podcasting 2.0 versions can carry a name or display label and a fractional number. `podcast:value` (Value4Value) and `podcast:liveItem` are not modeled; use `customXml` if you need them.
 
 ## Feed discovery
 
@@ -689,7 +694,7 @@ const feed = new Feed({
 })
 ```
 
-On an item, `source` records the feed the entry was republished from: `<source url="…">Title</source>` in RSS 2.0, and `<source>` with a title and a `rel="self"` link (RFC 4287 §4.2.11) in Atom 1.0. Both `title` and `url`, the URL of the original *feed*, are required. JSON Feed has no equivalent:
+On an item, `source` records the feed the entry was republished from: `<source url="…">Title</source>` in RSS 2.0 (uses `title` and `url` only), and `<source>` with a title and a `rel="self"` link (RFC 4287 §4.2.11) in Atom 1.0. Both `title` and `url`, the URL of the original *feed*, are required. Atom 1.0 also emits optional `id` (an absolute IRI) and `updated` (a `Date`) inside `<source>`; other formats ignore them. JSON Feed has no equivalent:
 
 ```ts
 feed.addItem({
@@ -750,7 +755,7 @@ const feed = new Feed({
 })
 ```
 
-`customXml` is an element tree (`{ name, attrs?, children?, text? }`), not a raw string, and `text` and `attrs` are escaped like every built-in element, so the output stays well-formed. The elements are appended after the built-in children of `<channel>`/`<feed>` or `<item>`/`<entry>`. RSS 0.91 through 2.0, RSS 1.0/1.1 and Atom 1.0 emit them whatever the version, because adding them is an explicit choice; RSS 0.90 and Atom 0.3 ignore them. `customNamespaces` adds `xmlns:*` declarations to the root element.
+`customXml` is an element tree (`{ name, attrs?, children?, text? }`), not a raw string, and `text` and `attrs` are escaped like every built-in element, so the output stays well-formed. The elements are appended after the built-in children of `<channel>`/`<feed>` or `<item>`/`<entry>`. RSS 0.91 through 2.0, RSS 1.0/1.1 and Atom 1.0 emit them whatever the version, because adding them is an explicit choice; RSS 0.90 and Atom 0.3 ignore them. `customNamespaces` adds `xmlns` or `xmlns:*` declarations to the root element: keys are validated as `xmlns` or `xmlns:<NCName>` (respecting the reserved `xml` and `xmlns` prefix rules), values must be non-empty, and explicit entries override built-in or automatic declarations.
 
 `customJson` merges extra keys into the JSON Feed object, at the feed level, per item, or both. The [JSON Feed spec](https://www.jsonfeed.org/version/1.1/#extensions) says custom keys should start with `_`. A built-in key always wins on a collision, so this can add fields but never override one hono-feed sets.
 
@@ -788,7 +793,7 @@ const warnings = lintInput({ options, items }, 'rss')
 // e.g. expect(lintInput({ options, items }, 'rss')).toEqual([]) in a CI check
 ```
 
-Every rule has an id (`LintRuleId`), so you can turn off the ones you accept: `lintInput(input, 'rss', { ignore: ['feed-language', 'item-count'] })`. The `future-date` rule compares against the current time; pass `now` to make a test deterministic.
+Every rule has an id (`LintRuleId`), so you can turn off the ones you accept: `lintInput(input, 'rss', { ignore: ['feed-language', 'item-count'] })`. The `future-date` rule compares against the current time; pass `now` to make a test deterministic. With `absolutizeContent` set, `relative-url` reports only the URLs that option leaves relative; this assumes a base URL, which `serveFeed` always has and the serializers need as `baseUrl`. `item-author` accepts a feed-level `author` for Atom and JSON Feed, where items inherit it, but not for RSS.
 
 ## Contributing
 

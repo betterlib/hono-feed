@@ -1,6 +1,6 @@
 import type { FeedInput, SerializeOptions } from '../../types'
 import { absolutize } from '../../utils/url'
-import { el, type Node, specToNode, xmlDocument } from '../../utils/xml'
+import { el, type Node, specToNode, validateCustomNamespaces, xmlDocument } from '../../utils/xml'
 import { rdfChannelNodes, rdfFeedUri, rdfItem } from './rdf-item'
 
 // RSS 1.1: `<Channel>` root in the rss1.1# namespace. Items nest directly under `<items>` (no rdf:Seq). Uses Dublin Core + content modules like RSS 1.0.
@@ -32,7 +32,7 @@ export function toRSS11(input: FeedInput, opts: SerializeOptions): string {
       'xmlns:content': hasContent ? 'http://purl.org/rss/1.0/modules/content/' : undefined,
       'xml:lang': options.language,
       'rdf:about': feedUri,
-      ...options.customNamespaces,
+      ...validateCustomNamespaces(options.customNamespaces),
     },
     channel,
   )

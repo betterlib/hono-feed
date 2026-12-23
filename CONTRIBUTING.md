@@ -22,15 +22,16 @@ pnpm install --frozen-lockfile
 | `pnpm test` | Run the tests once with vitest (`pnpm test:watch` to keep them running) |
 | `pnpm test:coverage` | Run the tests with a coverage report (prints the path to the HTML report when done) |
 | `pnpm typecheck` | Type-check with `tsc --noEmit` |
-| `pnpm check` | Lint, format and organize imports, writing the fixes (Biome) |
-| `pnpm run ci` | The same checks without writing — what CI runs |
+| `pnpm check` | Lint, format and organize imports, writing the fixes (Biome), then type-check |
+| `pnpm run ci` | The same Biome checks without writing — what CI runs |
 | `pnpm build:docs` | Regenerate the localized docs from `base/*.base.md` (Kiritan) |
 | `pnpm check:docs` | Fail if a generated doc is out of sync with its base file |
+| `pnpm check:package` | Build, then check the package's exports and types and load every entry point |
 
 Before opening a pull request, make sure the full set passes:
 
 ```sh
-pnpm run ci && pnpm typecheck && pnpm test && pnpm build && pnpm check:docs
+pnpm run ci && pnpm typecheck && pnpm test && pnpm check:docs && pnpm check:package
 ```
 
 ## Conventions
@@ -59,7 +60,9 @@ Keep each change focused and add tests for any new behaviour. When something is 
 
 ## Releasing (maintainers)
 
-Releasing is one manual step. From the Actions tab, run the `release` workflow (`workflow_dispatch`) and give it a `version` input — either a bump keyword (`patch` / `minor` / `major` / `prerelease`) or an explicit version like `0.2.0`. The workflow runs the checks and build, bumps `package.json`, publishes to npm with provenance, regenerates `CHANGELOG.md` with [git-cliff](https://git-cliff.org) (`cliff.toml`), pushes the version commit and tag, and creates a GitHub Release whose notes are the new changelog section. The changelog is built from [Conventional Commits](https://www.conventionalcommits.org) — `feat`, `fix`, `perf`, `refactor` and `docs` are listed, everything else is left out — so write commit messages in that form, and don't edit `CHANGELOG.md` by hand. It needs an `NPM_TOKEN` secret. The version commit and tag are pushed, and the GitHub Release is created, with the `betterlib-bot` GitHub App token (the `RELEASE_APP_CLIENT_ID` variable and the `RELEASE_APP_PRIVATE_KEY` secret, both set at the organization level), because only that App may bypass the `main` ruleset.
+Releasing is one manual step. From the Actions tab, run the `release` workflow (`workflow_dispatch`) and give it a `version` input — either a bump keyword (`patch` / `minor` / `major` / `prerelease`) or an explicit version like `0.2.0`. The workflow runs the checks and build, bumps `package.json`, publishes to npm with provenance, regenerates `CHANGELOG.md` with [git-cliff](https://git-cliff.org) (`cliff.toml`), pushes the version commit and tag, and creates a GitHub Release whose notes are the new changelog section. The changelog is built from [Conventional Commits](https://www.conventionalcommits.org) — `feat`, `fix`, `perf`, `refactor` and `docs` are listed, everything else is left out, and a release with nothing to list says "No user-facing changes." — so write commit messages in that form, and don't edit `CHANGELOG.md` by hand. Publishing uses npm [trusted publishing](https://docs.npmjs.com/trusted-publishers/) (OIDC), so it needs no npm token. The version commit and tag are pushed, and the GitHub Release is created, with the `betterlib-bot` GitHub App token (the `RELEASE_APP_CLIENT_ID` variable and the `RELEASE_APP_PRIVATE_KEY` secret, both set at the organization level), because only that App may bypass the `main` ruleset.
+
+If a run fails partway, open that run and choose **Re-run failed jobs**. It repeats the release from the same commit and skips whatever is already done: a version that is on npm isn't published again, an existing tag is never moved, and an existing GitHub Release is left alone. Don't start a new run with a bump keyword to recover, because once the version commit is on `main` the keyword selects the next version. A new run with the explicit version works too, unless `main` has moved since the version was published. In that case it stops, because the tag would no longer match the code on npm.
 
 ## License
 
