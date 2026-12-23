@@ -147,7 +147,12 @@ describe('lintInput', () => {
         { ...clean.items[0], published: undefined, updated: new Date('2026-06-29T00:00:00Z') },
       ],
     }
-    expect(lintInput(withUpdated, 'rss')).toEqual([])
+    // RSS only emits <pubDate> (from published), so an updated-only item has no date in the feed.
+    expect(lintInput(withUpdated, 'rss')).toEqual([
+      expect.stringMatching(/item\[0\]: no "published" date.*RSS doesn't emit "updated"/),
+    ])
+    expect(lintInput(withUpdated, 'atom')).toEqual([])
+    expect(lintInput(withUpdated, 'json')).toEqual([])
   })
 
   it('warns about a missing item author', () => {

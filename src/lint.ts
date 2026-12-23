@@ -146,6 +146,12 @@ function lintItem(
       'item-date',
       `item[${i}]: no "published"/"updated" date — readers sort undated items unpredictably`,
     )
+  } else if (!item.published && format === 'rss') {
+    // RSS only emits <pubDate> (from published), so an updated-only item has no date in the feed.
+    warn(
+      'item-date',
+      `item[${i}]: no "published" date — RSS doesn't emit "updated", so the item has no <pubDate>`,
+    )
   }
   // A name-only author still surfaces (Atom/JSON author, RSS dc:creator); a missing one doesn't. Atom and JSON Feed define the feed's author as the default for its items; RSS has no such rule.
   const inheritsAuthor = format !== 'rss' && toList(options.author).length > 0
