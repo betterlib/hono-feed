@@ -137,4 +137,29 @@ describe('serveOpml', () => {
     expect(res.headers.get('last-modified')).toBeNull()
     expect(await res.text()).toContain('xmlUrl="https://cdn.example/feed.xml"')
   })
+
+  it('sends neither X-Robots-Tag nor Content-Disposition by default', async () => {
+    const res = await build().request(url)
+    expect(res.headers.get('x-robots-tag')).toBeNull()
+    expect(res.headers.get('content-disposition')).toBeNull()
+  })
+
+  it('sends X-Robots-Tag and Content-Disposition from robots and contentDisposition', async () => {
+    const res = await build({
+      robots: 'noindex',
+      contentDisposition: { filename: 'subscriptions.opml', type: 'attachment' },
+    }).request(url)
+    expect(res.headers.get('x-robots-tag')).toBe('noindex')
+    expect(res.headers.get('content-disposition')).toBe('attachment; filename="subscriptions.opml"')
+    expect(await res.text()).toBe(toOPML(input, { baseUrl: 'https://example.com' }))
+  })
+
+  it('keeps X-Robots-Tag but not Content-Disposition on a 304', async () => {
+    const app = build({ robots: 'noindex', contentDisposition: 'attachment' })
+    const etag = (await app.request(url)).headers.get('etag') as string
+    const res = await app.request(url, { headers: { 'if-none-match': etag } })
+    expect(res.status).toBe(304)
+    expect(res.headers.get('x-robots-tag')).toBe('noindex')
+    expect(res.headers.get('content-disposition')).toBeNull()
+  })
 })
