@@ -41,6 +41,31 @@ describe('absolutizeHtml', () => {
     )
   })
 
+  it.each([
+    [
+      'a data URL',
+      'data:image/png;base64,AAAA 1x, /b.png 2x',
+      'data:image/png;base64,AAAA 1x, https://example.com/b.png 2x',
+    ],
+    [
+      'a URL containing commas',
+      '/w_100,h_50/a.png 100w, /b.png 200w',
+      'https://example.com/w_100,h_50/a.png 100w, https://example.com/b.png 200w',
+    ],
+    [
+      'candidates without a descriptor',
+      '/a.png, /b.png 2x',
+      'https://example.com/a.png, https://example.com/b.png 2x',
+    ],
+  ])('splits srcset the way browsers do for %s', (_case, srcset, expected) => {
+    expect(absolutizeHtml(`<img srcset="${srcset}">`, base)).toBe(`<img srcset="${expected}">`)
+  })
+
+  it('leaves a srcset holding only a data URL alone', () => {
+    const html = '<img srcset="data:image/png;base64,AAAA 1x">'
+    expect(absolutizeHtml(html, base)).toBe(html)
+  })
+
   it('does not touch text, comments, CDATA, script or style bodies', () => {
     const html =
       '<p>see href="/x" and src="/y"</p><!-- <a href="/c"> --><![CDATA[<a href="/d">]]><script>var s = \'<a href="/e">\'</script><style>a[href="/f"]{}</style>'

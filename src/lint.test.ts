@@ -158,6 +158,22 @@ describe('lintInput', () => {
     expect(lintInput(emptyAuthorArray, 'rss')).toEqual([expect.stringMatching(/no "author"/)])
   })
 
+  it('accepts the feed author for items in Atom and JSON Feed, but not in RSS', () => {
+    const feedAuthor: FeedInput = {
+      options: { ...clean.options, author: { name: 'a' } },
+      items: [{ ...clean.items[0], author: undefined }],
+    }
+    expect(lintInput(feedAuthor, 'atom')).toEqual([])
+    expect(lintInput(feedAuthor, 'json')).toEqual([])
+    expect(lintInput(feedAuthor, 'rss')).toEqual([expect.stringMatching(/item\[0\]: no "author"/)])
+
+    const emptyFeedAuthor: FeedInput = {
+      ...feedAuthor,
+      options: { ...clean.options, author: [] },
+    }
+    expect(lintInput(emptyFeedAuthor, 'atom')).toEqual([expect.stringMatching(/no "author"/)])
+  })
+
   it('indexes item warnings by position', () => {
     const twoItems: FeedInput = {
       ...clean,
@@ -217,6 +233,33 @@ describe('lintInput rules', () => {
         '<a href="https://a.test/">a</a><a href="//a.test">b</a><a href="#top">c</a><a href="mailto:a@b.c">d</a>',
     })
     expect(lintInput(fine, 'atom')).toEqual([])
+  })
+
+  it('flags each relative srcset candidate, not absolute or data URLs', () => {
+    const relative = withItem({
+      content: '<img srcset="https://a.test/a.png 1x, /b.png 2x, c.png 3x">',
+    })
+    expect(lintInput(relative, 'atom')).toEqual([
+      expect.stringMatching(/"content" has 2 relative URL\(s\), e\.g\. "\/b\.png"/),
+    ])
+    const fine = withItem({
+      content: '<img srcset="data:image/png;base64,AAAA 1x, https://a.test/w_100,h_50/a.png 2x">',
+    })
+    expect(lintInput(fine, 'atom')).toEqual([])
+  })
+
+  it('flags only the URLs absolutizeContent leaves relative when it is set', () => {
+    const withAbsolutize = (html: string): FeedInput => {
+      const { items } = withItem({ content: html, description: html })
+      return { options: { ...clean.options, absolutizeContent: true }, items }
+    }
+    const rewritten = '<a href="post">x</a><img src="/a.png" srcset="/a.png 1x, b.png 2x">'
+    expect(lintInput(withAbsolutize(rewritten), 'rss')).toEqual([])
+    // absolutizeHtml skips a value with an entity other than &amp;.
+    expect(lintInput(withAbsolutize('<a href="/a&#47;b">x</a><a href="/c">y</a>'), 'rss')).toEqual([
+      expect.stringMatching(/"content" has 1 relative URL\(s\), e\.g\. "\/a&#47;b"/),
+      expect.stringMatching(/"description" has 1 relative URL/),
+    ])
   })
 
   it('does not mistake attributes that merely end in src/href for URL attributes', () => {

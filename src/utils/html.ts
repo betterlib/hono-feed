@@ -6,7 +6,8 @@ const MARKUP =
 // One whole attribute at a time, value included, so text inside a quoted value (`alt="see href=x"`) is consumed with its attribute and never read as an attribute of its own.
 const ATTRIBUTE = /(\s+)([^\s"'>/=]+)(?:(\s*=\s*)(?:"([^"]*)"|'([^']*)'|([^\s"'>]+)))?/g
 const URL_ATTRIBUTES: ReadonlySet<string> = new Set(['src', 'href', 'poster', 'srcset'])
-const SRCSET_CANDIDATE = /(\s*)([^\s,]+)((?:\s+[^\s,]+)*)(\s*)(,|$)/g
+// Split the way browsers do: a URL runs to the next whitespace, so a comma inside it (a data URL, a CDN's `w_100,h_50`) belongs to the URL. Only trailing commas end the candidate.
+const SRCSET_CANDIDATE = /([^\s,](?:\S*[^\s,])?)(,+|[^,]*)/g
 
 /** Resolve one attribute value, or return `undefined` to leave it alone. */
 function resolveUrl(value: string, base: string): string | undefined {
@@ -27,15 +28,12 @@ function rewriteValue(raw: string, attribute: string, base: string): string | un
   let resolved: string
   if (attribute === 'srcset') {
     let changed = false
-    resolved = value.replace(
-      SRCSET_CANDIDATE,
-      (candidate, lead: string, url: string, descriptor: string, trail: string, comma: string) => {
-        const absolute = resolveUrl(url, base)
-        if (absolute === undefined) return candidate
-        changed = true
-        return `${lead}${absolute}${descriptor}${trail}${comma}`
-      },
-    )
+    resolved = value.replace(SRCSET_CANDIDATE, (candidate, url: string, rest: string) => {
+      const absolute = resolveUrl(url, base)
+      if (absolute === undefined) return candidate
+      changed = true
+      return `${absolute}${rest}`
+    })
     if (!changed) return undefined
   } else {
     const absolute = resolveUrl(value, base)
@@ -50,15 +48,18 @@ function isStartTag(markup: string): boolean {
   return !/^<(?:!|script|style)/i.test(markup)
 }
 
-/** Each `src` / `href` / `poster` / `srcset` value in the start tags of an HTML fragment, as written (entities not decoded). */
-export function urlAttributeValues(html: string): { name: string; value: string }[] {
-  const found: { name: string; value: string }[] = []
+/** Each URL in the `src` / `href` / `poster` / `srcset` attributes of an HTML fragment's start tags, as written (entities not decoded). A `srcset` contributes one URL per candidate. */
+export function attributeUrls(html: string): string[] {
+  const found: string[] = []
   for (const [markup] of html.matchAll(MARKUP)) {
     if (!isStartTag(markup)) continue
     for (const [, , name, , dq, sq, bare] of markup.matchAll(ATTRIBUTE)) {
       const value = dq ?? sq ?? bare
-      if (value !== undefined && URL_ATTRIBUTES.has(name.toLowerCase())) {
-        found.push({ name: name.toLowerCase(), value })
+      if (value === undefined || !URL_ATTRIBUTES.has(name.toLowerCase())) continue
+      if (name.toLowerCase() === 'srcset') {
+        for (const [, url] of value.matchAll(SRCSET_CANDIDATE)) found.push(url)
+      } else {
+        found.push(value.trim())
       }
     }
   }

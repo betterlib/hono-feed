@@ -1,5 +1,5 @@
 import type { FeedFormat, FeedInput, FeedItem, FeedOptions } from './types'
-import { urlAttributeValues } from './utils/html'
+import { absolutizeHtml, attributeUrls } from './utils/html'
 import { toList } from './utils/list'
 
 /** Stable identifier of a lint rule, for `LintOptions.ignore`. */
@@ -54,7 +54,7 @@ export function lintInput(
 
   lintFeed(options, items.length, format, report)
   items.forEach((item, i) => {
-    lintItem(item, i, format, lintOptions.now ?? new Date(), report)
+    lintItem(item, i, options, format, lintOptions.now ?? new Date(), report)
   })
   lintDuplicateIds(items, report)
 
@@ -127,7 +127,14 @@ function lintFeed(options: FeedOptions, itemCount: number, format: FeedFormat, w
   }
 }
 
-function lintItem(item: FeedItem, i: number, format: FeedFormat, now: Date, warn: Report): void {
+function lintItem(
+  item: FeedItem,
+  i: number,
+  options: FeedOptions,
+  format: FeedFormat,
+  now: Date,
+  warn: Report,
+): void {
   if (!item.id) {
     warn(
       'item-id',
@@ -140,8 +147,9 @@ function lintItem(item: FeedItem, i: number, format: FeedFormat, now: Date, warn
       `item[${i}]: no "published"/"updated" date — readers sort undated items unpredictably`,
     )
   }
-  // A name-only author still surfaces (Atom/JSON author, RSS dc:creator); a missing one doesn't.
-  if (toList(item.author).length === 0) {
+  // A name-only author still surfaces (Atom/JSON author, RSS dc:creator); a missing one doesn't. Atom and JSON Feed define the feed's author as the default for its items; RSS has no such rule.
+  const inheritsAuthor = format !== 'rss' && toList(options.author).length > 0
+  if (toList(item.author).length === 0 && !inheritsAuthor) {
     warn('item-author', `item[${i}]: no "author" — readers can't attribute the item`)
   }
 
@@ -156,7 +164,7 @@ function lintItem(item: FeedItem, i: number, format: FeedFormat, now: Date, warn
   }
 
   for (const field of ['content', 'description'] as const) {
-    const relative = relativeUrlsIn(item[field])
+    const relative = relativeUrlsIn(item[field], options.absolutizeContent)
     if (relative.length) {
       warn(
         'relative-url',
@@ -209,11 +217,12 @@ function lintDuplicateIds(items: FeedItem[], warn: Report): void {
 // Neither absolute (`scheme:`), protocol-relative, nor a fragment.
 const NOT_RELATIVE = /^(?:[a-z][a-z0-9+.-]*:|\/\/|#)/i
 
-// srcset holds a list of candidates rather than one URL, so it's left to absolutizeContent.
-function relativeUrlsIn(html: string | undefined): string[] {
+// The real base URL is only known when serializing. Any base shows which URLs absolutizeContent rewrites and which it leaves relative.
+const PLACEHOLDER_BASE = 'https://base.invalid/'
+
+function relativeUrlsIn(html: string | undefined, absolutizeContent = false): string[] {
   if (!html) return []
-  return urlAttributeValues(html)
-    .filter(({ name }) => name !== 'srcset')
-    .map(({ value }) => value.trim())
-    .filter((url) => url && !NOT_RELATIVE.test(url))
+  return attributeUrls(absolutizeContent ? absolutizeHtml(html, PLACEHOLDER_BASE) : html).filter(
+    (url) => url && !NOT_RELATIVE.test(url),
+  )
 }

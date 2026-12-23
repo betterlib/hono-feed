@@ -788,7 +788,7 @@ const warnings = lintInput({ options, items }, 'rss')
 // e.g. expect(lintInput({ options, items }, 'rss')).toEqual([]) in a CI check
 ```
 
-Every rule has an id (`LintRuleId`), so you can turn off the ones you accept: `lintInput(input, 'rss', { ignore: ['feed-language', 'item-count'] })`. The `future-date` rule compares against the current time; pass `now` to make a test deterministic.
+Every rule has an id (`LintRuleId`), so you can turn off the ones you accept: `lintInput(input, 'rss', { ignore: ['feed-language', 'item-count'] })`. The `future-date` rule compares against the current time; pass `now` to make a test deterministic. With `absolutizeContent` set, `relative-url` reports only the URLs that option leaves relative; this assumes a base URL, which `serveFeed` always has and the serializers need as `baseUrl`. `item-author` accepts a feed-level `author` for Atom and JSON Feed, where items inherit it, but not for RSS.
 
 ## Contributing
 
