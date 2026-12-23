@@ -280,7 +280,14 @@ export function podcastItemNodes(
   if (podcast.block) nodes.push(tag('itunes:block', 'Yes'))
   if (podcast.transcript) {
     for (const t of podcast.transcript) {
-      nodes.push(el('podcast:transcript', { url: absolutize(t.url, base), type: t.type }))
+      nodes.push(
+        el('podcast:transcript', {
+          url: absolutize(t.url, base),
+          type: t.type,
+          language: t.language,
+          rel: t.rel,
+        }),
+      )
     }
   }
   if (podcast.chapters) {

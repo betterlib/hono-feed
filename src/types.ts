@@ -79,6 +79,10 @@ export interface PodcastTranscript {
   url: string
   /** MIME type, e.g. `'text/vtt'`, `'application/srt'`, `'text/html'`. */
   type: string
+  /** Language of the transcript (e.g. `'en'`, `'es'`); apps assume the feed's language when omitted. */
+  language?: string
+  /** Set to `'captions'` to mark the file as closed captions regardless of MIME type. */
+  rel?: 'captions'
 }
 
 /** `podcast:chapters` (Podcasting 2.0) — a JSON Chapters file for the episode. */
