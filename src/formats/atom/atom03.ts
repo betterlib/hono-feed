@@ -18,7 +18,7 @@ export function toAtom03(input: FeedInput, opts: SerializeOptions): string {
   if (options.description) feed.push(tag('tagline', options.description))
   feed.push(el('link', { rel: 'alternate', type: 'text/html', href: link }))
   feed.push(tag('modified', rfc3339(options.updated ?? latestDate(items) ?? new Date())))
-  feed.push(...atomPeople(options.author, undefined, 'url'))
+  feed.push(...atomPeople(options.author, undefined, 'url', base))
   feed.push(tag('generator', options.generator ?? 'hono-feed'))
   if (options.copyright) feed.push(tag('copyright', options.copyright))
   feed.push(tag('id', feedId))
@@ -43,7 +43,7 @@ function atomEntry03(item: FeedItem, base?: string): Node {
   if (item.description) ch.push(tag('summary', item.description))
   if (item.content) ch.push(el('content', { type: 'text/html', mode: 'escaped' }, item.content))
 
-  ch.push(...atomPeople(item.author, undefined, 'url'))
+  ch.push(...atomPeople(item.author, undefined, 'url', base))
 
   ch.push(...atomEnclosureLinks(item.enclosure, base))
 

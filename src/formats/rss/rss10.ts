@@ -1,6 +1,13 @@
 import type { FeedInput, SerializeOptions } from '../../types'
 import { absolutize } from '../../utils/url'
-import { el, type Node, specToNode, tag, xmlDocument } from '../../utils/xml'
+import {
+  el,
+  type Node,
+  specToNode,
+  tag,
+  validateCustomNamespaces,
+  xmlDocument,
+} from '../../utils/xml'
 import { rdfChannelNodes, rdfFeedUri, rdfItem } from './rdf-item'
 
 // RSS 1.0 (RDF Site Summary): `<rdf:RDF>` root with an `<items>`/`rdf:Seq` table of contents plus Dublin Core + content modules.
@@ -47,7 +54,7 @@ export function toRSS10(input: FeedInput, opts: SerializeOptions): string {
       xmlns: 'http://purl.org/rss/1.0/',
       'xmlns:dc': 'http://purl.org/dc/elements/1.1/',
       'xmlns:content': hasContent ? 'http://purl.org/rss/1.0/modules/content/' : undefined,
-      ...options.customNamespaces,
+      ...validateCustomNamespaces(options.customNamespaces),
     },
     nodes,
   )

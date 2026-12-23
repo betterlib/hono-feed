@@ -1,13 +1,17 @@
 {
   "name": "hono-feed",
-  "version": "1.3.2",
-  "description": "RSS 2.0 / Atom 1.0 / JSON Feed 1.1 response helper for Hono",
+  "version": "1.4.0",
+  "description": "RSS, Atom and JSON Feed responses for Hono, with podcast, OPML, WebSub and feed discovery support",
   "keywords": [
     "hono",
     "rss",
     "atom",
     "json-feed",
     "feed",
+    "podcast",
+    "opml",
+    "websub",
+    "feed-discovery",
     "middleware"
   ],
   "homepage": "https://github.com/betterlib/hono-feed#readme",

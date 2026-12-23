@@ -2,6 +2,28 @@
 
 All notable changes to this project are documented here. This file is generated from commit messages by [git-cliff](https://git-cliff.org) when the `release` workflow runs.
 
+## [1.4.0](https://github.com/betterlib/hono-feed/releases/tag/v1.4.0) - 2026-12-23
+
+### Features
+
+- Export feed format and version constants (#212)
+- **podcast:** Add podcast:image and deprecate podcast.images (#221)
+
+### Bug fixes
+
+- **xml:** Validate customNamespaces keys and values (#214)
+- **rss:** Round iTunes podcast durations to whole seconds (#216)
+- **atom:** Resolve relative person URIs and category schemes (#218)
+- **lint:** Check srcset and drop false relative-url and item-author warnings (#222)
+
+### Documentation
+
+- Align options, required checks and package metadata with the code (#223)
+
+## [1.3.2](https://github.com/betterlib/hono-feed/releases/tag/v1.3.2) - 2026-12-19
+
+No user-facing changes.
+
 ## [1.3.1](https://github.com/betterlib/hono-feed/releases/tag/v1.3.1) - 2026-12-17
 
 ### Bug fixes
@@ -372,6 +394,8 @@ All notable changes to this project are documented here. This file is generated 
 
 - Add README and CONTRIBUTING
 
+[1.4.0]: https://github.com/betterlib/hono-feed/compare/v1.3.2...v1.4.0
+[1.3.2]: https://github.com/betterlib/hono-feed/compare/v1.3.1...v1.3.2
 [1.3.1]: https://github.com/betterlib/hono-feed/compare/v1.3.0...v1.3.1
 [1.3.0]: https://github.com/betterlib/hono-feed/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/betterlib/hono-feed/compare/v1.1.0...v1.2.0

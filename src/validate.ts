@@ -1,7 +1,8 @@
-import type { FeedFormat, FeedInput, FeedLink } from './types'
+import type { FeedFormat, FeedInput, FeedLink, PodcastImage, PodcastSocialInteract } from './types'
 import { assertValidDate } from './utils/date'
 import { RESERVED_LINK_RELS } from './utils/links'
 import { toList } from './utils/list'
+import { assertNonNegativeFinite, assertNonNegativeInteger } from './utils/number'
 import { hasIriScheme } from './utils/url'
 
 /**
@@ -18,6 +19,10 @@ export function validateInput(input: FeedInput, format: FeedFormat): void {
   assertValidDate(options.updated, 'feed.updated')
   assertValidDate(options.published, 'feed.published')
 
+  options.podcast?.trailer?.forEach((trailer, i) => {
+    assertValidDate(trailer.pubDate, `feed.podcast.trailer[${i}].pubDate`)
+  })
+
   // RFC 5005 defines <fh:complete/> (§2, "this is the whole feed") and <fh:archive/> (§4, "this page never changes") for different document types — a page can't be both at once.
   if (options.paging?.complete && options.paging?.archive) {
     throw new TypeError(
@@ -33,8 +38,15 @@ export function validateInput(input: FeedInput, format: FeedFormat): void {
   }
 
   // RSS <ttl> is a number of minutes; negative or fractional values are meaningless.
-  if (options.ttl !== undefined && (!Number.isInteger(options.ttl) || options.ttl < 0)) {
-    throw new TypeError('hono-feed: "ttl" must be a non-negative integer')
+  assertNonNegativeInteger(options.ttl, '"ttl"')
+
+  if (options.podcast) {
+    options.podcast.trailer?.forEach((trailer, j) => {
+      assertNonNegativeInteger(trailer.length, `feed.podcast.trailer[${j}].length`)
+      assertNonNegativeInteger(trailer.season, `feed.podcast.trailer[${j}].season`)
+    })
+    assertValidSocialInteract(options.podcast.socialInteract, 'feed.podcast.socialInteract')
+    assertValidPodcastImages(options.podcast.podcastImage, 'feed.podcast.podcastImage')
   }
 
   if (format === 'atom') {
@@ -71,11 +83,47 @@ export function validateInput(input: FeedInput, format: FeedFormat): void {
     if (typeof item.title !== 'string' || item.title.length === 0) {
       throw new TypeError(`hono-feed: item[${i}] "title" is required`)
     }
-    for (const { url } of [...(item.media?.thumbnails ?? []), ...(item.media?.contents ?? [])]) {
-      if (!url) throw new TypeError(`hono-feed: item[${i}] media requires a "url" on every entry`)
-    }
-    if (toList(item.enclosure).some((enclosure) => !enclosure.url)) {
-      throw new TypeError(`hono-feed: item[${i}] "enclosure" requires a "url" on every entry`)
+    item.media?.thumbnails?.forEach((thumb, j) => {
+      if (!thumb.url) {
+        throw new TypeError(`hono-feed: item[${i}] media requires a "url" on every entry`)
+      }
+      assertNonNegativeInteger(thumb.width, `item[${i}].media.thumbnails[${j}].width`)
+      assertNonNegativeInteger(thumb.height, `item[${i}].media.thumbnails[${j}].height`)
+    })
+    item.media?.contents?.forEach((content, j) => {
+      if (!content.url) {
+        throw new TypeError(`hono-feed: item[${i}] media requires a "url" on every entry`)
+      }
+      assertNonNegativeInteger(content.width, `item[${i}].media.contents[${j}].width`)
+      assertNonNegativeInteger(content.height, `item[${i}].media.contents[${j}].height`)
+      // Media RSS only defines it as a number of seconds, so fractions are fine.
+      assertNonNegativeFinite(content.duration, `item[${i}].media.contents[${j}].duration`)
+      assertNonNegativeInteger(content.fileSize, `item[${i}].media.contents[${j}].fileSize`)
+    })
+    toList(item.enclosure).forEach((enclosure, j) => {
+      if (!enclosure.url) {
+        throw new TypeError(`hono-feed: item[${i}] "enclosure" requires a "url" on every entry`)
+      }
+      assertNonNegativeInteger(enclosure.length, `item[${i}].enclosure[${j}].length`)
+      // JSON Feed duration_in_seconds and itunes:duration fallback allow fractional seconds.
+      assertNonNegativeFinite(enclosure.duration, `item[${i}].enclosure[${j}].duration`)
+    })
+    if (item.podcast) {
+      // itunes:duration allows fractional seconds.
+      assertNonNegativeFinite(item.podcast.duration, `item[${i}].podcast.duration`)
+      assertNonNegativeInteger(item.podcast.episode, `item[${i}].podcast.episode`)
+      assertNonNegativeInteger(item.podcast.season, `item[${i}].podcast.season`)
+      assertNonNegativeInteger(
+        item.podcast.podcastSeason?.number,
+        `item[${i}].podcast.podcastSeason.number`,
+      )
+      // Podcasting 2.0 allows fractional episode numbers (e.g. 12.5).
+      assertNonNegativeFinite(
+        item.podcast.podcastEpisode?.number,
+        `item[${i}].podcast.podcastEpisode.number`,
+      )
+      assertValidSocialInteract(item.podcast.socialInteract, `item[${i}].podcast.socialInteract`)
+      assertValidPodcastImages(item.podcast.podcastImage, `item[${i}].podcast.podcastImage`)
     }
     if (item.source && (!item.source.title || !item.source.url)) {
       throw new TypeError(`hono-feed: item[${i}] "source" requires both "title" and "url"`)
@@ -127,6 +175,23 @@ function assertValidLinks(links: FeedLink[] | undefined, label: string): void {
         `hono-feed: ${label}[${j}] rel "${link.rel}" has its own field and can't be set through "links"`,
       )
     }
+    assertNonNegativeInteger(link.length, `${label}[${j}].length`)
+  })
+}
+
+function assertValidPodcastImages(
+  images: PodcastImage | PodcastImage[] | undefined,
+  label: string,
+): void {
+  toList(images).forEach((image, j) => {
+    assertNonNegativeInteger(image.width, `${label}[${j}].width`)
+    assertNonNegativeInteger(image.height, `${label}[${j}].height`)
+  })
+}
+
+function assertValidSocialInteract(list: PodcastSocialInteract[] | undefined, label: string): void {
+  list?.forEach((social, j) => {
+    assertNonNegativeInteger(social.priority, `${label}[${j}].priority`)
   })
 }
 

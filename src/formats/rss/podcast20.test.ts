@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { FeedInput, ItemPodcast } from '../../types'
 import { toRSS } from './index'
 
@@ -60,6 +60,93 @@ describe('Podcasting 2.0 shared elements (feed and item level)', () => {
     const out = toRSS(withItem(shared), opts)
     expect(out).toContain(NS)
     for (const fragment of expected) expect(out).toContain(fragment)
+  })
+})
+
+describe('podcast:image', () => {
+  const podcastImage = [
+    {
+      href: '/square.jpg',
+      alt: 'An antenna & "waves"',
+      aspectRatio: '1/1',
+      width: 1500,
+      height: 1500,
+      type: 'image/jpeg',
+      purpose: 'artwork social',
+    },
+    { href: 'https://cdn.example/wide.mp4', type: 'video/mp4' },
+  ]
+  const expected = [
+    '<podcast:image href="https://example.com/square.jpg" alt="An antenna &amp; &quot;waves&quot;" aspect-ratio="1/1" width="1500" height="1500" type="image/jpeg" purpose="artwork social"/>',
+    '<podcast:image href="https://cdn.example/wide.mp4" type="video/mp4"/>',
+  ].join('')
+  const opts = { baseUrl: 'https://example.com' }
+
+  it.each([
+    ['feed', withFeed({ podcastImage })],
+    ['item', withItem({ podcastImage })],
+  ])('emits one element per entry in order at %s level', (_level, input) => {
+    const out = toRSS(input, opts)
+    expect(out).toContain(NS)
+    expect(out).toContain(expected)
+  })
+
+  it('accepts a single image, independently of itunes:image', () => {
+    const out = toRSS(withItem({ image: '/itunes.jpg', podcastImage: { href: '/a.jpg' } }), opts)
+    expect(out).toContain('<itunes:image href="https://example.com/itunes.jpg"/>')
+    expect(out).toContain('<podcast:image href="https://example.com/a.jpg"/>')
+  })
+
+  it('emits nothing and declares no namespace for an empty list', () => {
+    for (const input of [withFeed({ podcastImage: [] }), withItem({ podcastImage: [] })]) {
+      expect(toRSS(input)).not.toContain('podcast:')
+      expect(toRSS(input)).not.toContain('xmlns:podcast')
+    }
+  })
+})
+
+describe('podcast.images deprecation', () => {
+  const images = { srcset: 'https://x.test/a-320.jpg 320w' }
+  const { process } = globalThis as unknown as {
+    process: { emitWarning: (warning: string, options?: unknown) => void }
+  }
+
+  // warnDeprecated remembers what it warned about per module instance, so each test loads its own.
+  const loadToRSS = async () => (await import('./index')).toRSS
+  beforeEach(() => {
+    vi.resetModules()
+    vi.spyOn(process, 'emitWarning').mockImplementation(() => {})
+  })
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it.each([
+    ['feed', withFeed({ images })],
+    ['item', withItem({ images })],
+  ])('warns with HONOFEED_DEP0004 and still emits the element at %s level', async (_l, input) => {
+    const freshToRSS = await loadToRSS()
+    expect(freshToRSS(input)).toContain('<podcast:images srcset="https://x.test/a-320.jpg 320w"/>')
+    expect(process.emitWarning).toHaveBeenCalledExactlyOnceWith(
+      expect.stringContaining('podcastImage'),
+      { type: 'DeprecationWarning', code: 'HONOFEED_DEP0004' },
+    )
+  })
+
+  it('stays silent for podcastImage and with suppressDeprecationWarnings', async () => {
+    const freshToRSS = await loadToRSS()
+    freshToRSS(withFeed({ podcastImage: { href: 'https://x.test/a.jpg' } }))
+    freshToRSS(withFeed({ images }), { suppressDeprecationWarnings: true })
+    expect(process.emitWarning).not.toHaveBeenCalled()
+  })
+
+  it('stays silent about images for a version that ignores podcast', async () => {
+    const freshToRSS = await loadToRSS()
+    expect(freshToRSS(withFeed({ images }), { rssVersion: '0.92' })).not.toContain('podcast:')
+    expect(process.emitWarning).not.toHaveBeenCalledWith(expect.anything(), {
+      type: 'DeprecationWarning',
+      code: 'HONOFEED_DEP0004',
+    })
   })
 })
 

@@ -248,6 +248,34 @@ describe('Atom customXml/customNamespaces escape hatch', () => {
     expect(xml).toContain('<itunes:duration>3:45</itunes:duration>')
     expect(xml.indexOf('<itunes:author>')).toBeLessThan(xml.indexOf('<entry>'))
   })
+
+  it('validates customNamespaces keys/values and lets explicit entries override built-in declarations', () => {
+    expect(() =>
+      toAtom({
+        ...complete,
+        options: { ...complete.options, customNamespaces: { 'xmlns:bad name': 'urn:x' } },
+      }),
+    ).toThrow(TypeError)
+    expect(() =>
+      toAtom({
+        ...complete,
+        options: { ...complete.options, customNamespaces: { 'xmlns:xml': 'urn:wrong' } },
+      }),
+    ).toThrow(TypeError)
+    expect(() =>
+      toAtom({
+        ...complete,
+        options: { ...complete.options, customNamespaces: { 'xmlns:x': '  ' } },
+      }),
+    ).toThrow(TypeError)
+
+    const overridden = toAtom({
+      ...complete,
+      options: { ...complete.options, customNamespaces: { xmlns: 'urn:custom-atom' } },
+    })
+    expect(overridden).toContain('xmlns="urn:custom-atom"')
+    expect(overridden).not.toContain('xmlns="http://www.w3.org/2005/Atom"')
+  })
 })
 
 describe('Atom feed-level category (RFC 4287 §4.1.1, same element as §4.2.2)', () => {

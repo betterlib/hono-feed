@@ -19,8 +19,10 @@ export function rdfItem(
   ch.push(tag('link', link))
   if (item.description) ch.push(tag('description', item.description))
   if (item.published) ch.push(tag('dc:date', rfc3339(item.published)))
-  const author = toList(item.author).at(0)
-  if (author?.name) ch.push(tag('dc:creator', author.name))
+  // One dc:creator per named author (the RSS Best Practices Profile allows several).
+  for (const author of toList(item.author)) {
+    if (author.name) ch.push(tag('dc:creator', author.name))
+  }
   if (item.content) ch.push(tag('content:encoded', raw(cdata(item.content))))
   if (item.categories) {
     for (const cat of item.categories) ch.push(tag('dc:subject', cat.term))

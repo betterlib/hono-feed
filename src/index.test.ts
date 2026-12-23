@@ -1,10 +1,18 @@
 import { describe, expect, it } from 'vitest'
+import * as atomSubpath from './formats/atom'
+import * as jsonSubpath from './formats/json'
+import * as rssSubpath from './formats/rss'
+import type { AtomVersion, FeedFormat, JsonFeedVersion, RssVersion } from './index'
 import * as honoFeed from './index'
 
 describe('package root', () => {
   it('exports the documented runtime API', () => {
     expect(Object.keys(honoFeed).sort()).toEqual([
+      'ATOM_VERSIONS',
+      'FEED_FORMATS',
       'Feed',
+      'JSON_FEED_VERSIONS',
+      'RSS_VERSIONS',
       'feedExtensionMap',
       'feedMiddleware',
       'lintInput',
@@ -18,6 +26,27 @@ describe('package root', () => {
       'toRSS',
       'validateInput',
     ])
+  })
+
+  it('exports readonly format and version constants from root and format subpaths', () => {
+    const formats: readonly FeedFormat[] = honoFeed.FEED_FORMATS
+    const rssVersions: readonly RssVersion[] = honoFeed.RSS_VERSIONS
+    const atomVersions: readonly AtomVersion[] = honoFeed.ATOM_VERSIONS
+    const jsonVersions: readonly JsonFeedVersion[] = honoFeed.JSON_FEED_VERSIONS
+
+    expect(formats).toEqual(['rss', 'atom', 'json'])
+    expect(rssVersions).toEqual(['2.0', '0.94', '0.93', '0.92', '0.91', '1.1', '1.0', '0.90'])
+    expect(atomVersions).toEqual(['1.0', '0.3'])
+    expect(jsonVersions).toEqual(['1', '1.1'])
+
+    expect(Object.isFrozen(honoFeed.FEED_FORMATS)).toBe(true)
+    expect(Object.isFrozen(honoFeed.RSS_VERSIONS)).toBe(true)
+    expect(Object.isFrozen(honoFeed.ATOM_VERSIONS)).toBe(true)
+    expect(Object.isFrozen(honoFeed.JSON_FEED_VERSIONS)).toBe(true)
+
+    expect(rssSubpath.RSS_VERSIONS).toBe(honoFeed.RSS_VERSIONS)
+    expect(atomSubpath.ATOM_VERSIONS).toBe(honoFeed.ATOM_VERSIONS)
+    expect(jsonSubpath.JSON_FEED_VERSIONS).toBe(honoFeed.JSON_FEED_VERSIONS)
   })
 
   it('serializes with the exported functions', () => {

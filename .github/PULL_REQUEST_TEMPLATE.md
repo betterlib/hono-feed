@@ -28,7 +28,9 @@ closes
 
 - [ ] Check if duplicate PR(s) already exist.
 - [ ] Read `CONTRIBUTING.md` (rules)
-- [ ] Run `pnpm check` (lint & format)
+- [ ] Run `pnpm run ci` (lint & format, `pnpm check` writes the fixes)
+- [ ] Run `pnpm typecheck` (types)
 - [ ] Run `pnpm test` (functions test)
-- [ ] Run `pnpm build` (`dist/`)
+- [ ] Run `pnpm check:docs` (generated docs)
+- [ ] Run `pnpm check:package` (`dist/` and package contents)
 - [ ] (optional) Run `pnpm test:coverage` and check nothing new went uncovered

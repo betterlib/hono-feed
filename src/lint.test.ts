@@ -147,7 +147,12 @@ describe('lintInput', () => {
         { ...clean.items[0], published: undefined, updated: new Date('2026-06-29T00:00:00Z') },
       ],
     }
-    expect(lintInput(withUpdated, 'rss')).toEqual([])
+    // RSS only emits <pubDate> (from published), so an updated-only item has no date in the feed.
+    expect(lintInput(withUpdated, 'rss')).toEqual([
+      expect.stringMatching(/item\[0\]: no "published" date.*RSS doesn't emit "updated"/),
+    ])
+    expect(lintInput(withUpdated, 'atom')).toEqual([])
+    expect(lintInput(withUpdated, 'json')).toEqual([])
   })
 
   it('warns about a missing item author', () => {
@@ -156,6 +161,22 @@ describe('lintInput', () => {
 
     const emptyAuthorArray: FeedInput = { ...clean, items: [{ ...clean.items[0], author: [] }] }
     expect(lintInput(emptyAuthorArray, 'rss')).toEqual([expect.stringMatching(/no "author"/)])
+  })
+
+  it('accepts the feed author for items in Atom and JSON Feed, but not in RSS', () => {
+    const feedAuthor: FeedInput = {
+      options: { ...clean.options, author: { name: 'a' } },
+      items: [{ ...clean.items[0], author: undefined }],
+    }
+    expect(lintInput(feedAuthor, 'atom')).toEqual([])
+    expect(lintInput(feedAuthor, 'json')).toEqual([])
+    expect(lintInput(feedAuthor, 'rss')).toEqual([expect.stringMatching(/item\[0\]: no "author"/)])
+
+    const emptyFeedAuthor: FeedInput = {
+      ...feedAuthor,
+      options: { ...clean.options, author: [] },
+    }
+    expect(lintInput(emptyFeedAuthor, 'atom')).toEqual([expect.stringMatching(/no "author"/)])
   })
 
   it('indexes item warnings by position', () => {
@@ -219,6 +240,33 @@ describe('lintInput rules', () => {
     expect(lintInput(fine, 'atom')).toEqual([])
   })
 
+  it('flags each relative srcset candidate, not absolute or data URLs', () => {
+    const relative = withItem({
+      content: '<img srcset="https://a.test/a.png 1x, /b.png 2x, c.png 3x">',
+    })
+    expect(lintInput(relative, 'atom')).toEqual([
+      expect.stringMatching(/"content" has 2 relative URL\(s\), e\.g\. "\/b\.png"/),
+    ])
+    const fine = withItem({
+      content: '<img srcset="data:image/png;base64,AAAA 1x, https://a.test/w_100,h_50/a.png 2x">',
+    })
+    expect(lintInput(fine, 'atom')).toEqual([])
+  })
+
+  it('flags only the URLs absolutizeContent leaves relative when it is set', () => {
+    const withAbsolutize = (html: string): FeedInput => {
+      const { items } = withItem({ content: html, description: html })
+      return { options: { ...clean.options, absolutizeContent: true }, items }
+    }
+    const rewritten = '<a href="post">x</a><img src="/a.png" srcset="/a.png 1x, b.png 2x">'
+    expect(lintInput(withAbsolutize(rewritten), 'rss')).toEqual([])
+    // absolutizeHtml skips a value with an entity other than &amp;.
+    expect(lintInput(withAbsolutize('<a href="/a&#47;b">x</a><a href="/c">y</a>'), 'rss')).toEqual([
+      expect.stringMatching(/"content" has 1 relative URL\(s\), e\.g\. "\/a&#47;b"/),
+      expect.stringMatching(/"description" has 1 relative URL/),
+    ])
+  })
+
   it('does not mistake attributes that merely end in src/href for URL attributes', () => {
     const lazy = withItem({ content: '<img data-src="/lazy.png" src="https://a.test/a.png">' })
     expect(lintInput(lazy, 'atom')).toEqual([])
@@ -241,6 +289,42 @@ describe('lintInput rules', () => {
       enclosure: { url: 'https://a.test/a.mp3', type: 'audio/mpeg', length: 5 },
     })
     expect(lintInput(ok, 'rss')).toEqual([])
+  })
+  it('warns when RSS drops additional enclosures', () => {
+    const input = withItem({
+      enclosure: [
+        { url: 'https://a.test/1.mp3', type: 'audio/mpeg', length: 100 },
+        { url: 'https://a.test/2.mp3', type: 'audio/mpeg', length: 200 },
+        { url: 'https://a.test/3.mp3', type: 'audio/mpeg', length: 300 },
+      ],
+    })
+
+    expect(lintInput(input, 'rss')).toEqual([
+      expect.stringMatching(/2 additional enclosure.*dropped in RSS/),
+    ])
+  })
+
+  it('does not warn about additional enclosures in Atom or JSON Feed', () => {
+    const input = withItem({
+      enclosure: [
+        { url: 'https://a.test/1.mp3', type: 'audio/mpeg', length: 100 },
+        { url: 'https://a.test/2.mp3', type: 'audio/mpeg', length: 200 },
+      ],
+    })
+
+    expect(lintInput(input, 'atom')).toEqual([])
+    expect(lintInput(input, 'json')).toEqual([])
+  })
+
+  it('allows ignoring the additional enclosure warning', () => {
+    const input = withItem({
+      enclosure: [
+        { url: 'https://a.test/1.mp3', type: 'audio/mpeg', length: 100 },
+        { url: 'https://a.test/2.mp3', type: 'audio/mpeg', length: 200 },
+      ],
+    })
+
+    expect(lintInput(input, 'rss', { ignore: ['enclosure'] })).toEqual([])
   })
 
   it('flags an overlong title and a title containing HTML', () => {

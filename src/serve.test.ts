@@ -143,13 +143,13 @@ describe('serveFeed', () => {
     expect(res.headers.get('content-type')).toBe('application/feed+json; charset=utf-8')
   })
 
-  it('does not include query params in the feedUrl when using detectFromQuery', async () => {
+  it('includes the selected format but excludes unrelated query parameters in the feedUrl', async () => {
     const a = new Hono()
     a.get('/feed', (c) => serveFeed(c, buildFeed(), { detectFromQuery: true }))
-    const res = await a.request('https://example.com/feed?format=atom')
+    const res = await a.request('https://example.com/feed?format=atom&tracking=extra')
     const text = await res.text()
-    expect(text).toContain('https://example.com/feed')
-    expect(text).not.toContain('?format=atom')
+    expect(text).toContain('href="https://example.com/feed?format=atom"')
+    expect(text).not.toContain('tracking=extra')
   })
 
   it('detects the format from the URL extension', async () => {
@@ -257,6 +257,84 @@ describe('serveFeed', () => {
     const text = await res.text()
     expect(text).toContain('href="https://public.example.com/feed"')
     expect(text).not.toContain('internal-host')
+  })
+
+  it('keeps only selected query parameters in XML and WebSub self links', async () => {
+    const a = new Hono()
+    a.get('/feed', (c) =>
+      serveFeed(
+        c,
+        new Feed({
+          title: 't',
+          link: 'https://example.com/',
+          author: { name: 'a' },
+          updated: new Date('2026-06-29T00:00:00Z'),
+          hub: '/hub',
+        }),
+        {
+          detectFromQuery: true,
+          baseUrl: 'https://public.example.com',
+        },
+      ),
+    )
+    for (const query of ['format=rss&version=2.0', 'format=atom&version=1.0']) {
+      const res = await a.request(`/feed?${query}&tracking=extra`)
+      const self = `https://public.example.com/feed?${query}`
+      expect(res.headers.get('link')).toContain(`<${self}>; rel="self"`)
+      expect(await res.text()).toContain(`href="${self.replace('&', '&amp;')}"`)
+    }
+  })
+
+  it('keeps the fallback Atom id stable across query-selected self links', async () => {
+    const a = new Hono()
+    const feed = new Feed({
+      title: 't',
+      author: { name: 'a' },
+      updated: new Date('2026-06-29T00:00:00Z'),
+    })
+    a.get('/feed', (c) =>
+      serveFeed(c, feed, { detectFromQuery: true, baseUrl: 'https://example.com' }),
+    )
+    for (const query of ['format=atom', 'format=atom&version=1.0']) {
+      const res = await a.request(`/feed?${query}`)
+      const xml = await res.text()
+      expect(xml).toContain('<id>https://example.com/feed</id>')
+      expect(xml).toContain(`href="https://example.com/feed?${query.replace('&', '&amp;')}"`)
+    }
+  })
+
+  it('derives JSON feed_url with custom keys and skips pinned or ignored selectors', async () => {
+    const a = new Hono()
+    a.get('/feed', (c) =>
+      serveFeed(c, buildFeed(), {
+        detectFromQuery: true,
+        formatQueryParam: 'f',
+        versionQueryParam: 'v',
+      }),
+    )
+    a.get('/pinned', (c) =>
+      serveFeed(c, buildFeed(), {
+        detectFromQuery: true,
+        format: 'json',
+        jsonFeedVersion: '1.1',
+      }),
+    )
+    const res = await a.request('/feed?f=json&v=1&source=test')
+    expect(await res.json()).toMatchObject({ feed_url: 'http://localhost/feed?f=json&v=1' })
+    const pinned = await a.request('/pinned?format=rss&version=1')
+    expect(await pinned.json()).toMatchObject({ feed_url: 'http://localhost/pinned' })
+  })
+
+  it('leaves an explicit feedUrl unchanged when the query selects JSON', async () => {
+    const a = new Hono()
+    const feedUrl = 'https://example.com/canonical?id=1'
+    a.get('/feed', (c) =>
+      serveFeed(c, new Feed({ title: 't', link: 'https://example.com/', feedUrl }), {
+        detectFromQuery: true,
+      }),
+    )
+    const res = await a.request('/feed?format=json')
+    expect(await res.json()).toMatchObject({ feed_url: feedUrl })
   })
 
   it('throws TypeError on a missing title', () => {

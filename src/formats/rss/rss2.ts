@@ -4,7 +4,16 @@ import { extraLinkNodes } from '../../utils/links'
 import { toList } from '../../utils/list'
 import { pagingMarker, pagingRels } from '../../utils/paging'
 import { absolutize, isUrl, selfUrl } from '../../utils/url'
-import { cdata, el, type Node, raw, specToNode, tag, xmlDocument } from '../../utils/xml'
+import {
+  cdata,
+  el,
+  type Node,
+  raw,
+  specToNode,
+  tag,
+  validateCustomNamespaces,
+  xmlDocument,
+} from '../../utils/xml'
 import { hasMedia, MEDIA_NS, mediaItemNodes } from '../media'
 import {
   ITUNES_NS,
@@ -50,7 +59,11 @@ export function toRSS2(input: FeedInput, opts: SerializeOptions): string {
 
   const root = el(
     'rss',
-    { version, ...rootNamespaces(options, items, caps), ...options.customNamespaces },
+    {
+      version,
+      ...rootNamespaces(options, items, caps),
+      ...validateCustomNamespaces(options.customNamespaces),
+    },
     [tag('channel', channel)],
   )
   return xmlDocument(root, { pretty: opts.pretty, version: opts.xmlVersion })
@@ -157,12 +170,12 @@ function rootNamespaces(
   caps: Caps,
 ): Record<string, string | undefined> {
   const hasContent = caps.rss20 && items.some((item) => item.content)
-  // <dc:creator> is emitted for any item author with a name but no email (see rssItem).
+  // <dc:creator> is emitted for each named item author when the first one has no email (see rssItem).
   const hasDcCreator =
     caps.rss20 &&
     items.some((item) => {
-      const author = toList(item.author).at(0)
-      return !author?.email && !!author?.name
+      const authors = toList(item.author)
+      return !authors[0]?.email && authors.some((author) => author.name)
     })
   const podcastNs = caps.rss20
     ? podcastNamespacesUsed(options, items)
@@ -216,13 +229,17 @@ function rssItem(item: FeedItem, options: FeedOptions, caps: Caps, base?: string
     ch.push(el('source', { url: absolutize(item.source.url, base) }, item.source.title))
   }
 
-  // RSS <author> requires an email; when it's absent, fall back to Dublin Core <dc:creator> so a name-only author still appears (matching the RDF serializers and Atom/JSON output).
+  // RSS <author> requires an email; when the first author has none, fall back to Dublin Core <dc:creator>, one per named author, so name-only authors still appear (matching the RDF serializers and Atom/JSON output).
+  // The RSS Best Practices Profile allows several dc:creator elements but says an item shouldn't carry both <author> and dc:creator.
   if (caps.rss20) {
-    const author = toList(item.author).at(0)
-    if (author?.email) {
-      ch.push(tag('author', emailLine(author.email, author.name)))
-    } else if (author?.name) {
-      ch.push(tag('dc:creator', author.name))
+    const authors = toList(item.author)
+    const first = authors[0]
+    if (first?.email) {
+      ch.push(tag('author', emailLine(first.email, first.name)))
+    } else {
+      for (const author of authors) {
+        if (author.name) ch.push(tag('dc:creator', author.name))
+      }
     }
   }
 

@@ -1,6 +1,6 @@
 // Each `*_VERSIONS`/`FEED_FORMATS` array is the single source of truth for its type: the type is derived from the array below it, so runtime validation (see negotiate.ts) can import the array instead of re-listing the literals and risking drift.
 
-export const FEED_FORMATS = ['rss', 'atom', 'json'] as const
+export const FEED_FORMATS = Object.freeze(['rss', 'atom', 'json'] as const)
 export type FeedFormat = (typeof FEED_FORMATS)[number]
 
 /** Supported XML declaration versions (used by RSS and Atom output). */
@@ -12,15 +12,24 @@ export type XmlVersion = '1.0' | '1.1'
  * - `'0.90'` / `'1.0'` — RDF (`<rdf:RDF>`): Netscape 0.90 and RSS 1.0 (RDF Site Summary)
  * - `'1.1'` — RSS 1.1 (RDF, `<Channel>` in the `purl.org/net/rss1.1#` namespace)
  */
-export const RSS_VERSIONS = ['2.0', '0.94', '0.93', '0.92', '0.91', '1.1', '1.0', '0.90'] as const
+export const RSS_VERSIONS = Object.freeze([
+  '2.0',
+  '0.94',
+  '0.93',
+  '0.92',
+  '0.91',
+  '1.1',
+  '1.0',
+  '0.90',
+] as const)
 export type RssVersion = (typeof RSS_VERSIONS)[number]
 
 /** Supported Atom versions. `'0.3'` is the deprecated predecessor of Atom 1.0. */
-export const ATOM_VERSIONS = ['1.0', '0.3'] as const
+export const ATOM_VERSIONS = Object.freeze(['1.0', '0.3'] as const)
 export type AtomVersion = (typeof ATOM_VERSIONS)[number]
 
 /** Supported JSON Feed versions (mapped to the canonical `version` URL). */
-export const JSON_FEED_VERSIONS = ['1', '1.1'] as const
+export const JSON_FEED_VERSIONS = Object.freeze(['1', '1.1'] as const)
 export type JsonFeedVersion = (typeof JSON_FEED_VERSIONS)[number]
 
 export interface Author {
@@ -111,7 +120,30 @@ export interface PodcastLocation {
   osm?: string
 }
 
-/** `podcast:images` (Podcasting 2.0) — responsive artwork as an HTML `srcset`-style string. */
+/**
+ * `podcast:image` (Podcasting 2.0) — one artwork image. Repeat it for other sizes, aspect ratios or purposes. Apps assume a square image when neither `aspectRatio` nor `purpose` is set.
+ */
+export interface PodcastImage {
+  href: string
+  /** Text alternative for the image. */
+  alt?: string
+  /** Emitted as `aspect-ratio`, in CSS syntax, e.g. `'1/1'` or `'16/9'`. */
+  aspectRatio?: string
+  /** Width in pixels. */
+  width?: number
+  /** Height in pixels. */
+  height?: number
+  /** MIME type, for anything other than a common image format, e.g. `'video/mp4'`. */
+  type?: string
+  /** Space-separated usage tokens, e.g. `'artwork social'`. */
+  purpose?: string
+}
+
+/**
+ * `podcast:images` (Podcasting 2.0) — responsive artwork as an HTML `srcset`-style string.
+ *
+ * @deprecated The namespace replaced this element with `podcast:image`; use `PodcastImage`.
+ */
 export interface PodcastImages {
   /** e.g. `'https://x.test/a-320.jpg 320w, https://x.test/a-640.jpg 640w'`. */
   srcset: string
@@ -218,7 +250,13 @@ export interface FeedPodcast {
   medium?: 'podcast' | 'music' | 'video' | 'film' | 'audiobook' | 'newsletter' | 'blog'
   /** `podcast:location`. */
   location?: PodcastLocation
-  /** `podcast:images`. */
+  /** `podcast:image` — one element per entry. Named apart from `image`, which is `itunes:image`. */
+  podcastImage?: PodcastImage | PodcastImage[]
+  /**
+   * `podcast:images`.
+   *
+   * @deprecated Use `podcastImage`. Setting this logs `HONOFEED_DEP0004`.
+   */
   images?: PodcastImages
   /** `podcast:trailer` — one element per entry. */
   trailer?: PodcastTrailer[]
@@ -254,7 +292,13 @@ export interface ItemPodcast {
   license?: PodcastLicense
   /** `podcast:location`. */
   location?: PodcastLocation
-  /** `podcast:images`. */
+  /** `podcast:image` — one element per entry. Named apart from `image`, which is `itunes:image`. */
+  podcastImage?: PodcastImage | PodcastImage[]
+  /**
+   * `podcast:images`.
+   *
+   * @deprecated Use `podcastImage`. Setting this logs `HONOFEED_DEP0004`.
+   */
   images?: PodcastImages
   /** `podcast:socialInteract` — one element per entry. */
   socialInteract?: PodcastSocialInteract[]
@@ -356,7 +400,9 @@ export interface FeedOptions {
    * Extra elements appended after the built-in channel/feed elements (XML formats only) — escape hatch for namespaced modules (iTunes, Media RSS, Dublin Core, …). RDF (RSS 1.0/1.1) and legacy RSS 0.9x accept these unconditionally; there's no built-in gating to opt out of.
    */
   customXml?: XmlElementSpec[]
-  /** Extra `xmlns:*` declarations for the root element, e.g. `{ 'xmlns:itunes': '...' }`. */
+  /**
+   * Extra `xmlns` / `xmlns:*` declarations for the root element, e.g. `{ 'xmlns:itunes': '...' }`. Keys must be `'xmlns'` or `'xmlns:<NCName>'` (respecting the reserved `xml`/`xmlns` prefix rules), values must be non-empty, and explicit entries win over built-in or automatic declarations.
+   */
   customNamespaces?: Record<string, string>
   /**
    * Extra keys merged into the JSON Feed object. Per the JSON Feed spec, custom keys should start with `_`. A built-in key always wins on collision — this can only add, not override.
@@ -424,6 +470,9 @@ export interface FeedItem {
   description?: string
   /** Body HTML (RSS content:encoded / Atom content / JSON content_html). */
   content?: string
+  /**
+   * RSS 2.0 `<author>` (first author, when it has an email), else one `dc:creator` per named author / RSS 1.0 and 1.1 `dc:creator` per named author / Atom author / JSON Feed authors.
+   */
   author?: Author | Author[]
   /** Atom `<contributor>` (RFC 4287 §4.2.3). No RSS/JSON equivalent. */
   contributors?: Author[]
@@ -503,7 +552,7 @@ export interface SerializeOptions {
   atomVersion?: AtomVersion
   /** JSON Feed version. Default '1.1'. */
   jsonFeedVersion?: JsonFeedVersion
-  /** Do not emit deprecation warnings for deprecated versions. Default false. */
+  /** Do not emit deprecation warnings for deprecated versions and options. Default false. */
   suppressDeprecationWarnings?: boolean
 }
 
@@ -550,7 +599,7 @@ export interface ServeFeedOptions {
    * - `false`: no ETag.
    */
   etag?: boolean | ((body: string) => string)
-  /** Emit Last-Modified (from feed.updated). Default true. */
+  /** Emit Last-Modified from `feed.updated`, or from the latest item date when it is unset. Default true. */
   lastModified?: boolean
   /** Base URL for absolutizing relative URLs. Defaults to the request origin. */
   baseUrl?: string
@@ -574,7 +623,7 @@ export interface ServeFeedOptions {
   atomVersion?: AtomVersion
   /** JSON Feed version. Default '1.1'. */
   jsonFeedVersion?: JsonFeedVersion
-  /** Do not emit deprecation warnings for deprecated versions. Default false. */
+  /** Do not emit deprecation warnings for deprecated versions and options. Default false. */
   suppressDeprecationWarnings?: boolean
   /**
    * A validator resolvable *before* the feed input exists — a content revision, a `max(updated_at)` scalar, … — checked against `If-None-Match` ahead of resolving `input` or serializing anything, so a match answers 304 without either. Only `If-None-Match` is checked this early (there's no `updated` date yet for `If-Modified-Since`); per RFC 9110 §13.1.3 a request carrying `If-None-Match` ignores `If-Modified-Since` anyway, so this still covers the common revalidation case.

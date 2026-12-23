@@ -1,11 +1,14 @@
 import type { FeedInput, SerializeOptions } from '../../types'
 import { warnDeprecated } from '../../utils/deprecation'
 import { withAbsoluteContent } from '../content'
+import { usesPodcastImages } from './podcast'
 import { toRSS2 } from './rss2'
 import { toRSS10 } from './rss10'
 import { toRSS11 } from './rss11'
 import { toRSS090 } from './rss090'
 
+export type { RssVersion } from '../../types'
+export { RSS_VERSIONS } from '../../types'
 export { validateInput } from '../../validate'
 
 // RSS versions superseded by RSS 2.0; selecting one logs a deprecation warning.
@@ -36,6 +39,18 @@ export function toRSS(rawInput: FeedInput, opts: SerializeOptions = {}): string 
     case '1.1':
       return toRSS11(input, opts)
     default:
+      // The other versions routed here ignore `podcast`, so they never emit <podcast:images>.
+      if (
+        (version === undefined || version === '2.0') &&
+        !opts.suppressDeprecationWarnings &&
+        usesPodcastImages(input)
+      ) {
+        warnDeprecated(
+          'podcast:images',
+          'podcast.images (<podcast:images>) is deprecated by the Podcasting 2.0 namespace; prefer podcast.podcastImage (<podcast:image>).',
+          'HONOFEED_DEP0004',
+        )
+      }
       return toRSS2(input, opts)
   }
 }

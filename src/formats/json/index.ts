@@ -5,6 +5,8 @@ import { toList } from '../../utils/list'
 import { absolutize, selfUrl } from '../../utils/url'
 import { withAbsoluteContent } from '../content'
 
+export type { JsonFeedVersion } from '../../types'
+export { JSON_FEED_VERSIONS } from '../../types'
 export { validateInput } from '../../validate'
 
 /** Serialize the neutral model to a JSON Feed 1.1 string. */

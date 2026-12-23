@@ -8,6 +8,10 @@ on:
         required: true
         default: patch
 
+# Two runs at once could publish and tag from different commits.
+concurrency:
+  group: release
+
 permissions:
   contents: read
   id-token: write # npm provenance
@@ -36,6 +40,11 @@ jobs:
           registry-url: https://registry.npmjs.org
           cache: pnpm
 
+      - name: Check the version input
+        env:
+          VERSION_INPUT: ${{ inputs.version }}
+        run: node scripts/release/cli.mjs check-input "$VERSION_INPUT"
+
       - run: pnpm install --frozen-lockfile
       - run: pnpm run ci
       - run: pnpm run typecheck
@@ -44,41 +53,45 @@ jobs:
       - run: pnpm run build
 
       - name: Bump version
-        id: bump
+        env:
+          VERSION_INPUT: ${{ inputs.version }}
+        run: npm version "$VERSION_INPUT" --no-git-tag-version --allow-same-version
+
+      # Every step below is skipped when an earlier run of the same version already finished it, so re-running after a partial failure completes the rest.
+      - name: Plan the remaining steps
+        id: plan
         run: |
-          OLD="$(node -p "require('./package.json').version")"
-          npm version "${{ inputs.version }}" --no-git-tag-version --allow-same-version >/dev/null
-          NEW="$(node -p "require('./package.json').version")"
-          echo "version=v${NEW}" >> "$GITHUB_OUTPUT"
-          if [ "$OLD" = "$NEW" ]; then
-            echo "changed=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::Version is already ${NEW}; skipping the bump commit but still releasing."
-          else
-            echo "changed=true" >> "$GITHUB_OUTPUT"
-          fi
+          node scripts/release/cli.mjs plan > plan.txt
+          cat plan.txt
+          cat plan.txt >> "$GITHUB_OUTPUT"
+          rm plan.txt
 
       # CHANGELOG.md is rebuilt from the commit history (cliff.toml) with the new version as the latest release, and the same section becomes the GitHub Release notes.
       - name: Generate changelog
+        if: steps.plan.outputs.tag == 'true'
         uses: orhun/git-cliff-action@v4
         with:
           config: cliff.toml
-          args: --tag ${{ steps.bump.outputs.version }}
+          args: --tag v${{ steps.plan.outputs.version }}
         env:
           OUTPUT: CHANGELOG.md
-      - name: Generate release notes
-        uses: orhun/git-cliff-action@v4
-        with:
-          config: cliff.toml
-          args: --unreleased --strip all --tag ${{ steps.bump.outputs.version }}
+      - name: Check that the changelog covers the version
+        if: steps.plan.outputs.tag == 'true'
         env:
-          OUTPUT: RELEASE_NOTES.md
+          VERSION: ${{ steps.plan.outputs.version }}
+        run: node scripts/release/cli.mjs notes "$VERSION" < CHANGELOG.md
 
       # pnpm doesn't do the OIDC exchange, so publish uses npm directly
-      - run: npm install -g npm@11
-      - run: npm publish --access public --provenance
+      - name: Publish to npm
+        if: steps.plan.outputs.publish == 'true'
+        run: |
+          npm install -g npm@11
+          npm publish --access public --provenance
 
       - name: Commit, tag and push
+        if: steps.plan.outputs.tag == 'true'
         env:
+          VERSION: ${{ steps.plan.outputs.version }}
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
           APP_SLUG: ${{ steps.app-token.outputs.app-slug }}
         run: |
@@ -88,21 +101,24 @@ jobs:
           # Only commit when the bump or the regenerated changelog changed something; otherwise just tag and release.
           git add package.json CHANGELOG.md
           if ! git diff --cached --quiet; then
-            git commit -m "release: ${{ steps.bump.outputs.version }}"
+            git commit -m "release: v$VERSION"
           fi
-          if ! git rev-parse -q --verify "refs/tags/${{ steps.bump.outputs.version }}" >/dev/null; then
-            git tag "${{ steps.bump.outputs.version }}"
-          fi
-          git push origin HEAD "${{ steps.bump.outputs.version }}"
+          git tag "v$VERSION"
+          # The branch may have moved since this run's commit. The tag stays on the code that was published, and the merge brings it into the branch.
+          git fetch origin "$GITHUB_REF_NAME"
+          git merge --no-edit FETCH_HEAD
+          # Atomic, so a rejected branch never leaves a pushed tag behind.
+          git push --atomic origin "HEAD:refs/heads/$GITHUB_REF_NAME" "refs/tags/v$VERSION"
 
       - name: Create GitHub Release
         env:
+          VERSION: ${{ steps.plan.outputs.version }}
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
         run: |
-          # The notes are the new changelog section minus its version heading. Re-releasing a version with no new commits leaves it empty, so fall back to GitHub's generated notes.
-          if [ -s RELEASE_NOTES.md ]; then
-            sed -i '1,2d' RELEASE_NOTES.md
-            gh release create "${{ steps.bump.outputs.version }}" --title "${{ steps.bump.outputs.version }}" --notes-file RELEASE_NOTES.md
-          else
-            gh release create "${{ steps.bump.outputs.version }}" --title "${{ steps.bump.outputs.version }}" --generate-notes
+          if gh release view "v$VERSION" >/dev/null 2>&1; then
+            echo "::notice::The GitHub Release for v$VERSION already exists."
+            exit 0
           fi
+          # Read from the tag: on a repeated run the working tree may predate the release commit.
+          git show "v$VERSION:CHANGELOG.md" | node scripts/release/cli.mjs notes "$VERSION" > RELEASE_NOTES.md
+          gh release create "v$VERSION" --verify-tag --title "v$VERSION" --notes-file RELEASE_NOTES.md
