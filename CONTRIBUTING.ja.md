@@ -59,7 +59,9 @@ pnpm run ci && pnpm typecheck && pnpm test && pnpm build && pnpm check:docs
 
 ## リリース (メンテナー向け)
 
-リリースの手作業は 1 つだけです。Actions タブから `release` ワークフロー (`workflow_dispatch`)を実行し、`version` 入力を渡します。値は、バージョンを上げるキーワード (`patch` / `minor` / `major` / `prerelease`)か、`0.2.0` のような明示的なバージョンです。ワークフローは検査とビルドを実行し、`package.json` のバージョンを更新して、provenance 付きで npm に公開します。その後、[git-cliff](https://git-cliff.org) (`cliff.toml`)で `CHANGELOG.md` を再生成し、バージョンのコミットとタグを push して、新しい changelog の節をノートにした GitHub Release を作成します。changelog は [Conventional Commits](https://www.conventionalcommits.org) から作られます。一覧に載るのは `feat`、`fix`、`perf`、`refactor`、`docs` で、それ以外は載りません。コミットメッセージはこの形式で書き、`CHANGELOG.md` は手で編集しないでください。`NPM_TOKEN` シークレットが必要です。バージョンのコミットとタグの push、GitHub Release の作成には `main` の ruleset を bypass できる `betterlib-bot` GitHub App のトークン(organization の `RELEASE_APP_CLIENT_ID` 変数と `RELEASE_APP_PRIVATE_KEY` シークレット)を使います。
+リリースの手作業は 1 つだけです。Actions タブから `release` ワークフロー (`workflow_dispatch`)を実行し、`version` 入力を渡します。値は、バージョンを上げるキーワード (`patch` / `minor` / `major` / `prerelease`)か、`0.2.0` のような明示的なバージョンです。ワークフローは検査とビルドを実行し、`package.json` のバージョンを更新して、provenance 付きで npm に公開します。その後、[git-cliff](https://git-cliff.org) (`cliff.toml`)で `CHANGELOG.md` を再生成し、バージョンのコミットとタグを push して、新しい changelog の節をノートにした GitHub Release を作成します。changelog は [Conventional Commits](https://www.conventionalcommits.org) から作られます。一覧に載るのは `feat`、`fix`、`perf`、`refactor`、`docs` で、それ以外は載りません。載せるものがないリリースには「No user-facing changes.」と書かれます。コミットメッセージはこの形式で書き、`CHANGELOG.md` は手で編集しないでください。npm への公開には [trusted publishing](https://docs.npmjs.com/trusted-publishers/) (OIDC)を使うので、npm のトークンは不要です。バージョンのコミットとタグの push、GitHub Release の作成には `main` の ruleset を bypass できる `betterlib-bot` GitHub App のトークン(organization の `RELEASE_APP_CLIENT_ID` 変数と `RELEASE_APP_PRIVATE_KEY` シークレット)を使います。
+
+実行が途中で失敗したときは、その実行を開いて **Re-run failed jobs** を選びます。同じコミットからリリースをやり直し、済んでいる処理は飛ばします。npm に公開済みのバージョンは再び公開せず、既存のタグは動かさず、既存の GitHub Release にも触れません。復旧のために、バージョンを上げるキーワードで新しく実行しないでください。バージョンのコミットが `main` に入ったあとでは、キーワードが次のバージョンを指すためです。明示的なバージョンで新しく実行しても復旧できますが、公開後に `main` が進んでいる場合は停止します。タグが npm 上のコードと一致しなくなるためです。
 
 ## ライセンス
 
