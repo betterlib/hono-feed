@@ -474,6 +474,9 @@ export interface FeedItem {
   description?: string
   /** Body HTML (RSS content:encoded / Atom content / JSON content_html). */
   content?: string
+  /**
+   * RSS 2.0 `<author>` (first author, when it has an email), else one `dc:creator` per named author / RSS 1.0 and 1.1 `dc:creator` per named author / Atom author / JSON Feed authors.
+   */
   author?: Author | Author[]
   /** Atom `<contributor>` (RFC 4287 §4.2.3). No RSS/JSON equivalent. */
   contributors?: Author[]

@@ -34,7 +34,7 @@ import {
   respond,
 } from './utils/respond'
 import { absolutize } from './utils/url'
-import { validateInput } from './validate'
+import { assertFormatRequirements, assertValidFeedData } from './validate'
 
 const CONTENT_TYPE: Record<FeedFormat, string> = {
   rss: `${FEED_MIME_TYPES.rss}; charset=utf-8`,
@@ -154,6 +154,7 @@ interface Negotiation {
   rssVersion: RssVersion | undefined
   atomVersion: AtomVersion | undefined
   jsonFeedVersion: JsonFeedVersion | undefined
+  formatQueried: boolean
   versionQueried: boolean
   base: string
   selfPath: string
@@ -185,12 +186,16 @@ function resolveNegotiation(c: Context, options: ServeFeedOptions): Negotiation 
   const selfQuery = new URLSearchParams()
   let format: FeedFormat
   let negotiated = false
+  let formatQueried = false
   if (explicitFormat) {
     format = explicitFormat
   } else {
     let f: FeedFormat | null = null
     if (detectFormatFromQuery) f = formatFromQuery(url.searchParams.get(formatQueryParam))
-    if (f) selfQuery.set(formatQueryParam, f)
+    if (f) {
+      formatQueried = true
+      selfQuery.set(formatQueryParam, f)
+    }
     if (!f && detectFromExtension) f = formatFromExtension(url.pathname)
     if (f) {
       format = f
@@ -248,6 +253,7 @@ function resolveNegotiation(c: Context, options: ServeFeedOptions): Negotiation 
     rssVersion,
     atomVersion,
     jsonFeedVersion,
+    formatQueried,
     versionQueried,
     base,
     selfPath,
@@ -280,6 +286,7 @@ function finishServeFeed(
     rssVersion,
     atomVersion,
     jsonFeedVersion,
+    formatQueried,
     versionQueried,
     base,
     selfPath,
@@ -308,7 +315,9 @@ function finishServeFeed(
     identity.search = ''
     resolved = { ...resolved, options: { ...resolved.options, id: identity.href } }
   }
-  validateInput({ options: { ...resolved.options, feedUrl }, items: resolved.items }, format)
+  const validated = { options: { ...resolved.options, feedUrl }, items: resolved.items }
+  // Data that no format accepts is a bug in the route whatever the query says, so this stays outside the `try` below.
+  assertValidFeedData(validated)
   const serializeOpts = {
     pretty,
     baseUrl: base,
@@ -322,10 +331,15 @@ function finishServeFeed(
 
   let body: string
   try {
+    assertFormatRequirements(validated, format)
     body = SERIALIZERS[format](resolved, serializeOpts)
   } catch (err) {
-    // A version picked from the query (rather than pinned in code) can't be generated from this data: that's the requester's fault, not a server bug, so answer 422 instead of letting it bubble up as an uncaught error.
-    if (versionQueried && err instanceof TypeError) {
+    // A format or version picked from the query (rather than pinned in code) can't be generated from this data: that's the requester's fault, not a server bug, so answer 422 instead of letting it bubble up as an uncaught error.
+    const versionPinned =
+      { rss: options.rssVersion, atom: options.atomVersion, json: options.jsonFeedVersion }[
+        format
+      ] !== undefined
+    if ((versionQueried || (formatQueried && !versionPinned)) && err instanceof TypeError) {
       return c.text(err.message, 422, NO_STORE)
     }
     throw err

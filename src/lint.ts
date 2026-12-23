@@ -178,8 +178,14 @@ function lintItem(
       )
     }
   }
-
-  for (const enclosure of toList(item.enclosure)) {
+  const enclosures = toList(item.enclosure)
+  if (format === 'rss' && enclosures.length > 1) {
+    warn(
+      'enclosure',
+      `item[${i}]: ${enclosures.length - 1} additional enclosure(s) will be dropped in RSS`,
+    )
+  }
+  for (const enclosure of enclosures) {
     if (!enclosure.type) {
       warn('enclosure', `item[${i}]: enclosure "${enclosure.url}" has no "type" (MIME type)`)
     }

@@ -565,6 +565,50 @@ describe('toRSS', () => {
     expect(out).not.toContain('xmlns:dc')
   })
 
+  it('emits one <dc:creator> per named author, in order, when the first has no email', () => {
+    const out = toRSS({
+      options: { title: 't', link: 'https://example.com/' },
+      items: [
+        {
+          title: 'a',
+          link: 'https://example.com/1',
+          author: [{ name: 'A' }, { name: '' }, { name: 'B', email: 'b@example.com' }],
+        },
+      ],
+    })
+    expect(out).toContain('xmlns:dc="http://purl.org/dc/elements/1.1/"')
+    expect(out.match(/<dc:creator>[^<]*<\/dc:creator>/g)).toEqual([
+      '<dc:creator>A</dc:creator>',
+      '<dc:creator>B</dc:creator>',
+    ])
+    expect(out).not.toContain('<author>')
+  })
+
+  it('declares xmlns:dc when only a later author has a name', () => {
+    const out = toRSS({
+      options: { title: 't', link: 'https://example.com/' },
+      items: [{ title: 'a', link: 'https://example.com/1', author: [{ name: '' }, { name: 'B' }] }],
+    })
+    expect(out).toContain('xmlns:dc="http://purl.org/dc/elements/1.1/"')
+    expect(out.match(/<dc:creator>[^<]*<\/dc:creator>/g)).toEqual(['<dc:creator>B</dc:creator>'])
+  })
+
+  it('keeps only <author> when the first of several authors has an email', () => {
+    const out = toRSS({
+      options: { title: 't', link: 'https://example.com/' },
+      items: [
+        {
+          title: 'a',
+          link: 'https://example.com/1',
+          author: [{ name: 'A', email: 'a@example.com' }, { name: 'B' }],
+        },
+      ],
+    })
+    expect(out).toContain('<author>a@example.com (A)</author>')
+    expect(out).not.toContain('dc:creator')
+    expect(out).not.toContain('xmlns:dc')
+  })
+
   it('omits xmlns:dc when no item needs the dc:creator fallback', () => {
     const out = toRSS({
       options: { title: 't', link: 'https://example.com/' },
@@ -832,6 +876,26 @@ describe('toRSS', () => {
       )
       expect(out).toContain('<dc:creator>otnc</dc:creator>')
     })
+
+    it('emits one dc:creator per named author, in order', () => {
+      const out = toRSS(
+        {
+          options: { title: 't', link: 'https://example.com/' },
+          items: [
+            {
+              title: 'a',
+              link: 'https://example.com/1',
+              author: [{ name: 'A', email: 'a@example.com' }, { name: '' }, { name: 'B' }],
+            },
+          ],
+        },
+        { rssVersion: '1.0' },
+      )
+      expect(out.match(/<dc:creator>[^<]*<\/dc:creator>/g)).toEqual([
+        '<dc:creator>A</dc:creator>',
+        '<dc:creator>B</dc:creator>',
+      ])
+    })
   })
 
   describe('RSS 1.1 (<Channel>)', () => {
@@ -839,6 +903,33 @@ describe('toRSS', () => {
       expect(() => toRSS({ options: { title: 't' }, items: [] }, { rssVersion: '1.1' })).toThrow(
         /RSS 1.1 requires "feedUrl" or "link"/,
       )
+    })
+
+    it('emits one dc:creator per named author, in order', () => {
+      const out = toRSS(
+        {
+          options: { title: 't', link: 'https://example.com/' },
+          items: [
+            { title: 'a', link: 'https://example.com/1', author: [{ name: 'A' }, { name: 'B' }] },
+          ],
+        },
+        { rssVersion: '1.1' },
+      )
+      expect(out.match(/<dc:creator>[^<]*<\/dc:creator>/g)).toEqual([
+        '<dc:creator>A</dc:creator>',
+        '<dc:creator>B</dc:creator>',
+      ])
+    })
+
+    it('keeps a single author as one dc:creator', () => {
+      const out = toRSS(
+        {
+          options: { title: 't', link: 'https://example.com/' },
+          items: [{ title: 'a', link: 'https://example.com/1', author: { name: 'A' } }],
+        },
+        { rssVersion: '1.1' },
+      )
+      expect(out.match(/<dc:creator>[^<]*<\/dc:creator>/g)).toEqual(['<dc:creator>A</dc:creator>'])
     })
 
     it('emits dc:rights and xml:lang when set', () => {

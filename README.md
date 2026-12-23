@@ -190,7 +190,7 @@ app.get('/feed', (c) => serveFeed(c, buildFeed(), { detectFromQuery: true }))
 // GET /feed?format=rss&version=0.91
 ```
 
-A value outside the accepted set (see [Feed versions](#feed-versions)) answers `400 Bad Request`. A valid value that the feed data can't satisfy, such as `?version=0.91` without `language`, answers `422 Unprocessable Entity` instead of throwing, because the request caused the failure. The same failure with a version set in code still throws, because that is a bug in the route. Both error responses send `Cache-Control: no-store` whatever `cacheControl` says, because the same URL can succeed once the feed data changes.
+A value outside the accepted set (see [Feed versions](#feed-versions)) answers `400 Bad Request`. A valid value that the feed data can't satisfy, such as `?version=0.91` without `language` or `?format=atom` without an author, answers `422 Unprocessable Entity` instead of throwing, because the request caused the failure. The same failure with a format or version set in code still throws, because that is a bug in the route. Data that is invalid in every format, such as a missing title, always throws. Both error responses send `Cache-Control: no-store` whatever `cacheControl` says, because the same URL can succeed once the feed data changes.
 
 `detectFromQuery` turns on both `detectFormatFromQuery` and `detectVersionFromQuery`. Set one of them instead to detect only the format or only the version:
 

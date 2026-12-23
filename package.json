@@ -1,6 +1,6 @@
 {
   "name": "hono-feed",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "description": "RSS, Atom and JSON Feed responses for Hono, with podcast, OPML, WebSub and feed discovery support",
   "keywords": [
     "hono",

@@ -290,6 +290,42 @@ describe('lintInput rules', () => {
     })
     expect(lintInput(ok, 'rss')).toEqual([])
   })
+  it('warns when RSS drops additional enclosures', () => {
+    const input = withItem({
+      enclosure: [
+        { url: 'https://a.test/1.mp3', type: 'audio/mpeg', length: 100 },
+        { url: 'https://a.test/2.mp3', type: 'audio/mpeg', length: 200 },
+        { url: 'https://a.test/3.mp3', type: 'audio/mpeg', length: 300 },
+      ],
+    })
+
+    expect(lintInput(input, 'rss')).toEqual([
+      expect.stringMatching(/2 additional enclosure.*dropped in RSS/),
+    ])
+  })
+
+  it('does not warn about additional enclosures in Atom or JSON Feed', () => {
+    const input = withItem({
+      enclosure: [
+        { url: 'https://a.test/1.mp3', type: 'audio/mpeg', length: 100 },
+        { url: 'https://a.test/2.mp3', type: 'audio/mpeg', length: 200 },
+      ],
+    })
+
+    expect(lintInput(input, 'atom')).toEqual([])
+    expect(lintInput(input, 'json')).toEqual([])
+  })
+
+  it('allows ignoring the additional enclosure warning', () => {
+    const input = withItem({
+      enclosure: [
+        { url: 'https://a.test/1.mp3', type: 'audio/mpeg', length: 100 },
+        { url: 'https://a.test/2.mp3', type: 'audio/mpeg', length: 200 },
+      ],
+    })
+
+    expect(lintInput(input, 'rss', { ignore: ['enclosure'] })).toEqual([])
+  })
 
   it('flags an overlong title and a title containing HTML', () => {
     expect(lintInput(withItem({ title: 'x'.repeat(151) }), 'rss')).toEqual([

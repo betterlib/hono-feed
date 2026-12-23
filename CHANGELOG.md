@@ -2,6 +2,18 @@
 
 All notable changes to this project are documented here. This file is generated from commit messages by [git-cliff](https://git-cliff.org) when the `release` workflow runs.
 
+## [1.4.1](https://github.com/betterlib/hono-feed/releases/tag/v1.4.1) - 2026-12-23
+
+### Bug fixes
+
+- **lint:** Warn when an RSS item has only updated (#231)
+- Validate podcast trailer publication dates (#232)
+- **serve:** Preserve selected format and version in derived self links (#219)
+- Warn when RSS drops extra enclosures (#233)
+- **rss:** Emit dc:creator for every named item author (#236)
+- Validate numeric feed and cache-control fields (#217)
+- **serve:** Return 422 for query-selected validation failures (#213)
+
 ## [1.4.0](https://github.com/betterlib/hono-feed/releases/tag/v1.4.0) - 2026-12-23
 
 ### Features
@@ -394,6 +406,7 @@ No user-facing changes.
 
 - Add README and CONTRIBUTING
 
+[1.4.1]: https://github.com/betterlib/hono-feed/compare/v1.4.0...v1.4.1
 [1.4.0]: https://github.com/betterlib/hono-feed/compare/v1.3.2...v1.4.0
 [1.3.2]: https://github.com/betterlib/hono-feed/compare/v1.3.1...v1.3.2
 [1.3.1]: https://github.com/betterlib/hono-feed/compare/v1.3.0...v1.3.1
