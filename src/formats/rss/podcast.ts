@@ -10,6 +10,7 @@ import type {
   PodcastLocation,
   PodcastPerson,
   PodcastSocialInteract,
+  PodcastTxt,
 } from '../../types'
 import { rfc822 } from '../../utils/date'
 import { toList } from '../../utils/list'
@@ -48,7 +49,8 @@ function hasPodcastNsFeedFields(p: NonNullable<FeedOptions['podcast']>): boolean
     toList(p.podcastImage).length > 0 ||
     p.images !== undefined ||
     (p.trailer?.length ?? 0) > 0 ||
-    (p.socialInteract?.length ?? 0) > 0
+    (p.socialInteract?.length ?? 0) > 0 ||
+    (p.txt?.length ?? 0) > 0
   )
 }
 
@@ -77,7 +79,8 @@ function hasPodcastNsItemFields(p: ItemPodcast): boolean {
     p.images !== undefined ||
     (p.socialInteract?.length ?? 0) > 0 ||
     p.podcastSeason !== undefined ||
-    p.podcastEpisode !== undefined
+    p.podcastEpisode !== undefined ||
+    (p.txt?.length ?? 0) > 0
   )
 }
 
@@ -90,6 +93,7 @@ function sharedPodcastNodes(
     podcastImage?: PodcastImage | PodcastImage[]
     images?: PodcastImages
     socialInteract?: PodcastSocialInteract[]
+    txt?: PodcastTxt[]
   },
   base: string | undefined,
 ): Node[] {
@@ -142,6 +146,9 @@ function sharedPodcastNodes(
         priority: social.priority,
       }),
     )
+  }
+  for (const entry of p.txt ?? []) {
+    nodes.push(el('podcast:txt', { purpose: entry.purpose }, entry.value))
   }
   return nodes
 }

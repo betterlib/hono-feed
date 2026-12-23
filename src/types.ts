@@ -192,6 +192,14 @@ export interface PodcastEpisode {
   display?: string
 }
 
+/** `podcast:txt` (Podcasting 2.0) — free-form text, such as a verification token (e.g. `purpose: 'applepodcastsverify'`). */
+export interface PodcastTxt {
+  /** Text content of the element. */
+  value: string
+  /** Optional purpose token, e.g. `'applepodcastsverify'`. */
+  purpose?: string
+}
+
 /**
  * An additional link beyond the ones hono-feed emits from dedicated fields — a related page, the original source, a license, or an alternate language (Atom 1.0 and RSS 2.0 only).
  */
@@ -262,6 +270,8 @@ export interface FeedPodcast {
   trailer?: PodcastTrailer[]
   /** `podcast:socialInteract` — one element per entry. */
   socialInteract?: PodcastSocialInteract[]
+  /** `podcast:txt` — one element per entry. */
+  txt?: PodcastTxt[]
 }
 
 /** Podcast metadata for a single episode (RSS 2.0 only — see `FeedPodcast`). */
@@ -306,6 +316,8 @@ export interface ItemPodcast {
   podcastSeason?: PodcastSeason
   /** `podcast:episode` — unlike `episode` (`itunes:episode`), it can be fractional and carry a display label. */
   podcastEpisode?: PodcastEpisode
+  /** `podcast:txt` — one element per entry. */
+  txt?: PodcastTxt[]
 }
 
 /**

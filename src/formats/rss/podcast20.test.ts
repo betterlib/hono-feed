@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { PodcastTxt } from '../../index'
 import type { FeedInput, ItemPodcast } from '../../types'
 import { toRSS } from './index'
 
@@ -196,6 +197,32 @@ describe('Podcasting 2.0 item-level season and episode', () => {
     expect(out).toContain('<itunes:season>1</itunes:season>')
     expect(out).toContain('<itunes:episode>3</itunes:episode>')
     expect(out).toContain('<podcast:season>1</podcast:season>')
+  })
+})
+
+describe('podcast:txt', () => {
+  const txt: PodcastTxt[] = [
+    { value: 'S6l3-7890-1234', purpose: 'applepodcastsverify' },
+    { value: 'plain & simple' },
+  ]
+  const expected =
+    '<podcast:txt purpose="applepodcastsverify">S6l3-7890-1234</podcast:txt><podcast:txt>plain &amp; simple</podcast:txt>'
+
+  it.each([
+    ['feed', withFeed({ txt })],
+    ['item', withItem({ txt })],
+  ])('emits one element per entry at %s level and declares xmlns:podcast', (_level, input) => {
+    const out = toRSS(input)
+    expect(out).toContain(NS)
+    expect(out).toContain(expected)
+  })
+
+  it('emits nothing and declares no namespace for an empty array', () => {
+    for (const input of [withFeed({ txt: [] }), withItem({ txt: [] })]) {
+      const out = toRSS(input)
+      expect(out).not.toContain('podcast:')
+      expect(out).not.toContain('xmlns:podcast')
+    }
   })
 })
 

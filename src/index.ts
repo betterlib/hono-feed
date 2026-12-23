@@ -40,6 +40,7 @@ export type {
   PodcastSocialInteract,
   PodcastTrailer,
   PodcastTranscript,
+  PodcastTxt,
   RssVersion,
   SerializeOptions,
   ServeFeedOptions,
