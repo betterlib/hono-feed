@@ -29,9 +29,9 @@ import {
   DEFAULT_CACHE_CONTROL,
   etagMatches,
   extraHeaders,
+  feedContentLanguage,
   isConditionalMethod,
   notModified,
-  resolveContentLanguage,
   respond,
 } from './utils/respond'
 import { absolutize } from './utils/url'
@@ -348,7 +348,10 @@ function finishServeFeed(
 
   return respond(c, body, {
     link: webSubLinkHeader(resolved.options.hub, feedUrl, base),
-    contentLanguage: resolveContentLanguage(options.contentLanguage, resolved.options.language),
+    contentLanguage:
+      options.contentLanguage === undefined
+        ? feedContentLanguage(resolved.options.language)
+        : undefined,
     extraHeaders: extraHeaders(options),
     contentType: CONTENT_TYPE[format],
     cacheControl,

@@ -1248,16 +1248,25 @@ describe('Content-Language header', () => {
     expect(etag200.headers.get('content-language')).toBe('en')
   })
 
-  it('rejects control characters and invalid language tags instead of corrupting headers', () => {
+  it.each(['en_US', 'en\r\nSet-Cookie: a=b', 'en\n', 'en; q=0.5', 'en, ja', '日本語', '   '])(
+    'serves a feed whose language is the invalid tag %j without the header',
+    async (language) => {
+      const a = new Hono()
+      a.get('/feed', (c) => serveFeed(c, feedWithLang(language)))
+
+      const res = await a.request('https://example.com/feed')
+      expect(res.status).toBe(200)
+      expect(res.headers.get('content-language')).toBeNull()
+      expect(res.headers.get('set-cookie')).toBeNull()
+    },
+  )
+
+  it('throws for an invalid contentLanguage option', () => {
     const c = {
       req: { url: 'https://example.com/feed', method: 'GET', header: () => undefined },
     } as unknown as Parameters<typeof serveFeed>[0]
 
-    for (const bad of ['en\r\nSet-Cookie: a=b', 'en\nb', 'en; q=0.5', 'en_US', '日本語', '   ']) {
-      expect(() => serveFeed(c, feedWithLang(bad))).toThrow(TypeError)
-    }
-
-    for (const badOpt of ['', 'en\r\nX: y', '*', 'en, ', 'en bad']) {
+    for (const badOpt of ['', 'en_US', 'en\r\nX: y', '*', 'en, ', 'en bad']) {
       expect(() => extraHeaders({ contentLanguage: badOpt })).toThrow(TypeError)
       expect(() => serveFeed(c, feedWithLang('en'), { contentLanguage: badOpt })).toThrow(TypeError)
     }

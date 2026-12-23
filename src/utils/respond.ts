@@ -10,6 +10,7 @@ const ENCODER = new TextEncoder()
 
 export const DEFAULT_CACHE_CONTROL = 'public, max-age=3600'
 
+// The shape of a BCP 47 tag, without checking its subtags against the registry.
 const LANGUAGE_TAG = /^[A-Za-z]{1,8}(?:-[A-Za-z0-9]{1,8})*$/
 
 function assertHeaderSafe(name: string, value: string): void {
@@ -18,30 +19,21 @@ function assertHeaderSafe(name: string, value: string): void {
   }
 }
 
-/** Validate a BCP 47 language tag (or comma-separated list of tags for `Content-Language`). */
-export function contentLanguageValue(
-  value: string,
-  label = 'contentLanguage',
-  allowList = true,
-): string {
-  assertHeaderSafe(label, value)
-  const parts = allowList ? value.split(',') : [value]
-  const tags = parts.map((part) => part.trim())
-  if (tags.length === 0 || tags.some((tag) => !LANGUAGE_TAG.test(tag))) {
-    throw new TypeError(`hono-feed: ${label} must be a valid language tag`)
+/** `Content-Language` value for the `contentLanguage` option: a language tag or a comma-separated list of them. */
+function contentLanguageValue(value: string): string {
+  assertHeaderSafe('contentLanguage', value)
+  const tags = value.split(',').map((tag) => tag.trim())
+  if (tags.some((tag) => !LANGUAGE_TAG.test(tag))) {
+    throw new TypeError('hono-feed: contentLanguage must be a language tag or a list of them')
   }
   return tags.join(', ')
 }
 
-/** Resolve the `Content-Language` header value from `ServeFeedOptions.contentLanguage` and `feed.options.language`. */
-export function resolveContentLanguage(
-  option: string | false | undefined,
-  feedLanguage?: string,
-): string | undefined {
-  if (option === false) return undefined
-  if (typeof option === 'string') return contentLanguageValue(option, 'contentLanguage', true)
-  if (!feedLanguage) return undefined
-  return contentLanguageValue(feedLanguage, 'feed.language', false)
+/**
+ * `Content-Language` value derived from the feed's own `language`. Unlike the `contentLanguage` option, an invalid tag such as `en_US` gives no header instead of throwing: the feed never asked for one.
+ */
+export function feedContentLanguage(language: string | undefined): string | undefined {
+  return language !== undefined && LANGUAGE_TAG.test(language) ? language : undefined
 }
 
 /** `Content-Disposition` value; a non-ASCII name gets an ASCII fallback plus an RFC 8187 `filename*`. */
@@ -73,11 +65,7 @@ export function extraHeaders(options: {
     headers['Content-Disposition'] = contentDispositionValue(options.contentDisposition)
   }
   if (typeof options.contentLanguage === 'string') {
-    headers['Content-Language'] = contentLanguageValue(
-      options.contentLanguage,
-      'contentLanguage',
-      true,
-    )
+    headers['Content-Language'] = contentLanguageValue(options.contentLanguage)
   }
   return headers
 }

@@ -616,7 +616,7 @@ export interface ServeFeedOptions {
    */
   contentDisposition?: string | ContentDispositionOptions
   /**
-   * `Content-Language` header. Defaults to `feed.options.language` when set. Pass a language tag or comma-separated list (e.g. `'en-US'` or `'en, ja'`) to override it (including on `etagFrom` `304` short-circuits), or `false` to omit the header. Throws `TypeError` on invalid language tags or control characters.
+   * `Content-Language` header. Defaults to the feed's `language` when that is a valid language tag. Pass a tag or a comma-separated list (e.g. `'en-US'` or `'en, ja'`) to override it, also on a `304` answered by `etagFrom`, or `false` to omit the header. An invalid tag passed here throws a `TypeError`.
    */
   contentLanguage?: string | false
   /** Pretty-print the output. Default false. */

@@ -353,11 +353,11 @@ Prefer the object when its fields cover what you need, since it can't misspell a
 
 ## Extra response headers
 
-`serveFeed` sends `Content-Language` automatically whenever `feed.options.language` is set (on RSS, Atom and JSON Feed responses, and preserved on `304` responses when known). Three options let you control or add extra response headers:
+`serveFeed` sends `Content-Language` in every format when the feed's `language` is a valid language tag, such as `en-US`. An invalid one, such as `en_US`, only leaves the header out. Three options change that header or add others:
 
-- `contentLanguage` overrides `Content-Language` with a language tag or comma-separated list (e.g. `'en-US'` or `'en, ja'`), or passes `false` to omit the header even when `feed.options.language` is set.
+- `contentLanguage` overrides `Content-Language` with a language tag or a comma-separated list, such as `'en-US'` or `'en, ja'`, and throws for an invalid tag. `false` omits the header. Set it together with `etagFrom` if a `304` should carry the header too, because that `304` is answered before the feed's `language` is known.
 - `robots` sends `X-Robots-Tag`. `robots: 'noindex'` keeps the feed out of search results, while readers can still fetch it.
-- `contentDisposition` sends `Content-Disposition`. Pass `{ filename: 'feed.xml' }` for `inline; filename="feed.xml"`, add `type: 'attachment'` to make browsers download the feed instead of rendering it, or pass a raw string to send it as-is. A non-ASCII filename also gets an RFC 8187 `filename*`. Invalid language tags or control characters in any of these values throw `TypeError`, so a value taken from user input can't split or corrupt the headers.
+- `contentDisposition` sends `Content-Disposition`. Pass `{ filename: 'feed.xml' }` for `inline; filename="feed.xml"`, add `type: 'attachment'` to make browsers download the feed instead of rendering it, or pass a raw string to send it as-is. A non-ASCII filename also gets an RFC 8187 `filename*`. Control characters in any of these values throw, so a value taken from user input can't split the header.
 
 ```ts
 serveFeed(c, input, {
@@ -384,11 +384,11 @@ Two options avoid that, and they can be combined:
 
 ## 追加のレスポンスヘッダー
 
-`serveFeed` は、`feed.options.language` が設定されていると自動で `Content-Language` ヘッダーを送ります (RSS、Atom、JSON Feed のいずれでも送られ、言語が分かっている `304` レスポンスでも維持されます)。次の 3 つのオプションでヘッダーの追加や制御ができます。
+`serveFeed` は、フィードの `language` が `en-US` のような正しい言語タグなら、どのフォーマットでも `Content-Language` を送ります。`en_US` のような不正な値の場合は、ヘッダーを付けないだけでフィードはそのまま返します。次の 3 つのオプションで、このヘッダーを変えたり、ほかのヘッダーを追加したりできます。
 
-- `contentLanguage` は、`Content-Language` を任意の言語タグやカンマ区切りの一覧 (`'en-US'` や `'en, ja'` など)で上書きします。`false` を渡すと、`feed.options.language` が設定されていてもヘッダーを送りません。
+- `contentLanguage` は、`Content-Language` を `'en-US'` のような言語タグや、`'en, ja'` のようなカンマ区切りの一覧で上書きします。不正なタグを渡すと例外を投げます。`false` を渡すとヘッダーを送りません。`etagFrom` による `304` はフィードの `language` が分かる前に返るので、その `304` にもヘッダーを付けたい場合は、このオプションを指定します。
 - `robots` は `X-Robots-Tag` を送ります。`robots: 'noindex'` を指定すると、フィードは検索結果に出なくなり、リーダーからは引き続き取得できます。
-- `contentDisposition` は `Content-Disposition` を送ります。`{ filename: 'feed.xml' }` なら `inline; filename="feed.xml"` になります。`type: 'attachment'` を追加すると、ブラウザーで表示せずダウンロードさせます。文字列を渡した場合は、そのまま送ります。ファイル名が ASCII 以外なら、RFC 8187 の `filename*` も付きます。いずれの値も不正な言語タグや制御文字を含むと `TypeError` を投げるので、ユーザー入力から作った値でヘッダーが分割・破損することはありません。
+- `contentDisposition` は `Content-Disposition` を送ります。`{ filename: 'feed.xml' }` なら `inline; filename="feed.xml"` になります。`type: 'attachment'` を追加すると、ブラウザーで表示せずダウンロードさせます。文字列を渡した場合は、そのまま送ります。ファイル名が ASCII 以外なら、RFC 8187 の `filename*` も付きます。どの値も制御文字を含むと例外を投げるので、ユーザー入力から作った値でヘッダーが分割されることはありません。
 
 ```ts
 serveFeed(c, input, {
@@ -615,7 +615,7 @@ All options for `serveFeed(c, input, options?)`:
 | `etagFrom` | `() => string \| Promise<string>` | – | Answer `If-None-Match` from a value that is cheap to get, without resolving `input` or serializing (see [Skipping work on a 304](#skipping-work-on-a-304)) |
 | `lastModified` | `boolean` | `true` | Send `Last-Modified` from `feed.updated`, or from the latest item date when it is unset |
 | `baseUrl` | `string` | request origin | Base for turning relative URLs into absolute ones |
-| `contentLanguage` | `string \| false` | `feed.options.language` | Override `Content-Language`, or `false` to omit |
+| `contentLanguage` | `string \| false` | `feed.language` | `Content-Language` header, e.g. `'en-US'`, or `false` to omit (see [Extra response headers](#extra-response-headers)) |
 | `robots` | `string` | – | `X-Robots-Tag` header, e.g. `'noindex'` (see [Extra response headers](#extra-response-headers)) |
 | `contentDisposition` | `string \| ContentDispositionOptions` | – | `Content-Disposition` header, e.g. `{ filename: 'feed.xml' }` (see [Extra response headers](#extra-response-headers)) |
 | `pretty` | `boolean` | `false` | Indent the output for readability |
@@ -657,7 +657,7 @@ new Feed({ title: 'Blog', link: 'https://example.com/', absolutizeContent: true 
 | `etagFrom` | `() => string \| Promise<string>` | – | `input` の解決やシリアライズをせずに、低コストで取れる値で `If-None-Match` に答える ([304 で処理を省く](#304-で処理を省く)を参照) |
 | `lastModified` | `boolean` | `true` | `feed.updated` から `Last-Modified` を送る。未設定なら記事の最も新しい日付を使う |
 | `baseUrl` | `string` | リクエストの origin | 相対 URL を絶対 URL に変換するときの基準 |
-| `contentLanguage` | `string \| false` | `feed.options.language` | `Content-Language` の上書き、または `false` で省略 |
+| `contentLanguage` | `string \| false` | `feed.language` | `Content-Language` ヘッダー。`'en-US'` など。`false` で省略 ([追加のレスポンスヘッダー](#追加のレスポンスヘッダー) を参照) |
 | `robots` | `string` | – | `X-Robots-Tag` ヘッダー。`'noindex'` など ([追加のレスポンスヘッダー](#追加のレスポンスヘッダー) を参照) |
 | `contentDisposition` | `string \| ContentDispositionOptions` | – | `Content-Disposition` ヘッダー。`{ filename: 'feed.xml' }` など ([追加のレスポンスヘッダー](#追加のレスポンスヘッダー) を参照) |
 | `pretty` | `boolean` | `false` | 出力をインデントして読みやすくする |
