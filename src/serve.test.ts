@@ -505,6 +505,79 @@ describe('serveFeed', () => {
       ).toThrow(TypeError)
     })
 
+    it('still throws for a query-selected format when its version is pinned in code', () => {
+      const request = (query: string) =>
+        ({
+          req: {
+            url: `https://example.com/feed?${query}`,
+            method: 'GET',
+            header: () => undefined,
+          },
+        }) as unknown as Parameters<typeof serveFeed>[0]
+
+      expect(() =>
+        serveFeed(request('format=rss'), buildFeed(), {
+          detectFromQuery: true,
+          rssVersion: '0.91',
+        }),
+      ).toThrow(/RSS 0\.91 requires "language"/)
+
+      const noLink = {
+        options: { title: 't', id: 'urn:example:feed', author: { name: 'otnc' } },
+        items: [
+          {
+            title: 'post 1',
+            id: 'urn:example:1',
+            content: 'body',
+            published: new Date('2026-06-29T00:00:00Z'),
+          },
+        ],
+      }
+      expect(() =>
+        serveFeed(request('format=atom'), noLink, { detectFromQuery: true, atomVersion: '0.3' }),
+      ).toThrow(/Atom 0\.3 requires "link"/)
+    })
+
+    it('answers 422 for a query-selected format when only another format has a pinned version', async () => {
+      const a = new Hono()
+      a.get('/feed', (c) =>
+        serveFeed(
+          c,
+          {
+            options: { title: 't', link: 'https://example.com/' },
+            items: [{ title: 'post 1', link: 'https://example.com/1' }],
+          },
+          { detectFromQuery: true, rssVersion: '2.0' },
+        ),
+      )
+      expect((await a.request('/feed?format=rss')).status).toBe(200)
+      expect((await a.request('/feed?format=atom')).status).toBe(422)
+    })
+
+    it.each(['format=rss', 'format=atom', 'format=json', 'version=2.0'])(
+      'still throws for data that is invalid in every format with ?%s',
+      (query) => {
+        const c = {
+          req: {
+            url: `https://example.com/feed?${query}`,
+            method: 'GET',
+            header: () => undefined,
+          },
+        } as unknown as Parameters<typeof serveFeed>[0]
+        const options = { title: 't', link: 'https://example.com/' }
+        const serve = (input: Parameters<typeof serveFeed>[1]) => () =>
+          serveFeed(c, input, { detectFromQuery: true })
+
+        expect(serve({ options: { ...options, title: '' }, items: [] })).toThrow(
+          /feed "title" is required/,
+        )
+        expect(serve({ options, items: [{ title: '' }] })).toThrow(/item\[0\] "title" is required/)
+        expect(serve({ options, items: [{ title: 'p', published: new Date('nope') }] })).toThrow(
+          /valid Date/,
+        )
+      },
+    )
+
     it('lets formatQueryParam and versionQueryParam be renamed', async () => {
       const a = new Hono()
       a.get('/feed', (c) =>

@@ -34,7 +34,7 @@ import {
   respond,
 } from './utils/respond'
 import { absolutize } from './utils/url'
-import { validateInput } from './validate'
+import { assertFormatRequirements, assertValidFeedData } from './validate'
 
 const CONTENT_TYPE: Record<FeedFormat, string> = {
   rss: `${FEED_MIME_TYPES.rss}; charset=utf-8`,
@@ -315,6 +315,9 @@ function finishServeFeed(
     identity.search = ''
     resolved = { ...resolved, options: { ...resolved.options, id: identity.href } }
   }
+  const validated = { options: { ...resolved.options, feedUrl }, items: resolved.items }
+  // Data that no format accepts is a bug in the route whatever the query says, so this stays outside the `try` below.
+  assertValidFeedData(validated)
   const serializeOpts = {
     pretty,
     baseUrl: base,
@@ -328,11 +331,15 @@ function finishServeFeed(
 
   let body: string
   try {
-    validateInput({ options: { ...resolved.options, feedUrl }, items: resolved.items }, format)
+    assertFormatRequirements(validated, format)
     body = SERIALIZERS[format](resolved, serializeOpts)
   } catch (err) {
     // A format or version picked from the query (rather than pinned in code) can't be generated from this data: that's the requester's fault, not a server bug, so answer 422 instead of letting it bubble up as an uncaught error.
-    if ((formatQueried || versionQueried) && err instanceof TypeError) {
+    const versionPinned =
+      { rss: options.rssVersion, atom: options.atomVersion, json: options.jsonFeedVersion }[
+        format
+      ] !== undefined
+    if ((versionQueried || (formatQueried && !versionPinned)) && err instanceof TypeError) {
       return c.text(err.message, 422, NO_STORE)
     }
     throw err

@@ -11,6 +11,12 @@ import { hasIriScheme } from './utils/url'
  * `serveFeed` calls this with a request-derived `options.feedUrl` fallback already folded in (the RSS channel `<link>` and Atom feed `id` rules accept it in place of `link`/`id`). Callers validating input for the low-level serializers directly must set `options.feedUrl` themselves first if they're relying on that fallback — same as they already must for serialization.
  */
 export function validateInput(input: FeedInput, format: FeedFormat): void {
+  assertValidFeedData(input)
+  assertFormatRequirements(input, format)
+}
+
+/** The checks of `validateInput` that apply to every format and version, such as the title and valid dates. */
+export function assertValidFeedData(input: FeedInput): void {
   const { options, items } = input
 
   if (!options || typeof options.title !== 'string' || options.title.length === 0) {
@@ -47,36 +53,6 @@ export function validateInput(input: FeedInput, format: FeedFormat): void {
     })
     assertValidSocialInteract(options.podcast.socialInteract, 'feed.podcast.socialInteract')
     assertValidPodcastImages(options.podcast.podcastImage, 'feed.podcast.podcastImage')
-  }
-
-  if (format === 'atom') {
-    if (!options.id && !options.link && !options.feedUrl) {
-      throw new TypeError('hono-feed: Atom feed requires "id" (or "link" / "feedUrl")')
-    }
-    // RFC 4287 §4.2.6: an atom:id is an absolute IRI; relative references are excluded.
-    if (options.id && !hasIriScheme(options.id)) {
-      throw new TypeError('hono-feed: Atom feed "id" must be an absolute IRI (RFC 4287 §4.2.6)')
-    }
-    // Without any date the serializer would fall back to "now", changing the mandatory
-    // <updated> (and the ETag) on every render.
-    if (!options.updated && items.length === 0) {
-      throw new TypeError('hono-feed: Atom feed requires "updated" when it has no items')
-    }
-    // RFC 4287 §4.1.1: the feed needs an author unless every entry carries one.
-    if (toList(options.author).length === 0) {
-      const missing = items.findIndex((item) => toList(item.author).length === 0)
-      if (missing !== -1) {
-        throw new TypeError(
-          `hono-feed: Atom requires an "author" on the feed or on every item (item[${missing}] has none)`,
-        )
-      }
-    }
-    assertDistinctAlternates(options.links, 'feed.links', options.link !== undefined)
-  }
-
-  // Channel <link> is mandatory in every RSS version (the serializers fall back to feedUrl).
-  if (format === 'rss' && !options.link && !options.feedUrl) {
-    throw new TypeError('hono-feed: RSS feed requires "link" (or "feedUrl")')
   }
 
   items.forEach((item, i) => {
@@ -131,7 +107,44 @@ export function validateInput(input: FeedInput, format: FeedFormat): void {
     assertValidLinks(item.links, `item[${i}].links`)
     assertValidDate(item.published, `item[${i}].published`)
     assertValidDate(item.updated, `item[${i}].updated`)
+  })
+}
 
+/** The checks of `validateInput` that depend on the format, such as the Atom author. Expects data that passed `assertValidFeedData`. */
+export function assertFormatRequirements(input: FeedInput, format: FeedFormat): void {
+  const { options, items } = input
+
+  if (format === 'atom') {
+    if (!options.id && !options.link && !options.feedUrl) {
+      throw new TypeError('hono-feed: Atom feed requires "id" (or "link" / "feedUrl")')
+    }
+    // RFC 4287 §4.2.6: an atom:id is an absolute IRI; relative references are excluded.
+    if (options.id && !hasIriScheme(options.id)) {
+      throw new TypeError('hono-feed: Atom feed "id" must be an absolute IRI (RFC 4287 §4.2.6)')
+    }
+    // Without any date the serializer would fall back to "now", changing the mandatory
+    // <updated> (and the ETag) on every render.
+    if (!options.updated && items.length === 0) {
+      throw new TypeError('hono-feed: Atom feed requires "updated" when it has no items')
+    }
+    // RFC 4287 §4.1.1: the feed needs an author unless every entry carries one.
+    if (toList(options.author).length === 0) {
+      const missing = items.findIndex((item) => toList(item.author).length === 0)
+      if (missing !== -1) {
+        throw new TypeError(
+          `hono-feed: Atom requires an "author" on the feed or on every item (item[${missing}] has none)`,
+        )
+      }
+    }
+    assertDistinctAlternates(options.links, 'feed.links', options.link !== undefined)
+  }
+
+  // Channel <link> is mandatory in every RSS version (the serializers fall back to feedUrl).
+  if (format === 'rss' && !options.link && !options.feedUrl) {
+    throw new TypeError('hono-feed: RSS feed requires "link" (or "feedUrl")')
+  }
+
+  items.forEach((item, i) => {
     if (format === 'atom') {
       if (!item.id && !item.link) {
         throw new TypeError(`hono-feed: Atom item[${i}] requires "id" (or "link")`)
