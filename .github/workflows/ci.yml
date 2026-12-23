@@ -34,9 +34,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # The main job runs on Hono v5 (the devDependency). These cover v4: the oldest version
-        # the `hono` peer range allows, and the latest v4 release.
-        hono: ['4.0.0', '4']
+        # The main job runs on the Hono v5 release pinned in the lockfile. These cover the oldest and the latest release of each supported major. The job names are required checks in the `main` ruleset, so update it when this list changes.
+        hono: ['4.0.0', '4', '5.0.0', '5']
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -47,7 +46,8 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm add -D hono@${{ matrix.hono }}
+      # Not `pnpm add`: for a range like `5` it would keep the version already in the lockfile.
+      - run: pnpm update hono@${{ matrix.hono }}
       - run: pnpm run test
 
   # `engines.node` still allows Node.js 20, which Hono v4 supports, but the dev toolchain (vitest, tsup)
