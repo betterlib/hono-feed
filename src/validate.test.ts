@@ -686,6 +686,22 @@ describe('validateInput', () => {
           items: [{ ...valid.items[0], podcast: { podcastEpisode: { number: v } } }],
         }),
       },
+      {
+        name: 'item[].podcast.soundbite[].startTime',
+        pattern: /item\[0\]\.podcast\.soundbite\[0\]\.startTime/,
+        build: (v) => ({
+          ...valid,
+          items: [{ ...valid.items[0], podcast: { soundbite: [{ startTime: v, duration: 10 }] } }],
+        }),
+      },
+      {
+        name: 'item[].podcast.soundbite[].duration',
+        pattern: /item\[0\]\.podcast\.soundbite\[0\]\.duration/,
+        build: (v) => ({
+          ...valid,
+          items: [{ ...valid.items[0], podcast: { soundbite: [{ startTime: 0, duration: v }] } }],
+        }),
+      },
     ]
 
     for (const { name, pattern, build } of finiteCases) {

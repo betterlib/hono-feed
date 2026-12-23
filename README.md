@@ -502,6 +502,7 @@ Beyond `guid` / `locked` / `funding` / `transcript` / `chapters`, these [Podcast
 | `podcast:trailer` | `trailer: [{ title, url, pubDate, length?, type?, season? }]` | — |
 | `podcast:season` | — | `podcastSeason: { number, name? }` |
 | `podcast:episode` | — | `podcastEpisode: { number, display? }` |
+| `podcast:soundbite` | — | `soundbite: [{ startTime, duration, title? }]` |
 
 ```ts
 feed.addItem({
@@ -512,6 +513,10 @@ feed.addItem({
     license: { identifier: 'CC-BY-4.0' },
     podcastSeason: { number: 2, name: 'Race to Mars' },
     podcastEpisode: { number: 12.5, display: 'Ch.12.5' },
+    soundbite: [
+      { startTime: 73.5, duration: 42.25, title: 'Why this matters' },
+      { startTime: 180, duration: 30 },
+    ],
   },
 })
 ```

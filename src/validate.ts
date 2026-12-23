@@ -98,6 +98,10 @@ export function assertValidFeedData(input: FeedInput): void {
         item.podcast.podcastEpisode?.number,
         `item[${i}].podcast.podcastEpisode.number`,
       )
+      item.podcast.soundbite?.forEach((soundbite, j) => {
+        assertNonNegativeFinite(soundbite.startTime, `item[${i}].podcast.soundbite[${j}].startTime`)
+        assertNonNegativeFinite(soundbite.duration, `item[${i}].podcast.soundbite[${j}].duration`)
+      })
       assertValidSocialInteract(item.podcast.socialInteract, `item[${i}].podcast.socialInteract`)
       assertValidPodcastImages(item.podcast.podcastImage, `item[${i}].podcast.podcastImage`)
     }

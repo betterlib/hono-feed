@@ -77,7 +77,8 @@ function hasPodcastNsItemFields(p: ItemPodcast): boolean {
     p.images !== undefined ||
     (p.socialInteract?.length ?? 0) > 0 ||
     p.podcastSeason !== undefined ||
-    p.podcastEpisode !== undefined
+    p.podcastEpisode !== undefined ||
+    (p.soundbite?.length ?? 0) > 0
   )
 }
 
@@ -307,6 +308,15 @@ export function podcastItemNodes(
         'podcast:episode',
         { display: podcast.podcastEpisode.display },
         String(podcast.podcastEpisode.number),
+      ),
+    )
+  }
+  for (const soundbite of podcast.soundbite ?? []) {
+    nodes.push(
+      el(
+        'podcast:soundbite',
+        { startTime: soundbite.startTime, duration: soundbite.duration },
+        soundbite.title,
       ),
     )
   }

@@ -38,6 +38,7 @@ export type {
   PodcastPerson,
   PodcastSeason,
   PodcastSocialInteract,
+  PodcastSoundbite,
   PodcastTrailer,
   PodcastTranscript,
   RssVersion,

@@ -192,6 +192,16 @@ export interface PodcastEpisode {
   display?: string
 }
 
+/** `podcast:soundbite` (Podcasting 2.0) — a highlighted clip or preview of an episode, in seconds. */
+export interface PodcastSoundbite {
+  /** Start offset within the episode, in seconds (fractional values allowed). */
+  startTime: number
+  /** Clip duration, in seconds (fractional values allowed). */
+  duration: number
+  /** Optional clip title (the element's text). */
+  title?: string
+}
+
 /**
  * An additional link beyond the ones hono-feed emits from dedicated fields — a related page, the original source, a license, or an alternate language (Atom 1.0 and RSS 2.0 only).
  */
@@ -306,6 +316,8 @@ export interface ItemPodcast {
   podcastSeason?: PodcastSeason
   /** `podcast:episode` — unlike `episode` (`itunes:episode`), it can be fractional and carry a display label. */
   podcastEpisode?: PodcastEpisode
+  /** `podcast:soundbite` — one element per entry. */
+  soundbite?: PodcastSoundbite[]
 }
 
 /**

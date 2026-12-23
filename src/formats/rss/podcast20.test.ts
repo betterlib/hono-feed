@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { PodcastSoundbite } from '../../index'
 import type { FeedInput, ItemPodcast } from '../../types'
 import { toRSS } from './index'
 
@@ -196,6 +197,31 @@ describe('Podcasting 2.0 item-level season and episode', () => {
     expect(out).toContain('<itunes:season>1</itunes:season>')
     expect(out).toContain('<itunes:episode>3</itunes:episode>')
     expect(out).toContain('<podcast:season>1</podcast:season>')
+  })
+})
+
+describe('podcast:soundbite', () => {
+  it('emits multiple titled and untitled soundbites, preserving fractional times, and declares xmlns:podcast', () => {
+    const soundbite: PodcastSoundbite[] = [
+      { startTime: 73.5, duration: 42.25, title: 'Highlight & preview' },
+      { startTime: 180, duration: 30 },
+      { startTime: 0, duration: 12.125, title: 'Intro' },
+    ]
+    const out = toRSS(withItem({ soundbite }))
+    expect(out).toContain(NS)
+    expect(out).toContain(
+      [
+        '<podcast:soundbite startTime="73.5" duration="42.25">Highlight &amp; preview</podcast:soundbite>',
+        '<podcast:soundbite startTime="180" duration="30"/>',
+        '<podcast:soundbite startTime="0" duration="12.125">Intro</podcast:soundbite>',
+      ].join(''),
+    )
+  })
+
+  it('emits nothing and declares no namespace for an empty array', () => {
+    const out = toRSS(withItem({ soundbite: [] }))
+    expect(out).not.toContain('podcast:')
+    expect(out).not.toContain('xmlns:podcast')
   })
 })
 
