@@ -1086,10 +1086,10 @@ const feed = new Feed({
 ```
 
 :::kiritan{locale=en}
-On an item, `source` records the feed the entry was republished from: `<source url="…">Title</source>` in RSS 2.0, and `<source>` with a title and a `rel="self"` link (RFC 4287 §4.2.11) in Atom 1.0. Both `title` and `url`, the URL of the original *feed*, are required. JSON Feed has no equivalent:
+On an item, `source` records the feed the entry was republished from: `<source url="…">Title</source>` in RSS 2.0 (uses `title` and `url` only), and `<source>` with a title and a `rel="self"` link (RFC 4287 §4.2.11) in Atom 1.0. Both `title` and `url`, the URL of the original *feed*, are required. Atom 1.0 also emits optional `id` (an absolute IRI) and `updated` (a `Date`) inside `<source>`; other formats ignore them. JSON Feed has no equivalent:
 :::
 :::kiritan{locale=ja}
-記事単位では、`source` に転載元のフィードを記録できます。RSS 2.0 では `<source url="…">Title</source>`、Atom 1.0 では `<source>` (タイトルと `rel="self"` のリンク。RFC 4287 §4.2.11)になります。`title` と `url` (元の*フィード*の URL)はどちらも必須です。JSON Feed には対応するものがありません。
+記事単位では、`source` に転載元のフィードを記録できます。RSS 2.0 では `<source url="…">Title</source>` (`title` と `url` のみ使用)、Atom 1.0 では `<source>` (タイトルと `rel="self"` のリンク。RFC 4287 §4.2.11)になります。`title` と `url` (元の*フィード*の URL)はどちらも必須です。Atom 1.0 ではさらに任意の `id` (絶対 IRI) と `updated` (`Date`) を `<source>` 内に出力します。他の形式では無視されます。JSON Feed には対応するものがありません。
 :::
 
 ```ts

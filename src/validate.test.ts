@@ -347,6 +347,43 @@ describe('validateInput', () => {
     ).not.toThrow()
   })
 
+  it('validates optional Atom source id and updated', () => {
+    const withSource = (source: {
+      title: string
+      url: string
+      id?: string
+      updated?: Date
+    }): FeedInput => ({
+      options: { title: 't', link: 'https://example.com/', author: { name: 'a' } },
+      items: [
+        {
+          title: 'a',
+          link: 'https://example.com/1',
+          updated: new Date('2026-12-01T00:00:00Z'),
+          source,
+        },
+      ],
+    })
+    const base = { title: 'T', url: 'https://o.example/f' }
+    expect(() => validateInput(withSource({ ...base, id: 'relative-id' }), 'atom')).toThrow(
+      /item\[0\] "source.id" must be an absolute IRI/,
+    )
+    expect(() =>
+      validateInput(withSource({ ...base, updated: new Date('invalid') }), 'atom'),
+    ).toThrow(/item\[0\].source.updated must be a valid Date/)
+    expect(() =>
+      validateInput(
+        withSource({
+          ...base,
+          id: 'urn:uuid:original-feed',
+          updated: new Date('2026-12-01T00:00:00Z'),
+        }),
+        'atom',
+      ),
+    ).not.toThrow()
+    expect(() => validateInput(withSource({ ...base, id: 'relative-id' }), 'rss')).not.toThrow()
+  })
+
   it('requires a url on every enclosure, in every format', () => {
     const withEnclosures = (enclosure: { url: string; type: string }[]): FeedInput => ({
       ...valid,

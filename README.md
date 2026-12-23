@@ -692,7 +692,7 @@ const feed = new Feed({
 })
 ```
 
-On an item, `source` records the feed the entry was republished from: `<source url="…">Title</source>` in RSS 2.0, and `<source>` with a title and a `rel="self"` link (RFC 4287 §4.2.11) in Atom 1.0. Both `title` and `url`, the URL of the original *feed*, are required. JSON Feed has no equivalent:
+On an item, `source` records the feed the entry was republished from: `<source url="…">Title</source>` in RSS 2.0 (uses `title` and `url` only), and `<source>` with a title and a `rel="self"` link (RFC 4287 §4.2.11) in Atom 1.0. Both `title` and `url`, the URL of the original *feed*, are required. Atom 1.0 also emits optional `id` (an absolute IRI) and `updated` (a `Date`) inside `<source>`; other formats ignore them. JSON Feed has no equivalent:
 
 ```ts
 feed.addItem({

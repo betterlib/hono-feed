@@ -230,6 +230,30 @@ describe('toAtom', () => {
       )
     })
 
+    it('emits optional source id and updated in <source> (RFC 4287 §4.2.11)', () => {
+      const updated = new Date('2026-12-01T12:00:00.000Z')
+      const out = toAtom(
+        {
+          ...input,
+          items: [
+            {
+              ...input.items[0],
+              source: {
+                title: 'Original & Co',
+                url: 'https://original.example/feed.xml',
+                id: 'urn:uuid:original-feed',
+                updated,
+              },
+            },
+          ],
+        },
+        { feedUrl: 'https://example.com/feed', baseUrl: 'https://example.com' },
+      )
+      expect(out).toContain(
+        '<source><id>urn:uuid:original-feed</id><title>Original &amp; Co</title><link rel="self" href="https://original.example/feed.xml"/><updated>2026-12-01T12:00:00.000Z</updated></source>',
+      )
+    })
+
     it('maps comments to <link rel="replies"> (RFC 4685), absolutized, in Atom 1.0 only', () => {
       const withComments = {
         ...input,

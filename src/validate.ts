@@ -100,6 +100,12 @@ export function validateInput(input: FeedInput, format: FeedFormat): void {
       if (!item.updated && !item.published) {
         throw new TypeError(`hono-feed: Atom item[${i}] requires "updated" (or "published")`)
       }
+      if (item.source?.id && !hasIriScheme(item.source.id)) {
+        throw new TypeError(
+          `hono-feed: Atom item[${i}] "source.id" must be an absolute IRI (RFC 4287 §4.2.6)`,
+        )
+      }
+      assertValidDate(item.source?.updated, `item[${i}].source.updated`)
       // RFC 4287 §4.1.2: an entry without atom:content must carry a rel="alternate" link.
       if (!item.link && !item.content) {
         throw new TypeError(`hono-feed: Atom item[${i}] requires "link" (or "content")`)

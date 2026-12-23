@@ -692,7 +692,7 @@ const feed = new Feed({
 })
 ```
 
-記事単位では、`source` に転載元のフィードを記録できます。RSS 2.0 では `<source url="…">Title</source>`、Atom 1.0 では `<source>` (タイトルと `rel="self"` のリンク。RFC 4287 §4.2.11)になります。`title` と `url` (元の*フィード*の URL)はどちらも必須です。JSON Feed には対応するものがありません。
+記事単位では、`source` に転載元のフィードを記録できます。RSS 2.0 では `<source url="…">Title</source>` (`title` と `url` のみ使用)、Atom 1.0 では `<source>` (タイトルと `rel="self"` のリンク。RFC 4287 §4.2.11)になります。`title` と `url` (元の*フィード*の URL)はどちらも必須です。Atom 1.0 ではさらに任意の `id` (絶対 IRI) と `updated` (`Date`) を `<source>` 内に出力します。他の形式では無視されます。JSON Feed には対応するものがありません。
 
 ```ts
 feed.addItem({
