@@ -790,5 +790,5 @@ export interface ServeFeedOptions {
    *
    * May return synchronously or asynchronously; `serveFeed`'s return type follows suit (`Response` normally, `Response | Promise<Response>` once `etagFrom` or a lazy `input` function is used). On a miss, the resolved value is used as the response ETag (the `etag` option is ignored) — same verbatim-vs-`W/"…"`-wrapping rule as a custom `etag` function.
    */
-  etagFrom?: () => string | Promise<string>
+  etagFrom?: () => string | PromiseLike<string>
 }
