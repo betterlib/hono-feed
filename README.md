@@ -802,7 +802,7 @@ const xml = toAtom({ options, items }, { baseUrl: 'https://example.com' })
 
 ## Linting
 
-`validateInput` rejects only what would break the document, such as a missing title or a missing Atom author. `lintInput` also flags fields that the spec makes optional but readers and directories expect: a missing feed `description`, `language` or `image`, an item without an `id`, `author` or date, incomplete podcast metadata when `podcast` is set, and so on. It catches common mistakes too: duplicate item ids, a date in the future (usually a time zone mix-up), relative URLs left in `content` or `description`, an enclosure without `type` or `length`, an overlong title or one containing HTML, and more than 100 items without `paging`.
+`validateInput` rejects only what would break the document, such as a missing title or a missing Atom author. `lintInput` also flags fields that the spec makes optional but readers and directories expect: a missing feed `description`, `language` or `image`, an item without an `id`, `author` or date, incomplete podcast metadata when `podcast` is set, and so on. It catches common mistakes too: duplicate item ids, a `language` that isn't a language tag, such as `en_US` instead of `en-US`, a date in the future (usually a time zone mix-up), relative URLs left in `content` or `description`, an enclosure without `type` or `length`, an overlong title or one containing HTML, and more than 100 items without `paging`.
 
 `lintInput` never throws. It returns the warnings as a `string[]`, empty when there are none. `serveFeed` doesn't call it; it's meant for tests and CI:
 
