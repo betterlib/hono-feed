@@ -9,8 +9,16 @@ const runCheckboxAndBranchLabels = require('./checkbox-and-branch-labels.cjs')
 const runConflictLabel = require('./conflict-label.cjs')
 const runRecheckOnPush = require('./recheck-labels-on-push.cjs')
 
+const LABELER = 'github-actions[bot]'
+const MAINTAINER = 'maintainer'
+
+function labelEvent(name, login, event = 'labeled') {
+  return { event, label: { name }, actor: { login } }
+}
+
 function createFakeGithub({
   labelsPages = [[]],
+  eventsPages = [[]],
   pullsByNumber = {},
   openPrPages = [[]],
   failRemove = false,
@@ -27,6 +35,8 @@ function createFakeGithub({
     const page = (params.page ?? 1) - 1
     return { data: pages[page] ?? [] }
   })
+
+  const listEvents = vi.fn(async (params) => ({ data: eventsPages[(params.page ?? 1) - 1] ?? [] }))
 
   const pullsGet = vi.fn(async (params) => {
     pullGetRequests.push(params)
@@ -47,6 +57,7 @@ function createFakeGithub({
     rest: {
       issues: {
         listLabelsOnIssue,
+        listEvents,
         addLabels: vi.fn(async (params) => {
           added.push(params)
         }),
@@ -124,6 +135,7 @@ describe('reconcileCheckboxAndBranchLabels', () => {
   it('removes stale managed labels while keeping unmanaged labels untouched', async () => {
     const { github, added, removed } = createFakeGithub({
       labelsPages: [[{ name: 'bug' }, { name: 'to others' }, { name: 'documentation' }]],
+      eventsPages: [[labelEvent('bug', LABELER)]],
     })
     await reconcileCheckboxAndBranchLabels({
       github,
@@ -148,6 +160,63 @@ describe('reconcileCheckboxAndBranchLabels', () => {
       { owner: 'betterlib', repo: 'hono-feed', issue_number: 12, name: 'bug' },
       { owner: 'betterlib', repo: 'hono-feed', issue_number: 12, name: 'to others' },
     ])
+  })
+
+  it('keeps checkbox labels added by a maintainer, but not branch labels', async () => {
+    const names = ['bug', 'enhancement', 'others', 'to others']
+    const { github, added, removed } = createFakeGithub({
+      labelsPages: [names.map((name) => ({ name }))],
+      eventsPages: [names.map((name) => labelEvent(name, MAINTAINER))],
+    })
+    await reconcileCheckboxAndBranchLabels({
+      github,
+      owner: 'betterlib',
+      repo: 'hono-feed',
+      pr: { number: 16, body: '- [ ] Fix bug(s)\n- [ ] Others\n', base: { ref: 'main' } },
+    })
+
+    expect(added).toEqual([
+      { owner: 'betterlib', repo: 'hono-feed', issue_number: 16, labels: ['to main'] },
+    ])
+    expect(removed).toEqual([
+      { owner: 'betterlib', repo: 'hono-feed', issue_number: 16, name: 'to others' },
+    ])
+  })
+
+  it('decides by the most recent addition when a label was added more than once', async () => {
+    const { github, removed } = createFakeGithub({
+      labelsPages: [[{ name: 'bug' }, { name: 'others' }, { name: 'to main' }]],
+      eventsPages: [
+        [labelEvent('bug', LABELER), labelEvent('others', MAINTAINER)],
+        [labelEvent('bug', LABELER, 'unlabeled'), labelEvent('others', MAINTAINER, 'unlabeled')],
+        [labelEvent('bug', MAINTAINER), labelEvent('others', LABELER)],
+      ],
+    })
+    await reconcileCheckboxAndBranchLabels({
+      github,
+      owner: 'betterlib',
+      repo: 'hono-feed',
+      pr: { number: 17, body: '', base: { ref: 'main' } },
+    })
+
+    expect(removed).toEqual([
+      { owner: 'betterlib', repo: 'hono-feed', issue_number: 17, name: 'others' },
+    ])
+  })
+
+  it('requests label events only when a checkbox label may have to go', async () => {
+    const { github, removed } = createFakeGithub({
+      labelsPages: [[{ name: 'bug' }, { name: 'to others' }]],
+    })
+    await reconcileCheckboxAndBranchLabels({
+      github,
+      owner: 'betterlib',
+      repo: 'hono-feed',
+      pr: { number: 18, body: '- [x] Fix bug(s)', base: { ref: 'main' } },
+    })
+
+    expect(removed).toHaveLength(1)
+    expect(github.rest.issues.listEvents).not.toHaveBeenCalled()
   })
 
   it('handles paginated label responses across multiple pages', async () => {
@@ -213,6 +282,7 @@ describe('reconcileCheckboxAndBranchLabels', () => {
   it('ignores removeLabel errors and skips addLabels when already in sync', async () => {
     const { github, added, removed } = createFakeGithub({
       labelsPages: [[{ name: 'bug' }, { name: 'others' }, { name: 'to main' }]],
+      eventsPages: [[labelEvent('others', LABELER)]],
       failRemove: true,
     })
     await reconcileCheckboxAndBranchLabels({
