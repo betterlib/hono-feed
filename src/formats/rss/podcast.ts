@@ -240,7 +240,7 @@ export function podcastChannelNodes(p: FeedOptions['podcast'], base: string | un
   if (p.newFeedUrl) nodes.push(tag('itunes:new-feed-url', absolutize(p.newFeedUrl, base)))
   if (p.guid) nodes.push(tag('podcast:guid', p.guid))
   if (p.locked !== undefined) {
-    nodes.push(tag('podcast:locked', p.locked ? 'yes' : 'no'))
+    nodes.push(el('podcast:locked', { owner: p.lockedOwner }, p.locked ? 'yes' : 'no'))
   }
   if (p.funding) {
     for (const funding of p.funding) {

@@ -339,6 +339,10 @@ export interface FeedPodcast {
   guid?: string
   /** `podcast:locked` — `true` tells other hosting platforms not to import this feed. */
   locked?: boolean
+  /**
+   * `podcast:locked` `owner` — an email address that hosting platforms can use to verify ownership when the feed is moved. It is public to anyone who reads the feed. Does nothing unless `locked` is set.
+   */
+  lockedOwner?: string
   /** `podcast:funding` — one element per entry. */
   funding?: PodcastFunding[]
   /** `itunes:subtitle` — short show description shown in some directories. */

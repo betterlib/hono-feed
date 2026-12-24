@@ -763,6 +763,7 @@ const feed = new Feed({
     // Podcasting 2.0:
     guid: '917393e3-1b1e-5cef-ace4-edaa54e1f810',
     locked: true,
+    lockedOwner: 'ada@example.com',
     funding: [{ url: 'https://example.com/support', text: 'Support the show' }],
   },
 })
@@ -787,6 +788,8 @@ feed.addItem({
 
 :::kiritan{locale=en}
 `item.podcast.duration` is optional. When it's unset, `itunes:duration` falls back to the item's `enclosure.duration` ([above](#what-goes-in-a-feed)), so you don't have to repeat the duration under `podcast`.
+
+`lockedOwner` is optional too. It adds an `owner` email address to `podcast:locked`, which hosting platforms can use to verify ownership when the feed is moved. The address is visible to anyone who reads the feed, and nothing is emitted for it unless `locked` is set.
 
 `podcast` is ignored outside RSS 2.0, since the other RSS versions, Atom and JSON Feed have nothing to map it to. A `customNamespaces` entry for `xmlns:itunes` or `xmlns:podcast` always takes precedence over the automatic declaration.
 
@@ -841,6 +844,8 @@ For an HTML `<head>`:
 :::
 :::kiritan{locale=ja}
 `item.podcast.duration` は省略可能です。未設定の場合、`itunes:duration` には記事の `enclosure.duration` ([前述](#フィードに含める内容))を使います。そのため、`podcast` に同じ長さを書き直す必要はありません。
+
+`lockedOwner` も省略できます。`podcast:locked` に `owner` としてメールアドレスを付けるフィールドで、フィードの移管時に、ホスティングサービスが所有者の確認に使えます。アドレスはフィードを読む人全員に公開されます。`locked` を指定していないときは何も出力しません。
 
 `podcast` は、RSS 2.0 以外の RSS バージョン、Atom、JSON Feed では無視されます。対応する項目がないためです。`customNamespaces` に `xmlns:itunes` や `xmlns:podcast` を指定した場合は、自動の宣言より常にそちらが優先されます。
 

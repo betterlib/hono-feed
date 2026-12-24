@@ -110,6 +110,25 @@ describe('RSS 2.0 podcast namespaces (iTunes / Podcasting 2.0)', () => {
     expect(out).toContain('<podcast:locked>no</podcast:locked>')
   })
 
+  it.each([
+    [true, '<podcast:locked owner="ada@example.com">yes</podcast:locked>'],
+    [false, '<podcast:locked owner="ada@example.com">no</podcast:locked>'],
+  ])('locked: %s carries lockedOwner as the owner attribute', (locked, expected) => {
+    const out = toRSS({
+      ...base,
+      options: { ...base.options, podcast: { locked, lockedOwner: 'ada@example.com' } },
+    })
+    expect(out).toContain(expected)
+  })
+
+  it('lockedOwner without locked emits nothing and declares no namespace', () => {
+    const out = toRSS({
+      ...base,
+      options: { ...base.options, podcast: { lockedOwner: 'ada@example.com' } },
+    })
+    expect(out).toBe(toRSS(base))
+  })
+
   it('feed-level explicit: true emits itunes:explicit as "true"', () => {
     const out = toRSS({
       ...base,

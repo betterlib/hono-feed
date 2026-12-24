@@ -476,6 +476,7 @@ const feed = new Feed({
     // Podcasting 2.0:
     guid: '917393e3-1b1e-5cef-ace4-edaa54e1f810',
     locked: true,
+    lockedOwner: 'ada@example.com',
     funding: [{ url: 'https://example.com/support', text: 'Support the show' }],
   },
 })
@@ -499,6 +500,8 @@ feed.addItem({
 ```
 
 `item.podcast.duration` is optional. When it's unset, `itunes:duration` falls back to the item's `enclosure.duration` ([above](#what-goes-in-a-feed)), so you don't have to repeat the duration under `podcast`.
+
+`lockedOwner` is optional too. It adds an `owner` email address to `podcast:locked`, which hosting platforms can use to verify ownership when the feed is moved. The address is visible to anyone who reads the feed, and nothing is emitted for it unless `locked` is set.
 
 `podcast` is ignored outside RSS 2.0, since the other RSS versions, Atom and JSON Feed have nothing to map it to. A `customNamespaces` entry for `xmlns:itunes` or `xmlns:podcast` always takes precedence over the automatic declaration.
 
