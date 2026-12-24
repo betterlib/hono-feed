@@ -67,7 +67,7 @@ export function toAtom10(input: FeedInput, opts: SerializeOptions): string {
 
 function atomEntry10(item: FeedItem, options: FeedOptions, base?: string): Node {
   const link = absolutize(item.link, base)
-  const id = requireAtomId(item.id ?? link, 'Atom entry')
+  const id = requireAtomId(item.id || link, 'Atom entry')
 
   const ch: Node[] = []
   ch.push(tag('id', id))

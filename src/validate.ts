@@ -142,7 +142,7 @@ export function assertFormatRequirements(input: FeedInput, format: FeedFormat): 
         )
       }
     }
-    assertDistinctAlternates(options.links, 'feed.links', options.link !== undefined)
+    assertDistinctAlternates(options.links, 'feed.links', Boolean(options.link))
   }
 
   // Channel <link> is mandatory in every RSS version (the serializers fall back to feedUrl).
@@ -175,7 +175,7 @@ export function assertFormatRequirements(input: FeedInput, format: FeedFormat): 
           `hono-feed: Atom item[${i}] requires "link" (or "content" or "contentText")`,
         )
       }
-      assertDistinctAlternates(item.links, `item[${i}].links`, item.link !== undefined)
+      assertDistinctAlternates(item.links, `item[${i}].links`, Boolean(item.link))
     }
 
     if (format === 'json') {

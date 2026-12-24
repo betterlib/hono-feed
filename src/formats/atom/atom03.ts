@@ -32,7 +32,7 @@ export function toAtom03(input: FeedInput, opts: SerializeOptions): string {
 
 function atomEntry03(item: FeedItem, base?: string): Node {
   const link = absolutize(item.link, base)
-  const id = requireAtomId(item.id ?? link, 'Atom 0.3 entry')
+  const id = requireAtomId(item.id || link, 'Atom 0.3 entry')
 
   const ch: Node[] = [tag('title', item.title)]
   if (link) ch.push(el('link', { rel: 'alternate', type: 'text/html', href: link }))

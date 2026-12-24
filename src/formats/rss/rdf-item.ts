@@ -10,7 +10,7 @@ export function rdfItem(
   base: string | undefined,
   version: '1.0' | '1.1',
 ): { uri: string; node: Node } {
-  const uri = item.id ?? absolutize(item.link, base)
+  const uri = item.id || absolutize(item.link, base)
   if (!uri) throw new TypeError(`hono-feed: RSS ${version} item requires "link" or "id"`)
 
   const ch: Node[] = [tag('title', item.title)]

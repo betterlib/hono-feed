@@ -75,7 +75,7 @@ function mergeCustomJson(target: Record<string, unknown>, custom: Record<string,
 
 function jsonItem(item: FeedItem, v1: boolean, base?: string): Record<string, unknown> {
   // Readers must discard items without an id, so refusing here beats emitting one.
-  const id = item.id ?? item.link
+  const id = item.id || item.link
   if (!id) throw new TypeError('hono-feed: JSON Feed item requires "id" (or "link")')
   const o: Record<string, unknown> = { id }
 

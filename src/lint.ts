@@ -214,7 +214,7 @@ function lintItem(
 function lintDuplicateIds(items: FeedItem[], warn: Report): void {
   const seen = new Map<string, number>()
   items.forEach((item, i) => {
-    const key = item.id ?? item.link
+    const key = item.id || item.link
     if (!key) return
     const first = seen.get(key)
     if (first === undefined) seen.set(key, i)
