@@ -56,9 +56,7 @@ const SERIALIZERS: Record<FeedFormat, typeof toRSS> = {
  * A `FeedInput`/`Feed`, or a function producing one (possibly asynchronously). The function form defers resolving feed data until it's actually needed — a request satisfied by `etagFrom` never calls it at all.
  */
 export type FeedInputSource =
-  | FeedInput
-  | Feed
-  | (() => FeedInput | Feed | Promise<FeedInput | Feed>)
+  FeedInput | Feed | (() => FeedInput | Feed | Promise<FeedInput | Feed>)
 
 /**
  * Turn a neutral feed (a `Feed` instance or `{ options, items }`) into a correct `Response`, handling content negotiation, conditional requests and caching.
