@@ -394,6 +394,16 @@ new Feed({ title: 'Blog', link: 'https://example.com/', absolutizeContent: true 
 
 It resolves relative `src`, `href`, `poster` and `srcset` values in start tags against `baseUrl`. `serveFeed` defaults `baseUrl` to the request origin, and with no base at all nothing is rewritten. Text, comments, CDATA and the contents of `<script>` and `<style>` are left alone, and so is any value that is already absolute, a fragment, or another scheme such as `mailto:` or `data:`. It applies to RSS, Atom and JSON Feed, and is off by default.
 
+## Security notes
+
+hono-feed escapes every value for the format it goes into. Three things depend on your app:
+
+- Sanitize HTML you didn't write yourself before you put it in `content` or `description`. hono-feed passes it on as it is, and not every feed reader removes scripts.
+- Set `cacheControl` on a feed that needs a login or differs per user, for example `{ private: true, maxAge: 600 }` or `{ noStore: true }`. The default, `public, max-age=3600`, lets a CDN or proxy store the response and give it to someone else.
+- Set `baseUrl` if your server accepts any `Host` header. Without it, relative URLs and the feed's own URL are built from the request, so a made-up host could end up in a cached feed.
+
+To report a vulnerability, see [SECURITY.md](./SECURITY.md).
+
 ## Options
 
 All options for `serveFeed(c, input, options?)`:
