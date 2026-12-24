@@ -12,13 +12,52 @@ on:
 concurrency:
   group: release
 
-permissions:
-  contents: read
-  id-token: write # npm provenance
+permissions: {}
 
 jobs:
-  release:
+  # Runs the code of every devDependency, so it gets neither the npm publish permission nor the token that may push to main. Only `dist/` is handed over.
+  build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check the version input
+        env:
+          VERSION_INPUT: ${{ inputs.version }}
+        run: node scripts/release/cli.mjs check-input "$VERSION_INPUT"
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 10
+      # No dependency cache: a cache entry written by another workflow run would end up in the published package.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run ci
+      - run: pnpm run typecheck
+      - run: pnpm run check:docs
+      - run: pnpm run test
+      # Builds dist/ and checks it.
+      - run: pnpm run check:package
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7
+
+  # Installs no dependencies: the release scripts use Node.js built-ins only.
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # npm trusted publishing and provenance
     steps:
       # Only this GitHub App may bypass the main ruleset (pull request and status check rules), so the version commit is pushed with its token.
       - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
@@ -27,30 +66,21 @@ jobs:
           client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
           private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
           permission-contents: write
-      - uses: actions/checkout@v7
+      # Both jobs check out the commit the workflow was started on, so dist/ matches the source that gets tagged. The token stays in the git config because the push below needs it.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 # zizmor: ignore[artipacked]
         with:
           fetch-depth: 0
           token: ${{ steps.app-token.outputs.token }}
-      - uses: pnpm/action-setup@v6
+      # Node.js 24 comes with npm 11, which trusted publishing needs.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          version: 10
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 22
+          node-version: 24
           registry-url: https://registry.npmjs.org
-          cache: pnpm
-
-      - name: Check the version input
-        env:
-          VERSION_INPUT: ${{ inputs.version }}
-        run: node scripts/release/cli.mjs check-input "$VERSION_INPUT"
-
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm run ci
-      - run: pnpm run typecheck
-      - run: pnpm run check:docs
-      - run: pnpm run test
-      - run: pnpm run build
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist/
 
       - name: Bump version
         env:
@@ -69,7 +99,7 @@ jobs:
       # CHANGELOG.md is rebuilt from the commit history (cliff.toml) with the new version as the latest release, and the same section becomes the GitHub Release notes.
       - name: Generate changelog
         if: steps.plan.outputs.tag == 'true'
-        uses: orhun/git-cliff-action@v4
+        uses: orhun/git-cliff-action@a9a95522b26fe6403f7bb24031f21fb573d0f5ff # v4.9.1
         with:
           config: cliff.toml
           args: --tag v${{ steps.plan.outputs.version }}
@@ -81,12 +111,10 @@ jobs:
           VERSION: ${{ steps.plan.outputs.version }}
         run: node scripts/release/cli.mjs notes "$VERSION" < CHANGELOG.md
 
-      # pnpm doesn't do the OIDC exchange, so publish uses npm directly
+      # pnpm doesn't do the OIDC exchange, so publish uses npm directly. `prepublishOnly` already ran in the build job, and there is nothing installed here to run it with.
       - name: Publish to npm
         if: steps.plan.outputs.publish == 'true'
-        run: |
-          npm install -g npm@11
-          npm publish --access public --provenance
+        run: npm publish --access public --provenance --ignore-scripts
 
       - name: Commit, tag and push
         if: steps.plan.outputs.tag == 'true'
