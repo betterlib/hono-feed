@@ -5,10 +5,9 @@ import { toList } from '../../utils/list'
 import { pagingMarker, pagingRels } from '../../utils/paging'
 import { absolutize, isUrl, selfUrl } from '../../utils/url'
 import {
-  cdata,
+  cdataNode,
   el,
   type Node,
-  raw,
   specToNode,
   tag,
   validateCustomNamespaces,
@@ -217,8 +216,8 @@ function rssItem(item: FeedItem, options: FeedOptions, caps: Caps, base?: string
   }
 
   if (caps.itemPubDate && item.published) ch.push(tag('pubDate', rfc822(item.published)))
-  if (item.description) ch.push(tag('description', raw(cdata(item.description))))
-  if (caps.rss20 && item.content) ch.push(tag('content:encoded', raw(cdata(item.content))))
+  if (item.description) ch.push(tag('description', cdataNode(item.description)))
+  if (caps.rss20 && item.content) ch.push(tag('content:encoded', cdataNode(item.content)))
   // <comments> was introduced in RSS 2.0 (not 0.92, unlike category/enclosure below).
   if (caps.rss20 && item.comments) {
     ch.push(tag('comments', absolutize(item.comments, base)))

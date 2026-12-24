@@ -1,5 +1,6 @@
 import { XMLParser, XMLValidator } from 'fast-xml-parser'
 import { describe, expect, it } from 'vitest'
+import { toOPML } from '../opml'
 import type { FeedInput } from '../types'
 import { toAtom, toRSS } from './index'
 
@@ -247,5 +248,27 @@ describe('Atom 0.3: hostile-value round-trip against the shared escaping pipelin
     expect(elementOf(xml.split('<entry')[0], 'title').text).toBe(HOSTILE)
     expect(elementOf(entry, 'title').text).toBe(HOSTILE)
     expect(elementOf(entry, 'summary').text).toBe(HOSTILE)
+  })
+})
+
+describe('XML 1.1 restricted characters', () => {
+  const restricted = '\u007F\u0080\u0084\u0086\u009F'
+  const value = `before${restricted}\u0085after`
+
+  it('drops restricted characters in RSS text and CDATA before splitting its terminator', () => {
+    const content = `a]]${restricted}>b`
+    const feed = { ...rssComplete, items: [{ ...rssComplete.items[0], title: value, content }] }
+    const xml = toRSS(feed, { ...rssOpts, xmlVersion: '1.1' })
+    expect(xml).toContain('<title>before\u0085after</title>')
+    expect(elementOf(firstBlock(xml, 'item'), 'content:encoded').text).toBe('a]]>b')
+    const legacy = toRSS(feed, { ...rssOpts, xmlVersion: '1.0' })
+    expect(legacy).toContain(value)
+    expect(legacy).toContain(content)
+  })
+
+  it('drops the same controls in OPML attributes only for XML 1.1', () => {
+    const input = { outlines: [{ text: value }] }
+    expect(toOPML(input, { xmlVersion: '1.1' })).toContain('text="before\u0085after"')
+    expect(toOPML(input)).toContain(`text="${value}"`)
   })
 })
