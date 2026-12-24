@@ -4,8 +4,16 @@ import { createRequire } from 'node:module'
 const require = createRequire(import.meta.url)
 
 const loaders = {
-  import: async () => ({ ...(await import('hono')), ...(await import('hono-feed')) }),
-  require: async () => ({ ...require('hono'), ...require('hono-feed') }),
+  import: async () => ({
+    ...(await import('hono')),
+    ...(await import('hono-feed')),
+    ...(await import('hono-feed/renderer')),
+  }),
+  require: async () => ({
+    ...require('hono'),
+    ...require('hono-feed'),
+    ...require('hono-feed/renderer'),
+  }),
 }
 
 const expectations = [
@@ -16,9 +24,8 @@ const expectations = [
 let failed = false
 
 for (const [loaderName, load] of Object.entries(loaders)) {
-  const { Hono, Feed, serveFeed } = await load()
-  const app = new Hono()
-  app.get('/feed', (c) => {
+  const { Hono, Feed, serveFeed, feedRenderer } = await load()
+  const buildFeed = () => {
     const feed = new Feed({
       title: 'Example Blog',
       link: 'https://example.com/',
@@ -32,16 +39,23 @@ for (const [loaderName, load] of Object.entries(loaders)) {
       published: new Date('2026-06-29'),
       content: '<p>My first post.</p>',
     })
-    return serveFeed(c, feed)
-  })
+    return feed
+  }
 
-  for (const { accept, contentType, body } of expectations) {
-    const res = await app.request('/feed', { headers: { Accept: accept } })
-    const text = await res.text()
-    const actualType = res.headers.get('Content-Type') ?? ''
-    if (res.status !== 200 || !actualType.startsWith(contentType) || !text.includes(body)) {
-      failed = true
-      console.error(`✗ ${loaderName} Accept: ${accept} → ${res.status} ${actualType}`)
+  const app = new Hono()
+  app.get('/feed', (c) => serveFeed(c, buildFeed()))
+  // The renderer has its own entry point, so this passes a `Feed` from one bundle to another.
+  app.get('/render', feedRenderer(), (c) => c.render(buildFeed()))
+
+  for (const path of ['/feed', '/render']) {
+    for (const { accept, contentType, body } of expectations) {
+      const res = await app.request(path, { headers: { Accept: accept } })
+      const text = await res.text()
+      const actualType = res.headers.get('Content-Type') ?? ''
+      if (res.status !== 200 || !actualType.startsWith(contentType) || !text.includes(body)) {
+        failed = true
+        console.error(`✗ ${loaderName} ${path} Accept: ${accept} → ${res.status} ${actualType}`)
+      }
     }
   }
 }

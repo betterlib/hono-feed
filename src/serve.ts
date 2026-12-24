@@ -1,5 +1,5 @@
 import type { Context } from 'hono'
-import { Feed } from './feed'
+import type { Feed } from './feed'
 import { toAtom, toJSONFeed, toRSS } from './formats'
 import {
   formatFromExtension,
@@ -301,7 +301,8 @@ function finishServeFeed(
     suppressDeprecationWarnings,
   } = options
 
-  let resolved: FeedInput = input instanceof Feed ? input.toInput() : input
+  // Not `instanceof Feed`: the CommonJS build puts a copy of the class in every entry point, so a `Feed` from `hono-feed` is not an instance of the one in `hono-feed/renderer`.
+  let resolved: FeedInput = 'toInput' in input ? input.toInput() : input
 
   // Validate with the request-derived feedUrl folded in, so rules that accept it as a fallback (RSS channel <link>, Atom feed id) are satisfiable. Absolutizing against `base` rather than the request origin keeps a relative or internal-only URL out of the document when `baseUrl` is set (e.g. behind a reverse proxy).
   // The path is appended to the origin, not resolved against it: resolving a path that starts with "//" would read its first segment as the host.

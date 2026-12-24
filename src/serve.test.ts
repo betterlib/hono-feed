@@ -33,6 +33,19 @@ describe('serveFeed', () => {
     expect(res.headers.get('content-type')).toBe('application/rss+xml; charset=utf-8')
   })
 
+  it('accepts a Feed from another copy of the class, as each CommonJS entry point has its own', async () => {
+    vi.resetModules()
+    const { Feed: OtherFeed } = await import('./feed')
+    const feed = new OtherFeed({ title: 't', link: 'https://example.com/' }).addItem({ title: 'a' })
+    expect(feed).not.toBeInstanceOf(Feed)
+
+    const a = new Hono()
+    a.get('/feed', (c) => serveFeed(c, feed))
+    const res = await a.request('/feed')
+    expect(res.status).toBe(200)
+    expect(await res.text()).toContain('<item><title>a</title>')
+  })
+
   it('negotiates from Accept and sets Vary, but not for a fixed format', async () => {
     const negotiated = await app().request('/feed', { headers: { accept: 'application/atom+xml' } })
     expect(negotiated.headers.get('content-type')).toBe('application/atom+xml; charset=utf-8')
