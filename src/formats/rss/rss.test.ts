@@ -730,6 +730,37 @@ describe('toRSS', () => {
     expect(out).toContain('<content:encoded><![CDATA[<p>body</p>]]></content:encoded>')
   })
 
+  it.each(['1.0', '1.1'] as const)('RSS %s uses updated when published is unset', (rssVersion) => {
+    const options = { title: 't', link: 'https://example.com/' }
+    const updated = new Date('2026-06-30T00:00:00Z')
+    const published = new Date('2026-06-29T00:00:00Z')
+    const item = { title: 'entry', link: 'https://example.com/entry' }
+
+    expect(toRSS({ options, items: [{ ...item, updated }] }, { rssVersion })).toContain(
+      '<dc:date>2026-06-30T00:00:00.000Z</dc:date>',
+    )
+    const withPublished = toRSS(
+      { options, items: [{ ...item, published, updated }] },
+      { rssVersion },
+    )
+    expect(withPublished).toContain('<dc:date>2026-06-29T00:00:00.000Z</dc:date>')
+    expect(withPublished).not.toContain('2026-06-30T00:00:00.000Z')
+    expect(toRSS({ options, items: [{ ...item, published }] }, { rssVersion })).toBe(withPublished)
+    expect(toRSS({ options, items: [item] }, { rssVersion })).not.toContain('<dc:date>')
+  })
+
+  it('RSS 2.0 does not treat updated as a publication date', () => {
+    const options = { title: 't', link: 'https://example.com/' }
+    const items = [
+      {
+        title: 'entry',
+        link: 'https://example.com/entry',
+        updated: new Date('2026-06-30T00:00:00Z'),
+      },
+    ]
+    expect(toRSS({ options, items }, { rssVersion: '2.0' })).not.toContain('<pubDate>')
+  })
+
   it('RSS 1.0/1.1: omits xmlns:content when the only content is an empty string', () => {
     const emptyContent: FeedInput = {
       options: { title: 't', link: 'https://example.com/' },
