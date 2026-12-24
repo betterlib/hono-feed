@@ -744,7 +744,7 @@ describe('toRSS', () => {
     expect(rss11).not.toContain('content:encoded')
   })
 
-  it('RDF (1.0/1.1): feed-level customXml/customNamespaces are supported, no item-level', () => {
+  it('RDF (1.0/1.1): customXml and customNamespaces are supported at feed and item level', () => {
     const withCustom: FeedInput = {
       ...input,
       options: {
@@ -752,14 +752,17 @@ describe('toRSS', () => {
         customNamespaces: { 'xmlns:x': 'urn:x' },
         customXml: [{ name: 'x:extra', text: 'v' }],
       },
+      items: [{ ...input.items[0], customXml: [{ name: 'x:item', text: 'i' }] }],
     }
     const rss10 = toRSS(withCustom, { rssVersion: '1.0', feedUrl: 'https://example.com/feed' })
     expect(rss10).toContain('xmlns:x="urn:x"')
     expect(rss10).toContain('<x:extra>v</x:extra>')
+    expect(rss10).toContain('<x:item>i</x:item></item>')
 
     const rss11 = toRSS(withCustom, { rssVersion: '1.1', feedUrl: 'https://example.com/feed' })
     expect(rss11).toContain('xmlns:x="urn:x"')
     expect(rss11).toContain('<x:extra>v</x:extra>')
+    expect(rss11).toContain('<x:item>i</x:item></item>')
 
     for (const rssVersion of ['1.0', '1.1'] as const) {
       expect(() =>

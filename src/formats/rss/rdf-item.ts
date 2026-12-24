@@ -2,7 +2,7 @@ import type { FeedItem, FeedOptions, SerializeOptions } from '../../types'
 import { rfc3339 } from '../../utils/date'
 import { toList } from '../../utils/list'
 import { absolutize, selfUrl } from '../../utils/url'
-import { cdata, el, type Node, raw, tag } from '../../utils/xml'
+import { cdata, el, type Node, raw, specToNode, tag } from '../../utils/xml'
 
 /** Shared RSS 1.0 / 1.1 `<item rdf:about="…">` builder — both are RDF + Dublin Core. */
 export function rdfItem(
@@ -27,6 +27,7 @@ export function rdfItem(
   if (item.categories) {
     for (const cat of item.categories) ch.push(tag('dc:subject', cat.term))
   }
+  if (item.customXml) ch.push(...item.customXml.map(specToNode))
 
   return { uri, node: el('item', { 'rdf:about': uri }, ch) }
 }
