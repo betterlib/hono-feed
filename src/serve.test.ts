@@ -242,6 +242,17 @@ describe('serveFeed', () => {
     expect(text).toContain('<id>http://localhost/feed.atom</id>')
   })
 
+  it.each([
+    ['the request origin', undefined, 'https://example.com'],
+    ['baseUrl', 'https://public.example.com', 'https://public.example.com'],
+  ])('keeps a path starting with "//" on %s in the self URL', async (_case, baseUrl, origin) => {
+    const feed = new Feed({ title: 't', link: 'https://example.com/' }).addItem({ title: 'a' })
+    const a = new Hono()
+    a.get('*', (c) => serveFeed(c, feed, { baseUrl }))
+    const body = await (await a.request('https://example.com//other.example/feed')).text()
+    expect(body).toContain(`<atom:link href="${origin}//other.example/feed" rel="self"`)
+  })
+
   it('derives the self URL from baseUrl rather than the request origin', async () => {
     const a = new Hono()
     a.get('/feed', (c) =>

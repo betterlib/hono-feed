@@ -304,7 +304,9 @@ function finishServeFeed(
   let resolved: FeedInput = input instanceof Feed ? input.toInput() : input
 
   // Validate with the request-derived feedUrl folded in, so rules that accept it as a fallback (RSS channel <link>, Atom feed id) are satisfiable. Absolutizing against `base` rather than the request origin keeps a relative or internal-only URL out of the document when `baseUrl` is set (e.g. behind a reverse proxy).
-  const feedUrl = absolutize(resolved.options.feedUrl, base) ?? new URL(selfPath, base).href
+  // The path is appended to the origin, not resolved against it: resolving a path that starts with "//" would read its first segment as the host.
+  const feedUrl =
+    absolutize(resolved.options.feedUrl, base) ?? new URL(new URL(base).origin + selfPath).href
   // A negotiated self link can vary by request, but the fallback Atom id must stay stable.
   if (
     format === 'atom' &&
