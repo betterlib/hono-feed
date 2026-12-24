@@ -5,8 +5,10 @@ import type {
   PodcastAlternateEnclosure,
   PodcastImage,
   PodcastLicense,
+  PodcastLocation,
   PodcastPerson,
   PodcastSocialInteract,
+  PodcastTxt,
 } from './types'
 import { assertValidDate } from './utils/date'
 import { RESERVED_LINK_RELS } from './utils/links'
@@ -82,7 +84,21 @@ export function assertValidFeedData(input: FeedInput): void {
         }
       })
     }
-    assertValidPersonAndLicense(options.podcast, 'feed.podcast')
+    if (options.podcast.updateFrequency) {
+      assertRequiredFields(
+        options.podcast.updateFrequency,
+        ['text'],
+        'feed.podcast.updateFrequency',
+      )
+    }
+    if (options.podcast.owner) {
+      assertRequiredFields(options.podcast.owner, ['name', 'email'], 'feed.podcast.owner')
+    }
+    options.podcast.category?.forEach((category, j) => {
+      if (typeof category === 'string') return
+      assertRequiredFields(category, ['text'], `feed.podcast.category[${j}]`)
+    })
+    assertRequiredSharedFields(options.podcast, 'feed.podcast')
   }
 
   items.forEach((item, i) => {
@@ -149,7 +165,10 @@ export function assertValidFeedData(input: FeedInput): void {
         item.podcast.alternateEnclosure,
         `item[${i}].podcast.alternateEnclosure`,
       )
-      assertValidPersonAndLicense(item.podcast, `item[${i}].podcast`)
+      if (item.podcast.chapters) {
+        assertRequiredFields(item.podcast.chapters, ['url'], `item[${i}].podcast.chapters`)
+      }
+      assertRequiredSharedFields(item.podcast, `item[${i}].podcast`)
       item.podcast.transcript?.forEach((transcript, j) => {
         assertRequiredFields(transcript, ['url', 'type'], `item[${i}].podcast.transcript[${j}]`)
       })
@@ -255,14 +274,26 @@ function assertValidLinks(links: FeedLink[] | undefined, label: string): void {
   })
 }
 
-function assertValidPersonAndLicense(
-  podcast: { person?: PodcastPerson[]; license?: PodcastLicense },
+// The podcast fields that exist on both the feed and the item.
+function assertRequiredSharedFields(
+  podcast: {
+    person?: PodcastPerson[]
+    license?: PodcastLicense
+    location?: PodcastLocation
+    txt?: PodcastTxt[]
+    images?: { srcset: string }
+  },
   label: string,
 ): void {
   podcast.person?.forEach((person, j) => {
     assertRequiredFields(person, ['name'], `${label}.person[${j}]`)
   })
   if (podcast.license) assertRequiredFields(podcast.license, ['identifier'], `${label}.license`)
+  if (podcast.location) assertRequiredFields(podcast.location, ['name'], `${label}.location`)
+  podcast.txt?.forEach((txt, j) => {
+    assertRequiredFields(txt, ['value'], `${label}.txt[${j}]`)
+  })
+  if (podcast.images) assertRequiredFields(podcast.images, ['srcset'], `${label}.images`)
 }
 
 // The types already require these, but data from a CMS or plain JavaScript can leave them out or empty.
@@ -281,6 +312,7 @@ function assertValidPodcastImages(
   label: string,
 ): void {
   toList(images).forEach((image, j) => {
+    assertRequiredFields(image, ['href'], `${label}[${j}]`)
     assertNonNegativeInteger(image.width, `${label}[${j}].width`)
     assertNonNegativeInteger(image.height, `${label}[${j}].height`)
   })
@@ -309,6 +341,12 @@ function assertValidAlternateEnclosures(
 
 function assertValidSocialInteract(list: PodcastSocialInteract[] | undefined, label: string): void {
   list?.forEach((social, j) => {
+    // "disabled" says that comments are off, so there is nothing to link to.
+    assertRequiredFields(
+      social,
+      social.protocol === 'disabled' ? ['protocol'] : ['protocol', 'uri'],
+      `${label}[${j}]`,
+    )
     assertNonNegativeInteger(social.priority, `${label}[${j}].priority`)
   })
 }
