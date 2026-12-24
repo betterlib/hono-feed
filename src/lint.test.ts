@@ -208,6 +208,33 @@ describe('lintInput', () => {
     const empty: FeedInput = { options: { title: '' }, items: [] }
     expect(() => lintInput(empty, 'atom')).not.toThrow()
   })
+
+  it('returns warnings instead of throwing for an item without a title', () => {
+    const input = {
+      ...clean,
+      items: [{ ...clean.items[0], title: undefined, id: undefined }],
+    } as unknown as FeedInput
+
+    expect(() => lintInput(input, 'rss')).not.toThrow()
+    expect(lintInput(input, 'rss')).toEqual([expect.stringMatching(/no "id"/)])
+  })
+
+  it('returns warnings instead of throwing for an item with a string date', () => {
+    const input = {
+      ...clean,
+      items: [
+        {
+          ...clean.items[0],
+          id: undefined,
+          published: '2026-07-03T00:00:00Z',
+          updated: '2026-07-03T00:00:00Z',
+        },
+      ],
+    } as unknown as FeedInput
+
+    expect(() => lintInput(input, 'rss')).not.toThrow()
+    expect(lintInput(input, 'rss')).toEqual([expect.stringMatching(/no "id"/)])
+  })
 })
 
 describe('lintInput rules', () => {
