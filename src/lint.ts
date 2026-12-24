@@ -203,7 +203,8 @@ function lintItem(
     if (!enclosure.type) {
       warn('enclosure', `item[${i}]: enclosure "${enclosure.url}" has no "type" (MIME type)`)
     }
-    if (!enclosure.length) {
+    // Only RSS requires the attribute; Atom and JSON Feed leave an unset length out.
+    if (format === 'rss' && !enclosure.length) {
       warn(
         'enclosure',
         `item[${i}]: enclosure "${enclosure.url}" has no "length" — it is emitted as 0, and some podcast clients and validators reject that`,
