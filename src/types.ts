@@ -590,7 +590,7 @@ export interface ContentDispositionOptions {
 export interface ServeFeedOptions {
   /** Explicit format. When unset, negotiates query -> extension -> Accept -> default. */
   format?: FeedFormat
-  /** Fallback when negotiation is inconclusive. Default 'rss'. */
+  /** Fallback when negotiation is inconclusive. Also what `application/xml` and `text/xml` in the Accept header mean: Atom with `'atom'`, RSS otherwise. Default 'rss'. */
   defaultFormat?: FeedFormat
   /** Detect format from the URL extension. Default true. */
   detectFromExtension?: boolean

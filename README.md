@@ -179,6 +179,8 @@ When `format` isn't set, `serveFeed` works through these in order until one matc
 3. The `Accept` header, honouring q-values
 4. `defaultFormat` (which is `'rss'`)
 
+`application/xml` and `text/xml` in the `Accept` header fit both RSS and Atom. They select Atom when `defaultFormat` is `'atom'`, and RSS otherwise. Browsers send `application/xml` too.
+
 Negotiated responses carry `Vary: Accept`, so caches store each format separately. Pinned ones don't, since they never change with the header.
 
 ### Choosing a version from the query

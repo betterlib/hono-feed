@@ -206,7 +206,7 @@ function resolveNegotiation(c: Context, options: ServeFeedOptions): Negotiation 
       const winner = negotiateFormat(acceptHeader, defaultFormat)
       if (winner) {
         format = winner
-      } else if (strictAccept && rejectsAllFormats(acceptHeader)) {
+      } else if (strictAccept && rejectsAllFormats(acceptHeader, defaultFormat)) {
         // Only an Accept header that actively rejects every format (q=0) triggers this — an absent header, or one that simply doesn't match anything, still falls through below.
         return c.text('hono-feed: no acceptable feed format', 406, NO_STORE)
       } else {

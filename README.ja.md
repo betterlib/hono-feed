@@ -179,6 +179,8 @@ app.get('/feed.json', (c) => serveFeed(c, buildFeed(), { format: 'json' }))
 3. `Accept` ヘッダー (q 値を考慮)
 4. `defaultFormat` (既定は `'rss'`)
 
+`Accept` ヘッダーの `application/xml` と `text/xml` は RSS と Atom のどちらにも当てはまります。`defaultFormat` が `'atom'` なら Atom、それ以外なら RSS を選びます。ブラウザーの `Accept` ヘッダーにも `application/xml` が含まれます。
+
 ネゴシエーションしたレスポンスには `Vary: Accept` が付くので、キャッシュはフォーマットごとに分けて保存されます。フォーマットを固定したエンドポイントは、ヘッダーで内容が変わらないので付きません。
 
 ### クエリでバージョンを選ぶ

@@ -144,6 +144,22 @@ describe('negotiateFormat', () => {
     expect(negotiateFormat('application/xml;q=0, application/rss+xml', 'rss')).toBe('rss')
   })
 
+  it.each([
+    ['application/xml', 'atom'],
+    ['text/xml', 'atom'],
+    ['text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8', 'atom'],
+    ['application/rss+xml', 'rss'],
+    ['application/rss+xml, application/xml;q=0.9', 'rss'],
+    ['application/rss+xml, application/xml', 'atom'],
+  ])('with an Atom default, %s gives %s', (accept, expected) => {
+    expect(negotiateFormat(accept, 'atom')).toBe(expected)
+  })
+
+  it.each(['rss', 'json'] as const)('with a %s default, generic XML gives RSS', (defaultFormat) => {
+    expect(negotiateFormat('application/xml', defaultFormat)).toBe('rss')
+    expect(negotiateFormat('text/xml', defaultFormat)).toBe('rss')
+  })
+
   it('a q=0 entry for an unmapped type is a no-op (does not reject anything)', () => {
     expect(negotiateFormat('text/plain;q=0, application/json', 'rss')).toBe('json')
   })
@@ -162,6 +178,10 @@ describe('resolveFallbackFormat', () => {
     )
   })
 
+  it('gives RSS when Atom is the default but the header rejects it and accepts generic XML', () => {
+    expect(resolveFallbackFormat('application/atom+xml;q=0, application/xml', 'atom')).toBe('rss')
+  })
+
   it('falls back to defaultFormat when every format is rejected', () => {
     expect(resolveFallbackFormat('*/*;q=0', 'rss')).toBe('rss')
   })
@@ -169,33 +189,34 @@ describe('resolveFallbackFormat', () => {
 
 describe('rejectsAllFormats', () => {
   it('true for a q=0 wildcard', () => {
-    expect(rejectsAllFormats('*/*;q=0')).toBe(true)
-    expect(rejectsAllFormats('application/*;q=0')).toBe(true)
+    expect(rejectsAllFormats('*/*;q=0', 'rss')).toBe(true)
+    expect(rejectsAllFormats('application/*;q=0', 'rss')).toBe(true)
   })
 
   it('true when every known format is individually rejected at q=0', () => {
     expect(
       rejectsAllFormats(
         'application/rss+xml;q=0, application/atom+xml;q=0, application/feed+json;q=0, application/json;q=0',
+        'rss',
       ),
     ).toBe(true)
   })
 
   it('false when at least one format is still acceptable', () => {
-    expect(rejectsAllFormats('application/rss+xml;q=0, application/atom+xml')).toBe(false)
+    expect(rejectsAllFormats('application/rss+xml;q=0, application/atom+xml', 'rss')).toBe(false)
   })
 
   it('false when a specific media type at q>0 overrides a q=0 wildcard', () => {
-    expect(rejectsAllFormats('application/rss+xml, */*;q=0')).toBe(false)
+    expect(rejectsAllFormats('application/rss+xml, */*;q=0', 'rss')).toBe(false)
   })
 
   it('false for an absent or empty header — that is "no match", not a rejection', () => {
-    expect(rejectsAllFormats(undefined)).toBe(false)
-    expect(rejectsAllFormats(null)).toBe(false)
+    expect(rejectsAllFormats(undefined, 'rss')).toBe(false)
+    expect(rejectsAllFormats(null, 'rss')).toBe(false)
   })
 
   it('false when the header simply mentions unrelated types', () => {
-    expect(rejectsAllFormats('text/html')).toBe(false)
+    expect(rejectsAllFormats('text/html', 'rss')).toBe(false)
   })
 })
 

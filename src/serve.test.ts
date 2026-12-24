@@ -40,6 +40,16 @@ describe('serveFeed', () => {
     expect(fixed.headers.get('vary')).toBeNull()
   })
 
+  it('serves Atom for generic XML when it is the default, but RSS at a .xml URL', async () => {
+    const a = new Hono()
+    a.get('*', (c) => serveFeed(c, buildFeed(), { defaultFormat: 'atom' }))
+    const headers = { accept: 'application/xml' }
+    const negotiated = await a.request('/feed', { headers })
+    expect(negotiated.headers.get('content-type')).toBe('application/atom+xml; charset=utf-8')
+    const byExtension = await a.request('/feed.xml', { headers })
+    expect(byExtension.headers.get('content-type')).toBe('application/rss+xml; charset=utf-8')
+  })
+
   describe('strictAccept', () => {
     it('answers 406, marked no-store, when Accept rejects every format', async () => {
       const a = new Hono()
@@ -57,6 +67,17 @@ describe('serveFeed', () => {
           accept:
             'application/rss+xml;q=0, application/atom+xml;q=0, application/feed+json;q=0, application/json;q=0',
         },
+      })
+      expect(res.status).toBe(406)
+    })
+
+    it('406 with an Atom default when generic XML at q=0 is what rejects Atom', async () => {
+      const a = new Hono()
+      a.get('/feed', (c) =>
+        serveFeed(c, buildFeed(), { defaultFormat: 'atom', strictAccept: true }),
+      )
+      const res = await a.request('/feed', {
+        headers: { accept: 'application/xml;q=0, application/rss+xml;q=0, application/json;q=0' },
       })
       expect(res.status).toBe(406)
     })

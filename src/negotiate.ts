@@ -21,16 +21,12 @@ const MIME_FORMAT: Record<string, FeedFormat> = {
   'application/atom+xml': 'atom',
   'application/feed+json': 'json',
   'application/json': 'json',
-  'application/xml': 'rss',
-  'text/xml': 'rss',
 }
 
+const GENERIC_XML_TYPES: ReadonlySet<string> = new Set(['application/xml', 'text/xml'])
+
 // Generic types that stand in for a format. The format's own type is the more specific match, so `application/rss+xml;q=0, application/xml` still rejects RSS.
-const GENERIC_TYPES: ReadonlySet<string> = new Set([
-  'application/json',
-  'application/xml',
-  'text/xml',
-])
+const GENERIC_TYPES: ReadonlySet<string> = new Set(['application/json', ...GENERIC_XML_TYPES])
 
 // Guards built from the arrays in types.ts, so the accepted literals live in exactly one place.
 function memberGuard<T extends string>(values: readonly T[]): (v: unknown) => v is T {
@@ -141,10 +137,13 @@ export function parseAccept(header: string | null | undefined): AcceptEntry[] {
 }
 
 // `'all'` means a wildcard (`*/*` or `application/*`), applying to every format at once.
-function resolveEntry(e: AcceptEntry): FeedFormat | 'all' | null {
+function resolveEntry(e: AcceptEntry, defaultFormat: FeedFormat): FeedFormat | 'all' | null {
   if (e.type === '*' && e.subtype === '*') return 'all'
   if (e.type === 'application' && e.subtype === '*') return 'all'
-  return MIME_FORMAT[`${e.type}/${e.subtype}`] ?? null
+  const mime = `${e.type}/${e.subtype}`
+  // Both RSS and Atom are XML. Generic XML stands for only one of them, because matching both would let `application/rss+xml;q=0.5, application/xml` pick Atom on a feed that defaults to RSS.
+  if (GENERIC_XML_TYPES.has(mime)) return defaultFormat === 'atom' ? 'atom' : 'rss'
+  return MIME_FORMAT[mime] ?? null
 }
 
 /**
@@ -152,14 +151,14 @@ function resolveEntry(e: AcceptEntry): FeedFormat | 'all' | null {
  *
  * A format's own type is more specific than a generic one standing in for it (`application/rss+xml` over `application/xml`). Ties keep the entry `parseAccept` sorted first (the higher q).
  */
-function effectiveQs(entries: AcceptEntry[]): Map<FeedFormat, number> {
+function effectiveQs(entries: AcceptEntry[], defaultFormat: FeedFormat): Map<FeedFormat, number> {
   const best = new Map<FeedFormat, { specificity: number; q: number }>()
   const consider = (format: FeedFormat, spec: number, q: number) => {
     const current = best.get(format)
     if (!current || spec > current.specificity) best.set(format, { specificity: spec, q })
   }
   for (const e of entries) {
-    const r = resolveEntry(e)
+    const r = resolveEntry(e, defaultFormat)
     const spec = specificity(e)
     if (r === 'all') {
       for (const format of FEED_FORMATS) consider(format, spec, e.q)
@@ -180,7 +179,7 @@ export function negotiateFormat(
   const entries = parseAccept(header)
   if (entries.length === 0) return null
 
-  const qs = effectiveQs(entries)
+  const qs = effectiveQs(entries, defaultFormat)
   let winner: FeedFormat | null = null
   let winnerQ = 0
   for (const format of FEED_FORMATS) {
@@ -205,7 +204,7 @@ export function resolveFallbackFormat(
   const entries = parseAccept(header)
   if (entries.length === 0) return defaultFormat
 
-  const qs = effectiveQs(entries)
+  const qs = effectiveQs(entries, defaultFormat)
   if (qs.get(defaultFormat) !== 0) return defaultFormat
   for (const format of FEED_FORMATS) {
     if (qs.get(format) !== 0) return format
@@ -216,9 +215,12 @@ export function resolveFallbackFormat(
 /**
  * True when the Accept header explicitly rejects (q=0) every feed format, as opposed to merely not mentioning any (see `strictAccept` in `ServeFeedOptions`).
  */
-export function rejectsAllFormats(header: string | null | undefined): boolean {
+export function rejectsAllFormats(
+  header: string | null | undefined,
+  defaultFormat: FeedFormat,
+): boolean {
   const entries = parseAccept(header)
   if (entries.length === 0) return false
-  const qs = effectiveQs(entries)
+  const qs = effectiveQs(entries, defaultFormat)
   return FEED_FORMATS.every((format) => qs.get(format) === 0)
 }

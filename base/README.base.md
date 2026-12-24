@@ -257,6 +257,8 @@ When `format` isn't set, `serveFeed` works through these in order until one matc
 3. The `Accept` header, honouring q-values
 4. `defaultFormat` (which is `'rss'`)
 
+`application/xml` and `text/xml` in the `Accept` header fit both RSS and Atom. They select Atom when `defaultFormat` is `'atom'`, and RSS otherwise. Browsers send `application/xml` too.
+
 Negotiated responses carry `Vary: Accept`, so caches store each format separately. Pinned ones don't, since they never change with the header.
 
 ### Choosing a version from the query
@@ -270,6 +272,8 @@ Negotiated responses carry `Vary: Accept`, so caches store each format separatel
 2. `.rss` / `.atom` / `.json` / `.xml` のような URL の拡張子。既定で有効
 3. `Accept` ヘッダー (q 値を考慮)
 4. `defaultFormat` (既定は `'rss'`)
+
+`Accept` ヘッダーの `application/xml` と `text/xml` は RSS と Atom のどちらにも当てはまります。`defaultFormat` が `'atom'` なら Atom、それ以外なら RSS を選びます。ブラウザーの `Accept` ヘッダーにも `application/xml` が含まれます。
 
 ネゴシエーションしたレスポンスには `Vary: Accept` が付くので、キャッシュはフォーマットごとに分けて保存されます。フォーマットを固定したエンドポイントは、ヘッダーで内容が変わらないので付きません。
 
