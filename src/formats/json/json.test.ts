@@ -15,6 +15,18 @@ const input: FeedInput = {
 }
 
 describe('toJSONFeed', () => {
+  it('keeps a customJson key that shares its name with an Object.prototype member', () => {
+    const customJson = { constructor: 'McLaren', valueOf: 1 }
+    const out = JSON.parse(
+      toJSONFeed({
+        options: { title: 't', customJson },
+        items: [{ title: 'a', id: '1', content: 'x', customJson }],
+      }),
+    )
+    expect(out).toMatchObject(customJson)
+    expect(out.items[0]).toMatchObject(customJson)
+  })
+
   it('merges customJson (feed and item level), and a built-in key always wins on collision', () => {
     const json = JSON.parse(
       toJSONFeed({

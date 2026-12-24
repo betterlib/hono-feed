@@ -69,7 +69,7 @@ function jsonAuthor(a: Author, base?: string): Record<string, string> {
 // A built-in key always wins on collision — customJson can only add keys, not override them.
 function mergeCustomJson(target: Record<string, unknown>, custom: Record<string, unknown>): void {
   for (const [key, value] of Object.entries(custom)) {
-    if (!(key in target)) target[key] = value
+    if (!Object.hasOwn(target, key)) target[key] = value
   }
 }
 
