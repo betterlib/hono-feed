@@ -1,4 +1,4 @@
-// Minimal XML builder: build a node tree, then serialize with optional pretty-printing. Text nodes are auto-escaped; raw XML (e.g. CDATA) is inserted via `raw()`.
+// Minimal XML builder: build a node tree, then serialize with optional pretty-printing. Text nodes are auto-escaped; `cdataNode()` wraps a value in CDATA instead.
 
 import type { XmlElementSpec } from '../types'
 
@@ -6,10 +6,10 @@ export type AttrValue = string | number | boolean | null | undefined
 
 export type Attrs = Record<string, AttrValue>
 
-export type Node = string | RawNode | { kind: 'cdata'; value: string } | ElNode
+export type Node = string | CdataNode | ElNode
 
-export interface RawNode {
-  kind: 'raw'
+export interface CdataNode {
+  kind: 'cdata'
   value: string
 }
 
@@ -65,12 +65,8 @@ export function cdata(s: string): string {
 }
 
 // Keep CDATA content unwrapped until the XML version is known.
-export function cdataNode(value: string): Node {
+export function cdataNode(value: string): CdataNode {
   return { kind: 'cdata', value }
-}
-
-export function raw(value: string): RawNode {
-  return { kind: 'raw', value }
 }
 
 export function el(name: string, attrs?: Attrs, children?: Node[] | Node): ElNode {
@@ -174,7 +170,6 @@ function renderAttrs(attrs: Attrs | undefined, xml11: boolean): string {
 function render(node: Node, depth: number, xml11: boolean): string {
   if (typeof node === 'string') return escapeText(cleanValue(node, xml11))
   if (node.kind === 'cdata') return cdata(cleanValue(node.value, xml11))
-  if (node.kind === 'raw') return node.value
 
   const pretty = depth >= 0
   const pad = pretty ? '  '.repeat(depth) : ''
@@ -183,7 +178,7 @@ function render(node: Node, depth: number, xml11: boolean): string {
 
   if (!children || children.length === 0) return `${pad}${open}/>`
 
-  // Keep a single text/raw child on the same line (leaf element).
+  // Keep a single text/CDATA child on the same line (leaf element).
   const inlineOnly =
     children.length === 1 && (typeof children[0] === 'string' || children[0].kind !== 'el')
 
