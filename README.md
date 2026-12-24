@@ -502,6 +502,7 @@ Beyond `guid` / `locked` / `funding` / `transcript` / `chapters`, these [Podcast
 | `podcast:socialInteract` | `socialInteract: [{ protocol, uri?, accountId?, accountUrl?, priority? }]` | same |
 | `podcast:txt` | `txt: [{ value, purpose? }]` | same |
 | `podcast:medium` | `medium: 'podcast' \| 'music' \| 'video' \| …` | — |
+| `podcast:updateFrequency` | `updateFrequency: { text, rrule?, dtstart?, complete? }` | — |
 | `podcast:trailer` | `trailer: [{ title, url, pubDate, length?, type?, season? }]` | — |
 | `podcast:season` | — | `podcastSeason: { number, name? }` |
 | `podcast:episode` | — | `podcastEpisode: { number, display? }` |

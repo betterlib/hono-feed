@@ -47,6 +47,20 @@ describe('validateInput', () => {
     expect(() => validateInput(bad, 'rss')).toThrow(/feed\.published.*valid Date/)
   })
 
+  it('rejects an invalid podcast updateFrequency dtstart', () => {
+    const bad: FeedInput = {
+      options: {
+        title: 't',
+        link: 'https://example.com/',
+        podcast: { updateFrequency: { text: 'Weekly', dtstart: new Date('nope') } },
+      },
+      items: [],
+    }
+    expect(() => validateInput(bad, 'rss')).toThrow(
+      /feed\.podcast\.updateFrequency\.dtstart.*valid Date/,
+    )
+  })
+
   it('rejects an invalid podcast trailer pubDate', () => {
     const bad: FeedInput = {
       options: {

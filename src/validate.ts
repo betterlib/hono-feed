@@ -28,6 +28,7 @@ export function assertValidFeedData(input: FeedInput): void {
   options.podcast?.trailer?.forEach((trailer, i) => {
     assertValidDate(trailer.pubDate, `feed.podcast.trailer[${i}].pubDate`)
   })
+  assertValidDate(options.podcast?.updateFrequency?.dtstart, 'feed.podcast.updateFrequency.dtstart')
 
   // RFC 5005 defines <fh:complete/> (§2, "this is the whole feed") and <fh:archive/> (§4, "this page never changes") for different document types — a page can't be both at once.
   if (options.paging?.complete && options.paging?.archive) {

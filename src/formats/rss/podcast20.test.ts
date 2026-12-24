@@ -158,6 +158,35 @@ describe('Podcasting 2.0 feed-level only elements', () => {
     expect(out).toContain('<podcast:medium>music</podcast:medium>')
   })
 
+  it('emits podcast:updateFrequency with text only and declares xmlns:podcast', () => {
+    const out = toRSS(withFeed({ updateFrequency: { text: 'Weekly' } }))
+    expect(out).toContain(NS)
+    expect(out).toContain('<podcast:updateFrequency>Weekly</podcast:updateFrequency>')
+  })
+
+  it('emits podcast:updateFrequency attributes only when set', () => {
+    const out = toRSS(
+      withFeed({
+        updateFrequency: {
+          text: 'Every other Monday',
+          rrule: 'FREQ=WEEKLY;INTERVAL=2;BYDAY=MO',
+          dtstart: new Date('2026-08-28T00:00:00Z'),
+          complete: false,
+        },
+      }),
+    )
+    expect(out).toContain(
+      '<podcast:updateFrequency rrule="FREQ=WEEKLY;INTERVAL=2;BYDAY=MO" dtstart="2026-08-28T00:00:00.000Z" complete="false">Every other Monday</podcast:updateFrequency>',
+    )
+  })
+
+  it('emits complete="true" when the schedule says the show is finished', () => {
+    const out = toRSS(withFeed({ updateFrequency: { text: 'Ended', complete: true } }))
+    expect(out).toContain(
+      '<podcast:updateFrequency complete="true">Ended</podcast:updateFrequency>',
+    )
+  })
+
   it('emits podcast:trailer with an RFC 822 pubdate', () => {
     const out = toRSS(
       withFeed({

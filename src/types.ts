@@ -182,6 +182,20 @@ export interface PodcastTrailer {
   season?: number
 }
 
+/**
+ * `podcast:updateFrequency` (Podcasting 2.0) — the intended release schedule of the podcast, as free-form text with optional structured attributes.
+ */
+export interface PodcastUpdateFrequency {
+  /** Human-readable schedule (the element's text), e.g. `'Biweekly'`. The spec asks for at most 128 characters. */
+  text: string
+  /** iCalendar recurrence rule (RFC 5545 §3.3.10), emitted as `rrule`, e.g. `'FREQ=WEEKLY;INTERVAL=2'`. */
+  rrule?: string
+  /** When the recurrence begins, emitted as `dtstart` in ISO 8601 form. The spec requires it when `rrule` has a `COUNT`. */
+  dtstart?: Date
+  /** `complete` attribute — `true` when the podcast does not plan to release further episodes. */
+  complete?: boolean
+}
+
 /** `podcast:season` (Podcasting 2.0) — a season number with an optional name. */
 export interface PodcastSeason {
   number: number
@@ -260,6 +274,8 @@ export interface FeedPodcast {
   license?: PodcastLicense
   /** `podcast:medium` — what kind of content the feed carries. */
   medium?: 'podcast' | 'music' | 'video' | 'film' | 'audiobook' | 'newsletter' | 'blog'
+  /** `podcast:updateFrequency` — the intended release schedule (text plus optional `rrule`, `dtstart`, `complete`). */
+  updateFrequency?: PodcastUpdateFrequency
   /** `podcast:location`. */
   location?: PodcastLocation
   /** `podcast:image` — one element per entry. Named apart from `image`, which is `itunes:image`. */

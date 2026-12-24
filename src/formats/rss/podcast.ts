@@ -12,7 +12,7 @@ import type {
   PodcastSocialInteract,
   PodcastTxt,
 } from '../../types'
-import { rfc822 } from '../../utils/date'
+import { rfc822, rfc3339 } from '../../utils/date'
 import { toList } from '../../utils/list'
 import { absolutize } from '../../utils/url'
 import { el, type Node, tag } from '../../utils/xml'
@@ -45,6 +45,7 @@ function hasPodcastNsFeedFields(p: NonNullable<FeedOptions['podcast']>): boolean
     (p.person?.length ?? 0) > 0 ||
     p.license !== undefined ||
     p.medium !== undefined ||
+    p.updateFrequency !== undefined ||
     p.location !== undefined ||
     toList(p.podcastImage).length > 0 ||
     p.images !== undefined ||
@@ -239,6 +240,20 @@ export function podcastChannelNodes(p: FeedOptions['podcast'], base: string | un
     }
   }
   if (p.medium) nodes.push(tag('podcast:medium', p.medium))
+  if (p.updateFrequency !== undefined) {
+    const { text, rrule, dtstart, complete } = p.updateFrequency
+    nodes.push(
+      el(
+        'podcast:updateFrequency',
+        {
+          rrule,
+          dtstart: dtstart === undefined ? undefined : rfc3339(dtstart),
+          complete: complete === undefined ? undefined : complete ? 'true' : 'false',
+        },
+        text,
+      ),
+    )
+  }
   for (const trailer of p.trailer ?? []) {
     nodes.push(
       el(
