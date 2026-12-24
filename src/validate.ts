@@ -89,6 +89,12 @@ export function assertValidFeedData(input: FeedInput): void {
       assertNonNegativeFinite(item.podcast.duration, `item[${i}].podcast.duration`)
       assertNonNegativeInteger(item.podcast.episode, `item[${i}].podcast.episode`)
       assertNonNegativeInteger(item.podcast.season, `item[${i}].podcast.season`)
+      for (const field of ['podcastSeason', 'podcastEpisode'] as const) {
+        const tag = item.podcast[field]
+        if (tag && tag.number === undefined) {
+          throw new TypeError(`hono-feed: item[${i}].podcast.${field}.number is required`)
+        }
+      }
       assertNonNegativeInteger(
         item.podcast.podcastSeason?.number,
         `item[${i}].podcast.podcastSeason.number`,
