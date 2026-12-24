@@ -36,6 +36,20 @@ export function atomPeople(
   ]
 }
 
+// A tag, or a character reference.
+const HTML_MARKUP = /<\/?[a-z][^<>]*>|&(?:#\w+|\w+);/i
+
+/**
+ * `<summary>` for an item's `description`. RSS readers show that field as HTML, but an Atom text construct without a `type` is plain text (RFC 4287 §3.1.1), so a reader would print the tags. `htmlAttrs` is how the Atom version marks HTML; it is left out when there is no markup to mark.
+ */
+export function atomSummary(
+  description: string | undefined,
+  htmlAttrs: Record<string, string>,
+): Node[] {
+  if (!description) return []
+  return [el('summary', HTML_MARKUP.test(description) ? htmlAttrs : undefined, description)]
+}
+
 /** One `<category>` per entry (RFC 4287 §4.2.2). */
 export function atomCategories(
   categories: Category[] | undefined,

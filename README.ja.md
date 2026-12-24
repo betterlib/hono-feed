@@ -376,6 +376,8 @@ feed.addItem({
 
 `contentText` を使うと、`description` (要約)や `content` (HTML の本文)とは別に、プレーンテキストの本文を設定できます。JSON Feed では `content_text` になり、`content` もあれば `content_html` と並べて出力します。Atom のエントリに入れられる content 要素は 1 つだけなので ([RFC 4287 §4.1.2](https://www.rfc-editor.org/rfc/rfc4287#section-4.1.2))、`content` がないときだけ `<content type="text">` を出力します。RSS の本文の項目には HTML が入るため、RSS では出力しません。
 
+`description` には HTML も書けます。RSS リーダーは HTML として表示します。Atom では、タグや `&amp;` のような文字参照を含むときに `<summary>` を HTML として出力します。JSON Feed の `summary` はプレーンテキストと決められているので、タグがそのまま表示されることがあります。
+
 記事の `comments` の URL は、RSS 2.0 では `<comments>`、Atom 1.0 では `<link rel="replies">` (RFC 4685)になります。JSON Feed には対応するものがありません。
 
 > [!TIP]

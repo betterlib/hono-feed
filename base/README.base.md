@@ -563,6 +563,8 @@ An item can have several enclosures. RSS keeps only the first, as the RSS Best P
 
 Set `contentText` to give an item a plain-text body besides its `description` (the summary) and `content` (the HTML body). JSON Feed emits it as `content_text`, next to `content_html` when both are set. Atom allows one content element per entry ([RFC 4287 §4.1.2](https://www.rfc-editor.org/rfc/rfc4287#section-4.1.2)), so it emits `<content type="text">` only when `content` is unset. RSS leaves it out, because its body fields hold HTML.
 
+`description` may contain HTML. RSS readers display it as HTML, and Atom marks the `<summary>` as HTML when the text has a tag or a character reference such as `&amp;`. JSON Feed defines `summary` as plain text, so readers may show the tags.
+
 An item's `comments` URL becomes `<comments>` in RSS 2.0 and `<link rel="replies">` (RFC 4685) in Atom 1.0; JSON Feed has no equivalent.
 
 > [!TIP]
@@ -584,6 +586,8 @@ An item's `comments` URL becomes `<comments>` in RSS 2.0 and `<link rel="replies
 記事には enclosure を複数設定できます。RSS Best Practices Profile は 1 記事に 1 つを推奨しているので、RSS は最初の 1 つだけを出力します。Atom で数が制限されているのは `rel="alternate"` のリンクだけなので ([RFC 4287 §4.1.2](https://www.rfc-editor.org/rfc/rfc4287#section-4.1.2))、enclosure ごとに `<link rel="enclosure">` を出力します。JSON Feed では全部を `attachments` に入れます。
 
 `contentText` を使うと、`description` (要約)や `content` (HTML の本文)とは別に、プレーンテキストの本文を設定できます。JSON Feed では `content_text` になり、`content` もあれば `content_html` と並べて出力します。Atom のエントリに入れられる content 要素は 1 つだけなので ([RFC 4287 §4.1.2](https://www.rfc-editor.org/rfc/rfc4287#section-4.1.2))、`content` がないときだけ `<content type="text">` を出力します。RSS の本文の項目には HTML が入るため、RSS では出力しません。
+
+`description` には HTML も書けます。RSS リーダーは HTML として表示します。Atom では、タグや `&amp;` のような文字参照を含むときに `<summary>` を HTML として出力します。JSON Feed の `summary` はプレーンテキストと決められているので、タグがそのまま表示されることがあります。
 
 記事の `comments` の URL は、RSS 2.0 では `<comments>`、Atom 1.0 では `<link rel="replies">` (RFC 4685)になります。JSON Feed には対応するものがありません。
 

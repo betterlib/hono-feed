@@ -486,7 +486,7 @@ export interface FeedItem {
   link?: string
   /** Unique id (Atom id / RSS guid / JSON id). Falls back to `link`. */
   id?: string
-  /** Summary (RSS description / Atom summary / JSON summary). */
+  /** Summary (RSS description / Atom summary / JSON summary). May contain HTML, except that JSON Feed defines its summary as plain text. */
   description?: string
   /** Body HTML (RSS content:encoded / Atom content / JSON content_html). */
   content?: string

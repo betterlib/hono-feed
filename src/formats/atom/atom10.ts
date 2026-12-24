@@ -13,7 +13,7 @@ import {
   xmlDocument,
 } from '../../utils/xml'
 import { hasMedia, MEDIA_NS, mediaItemNodes } from '../media'
-import { atomCategories, atomEnclosureLinks, atomPeople } from './elements'
+import { atomCategories, atomEnclosureLinks, atomPeople, atomSummary } from './elements'
 import { atomFeedIdentity, requireAtomId } from './identity'
 
 // Atom 1.0 (RFC 4287).
@@ -81,7 +81,7 @@ function atomEntry10(item: FeedItem, options: FeedOptions, base?: string): Node 
       el('link', { rel: 'replies', type: 'text/html', href: absolutize(item.comments, base) }),
     )
   }
-  if (item.description) ch.push(tag('summary', item.description))
+  ch.push(...atomSummary(item.description, { type: 'html' }))
   // content type="html" body is escaped as a text node.
   if (item.content) ch.push(el('content', { type: 'html' }, item.content))
   // RFC 4287 §4.1.2 allows one atom:content per entry, so the HTML body wins.

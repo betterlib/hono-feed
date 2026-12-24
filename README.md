@@ -376,6 +376,8 @@ An item can have several enclosures. RSS keeps only the first, as the RSS Best P
 
 Set `contentText` to give an item a plain-text body besides its `description` (the summary) and `content` (the HTML body). JSON Feed emits it as `content_text`, next to `content_html` when both are set. Atom allows one content element per entry ([RFC 4287 §4.1.2](https://www.rfc-editor.org/rfc/rfc4287#section-4.1.2)), so it emits `<content type="text">` only when `content` is unset. RSS leaves it out, because its body fields hold HTML.
 
+`description` may contain HTML. RSS readers display it as HTML, and Atom marks the `<summary>` as HTML when the text has a tag or a character reference such as `&amp;`. JSON Feed defines `summary` as plain text, so readers may show the tags.
+
 An item's `comments` URL becomes `<comments>` in RSS 2.0 and `<link rel="replies">` (RFC 4685) in Atom 1.0; JSON Feed has no equivalent.
 
 > [!TIP]
