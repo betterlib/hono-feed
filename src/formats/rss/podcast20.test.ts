@@ -200,6 +200,52 @@ describe('Podcasting 2.0 item-level season and episode', () => {
   })
 })
 
+describe('podcast:alternateEnclosure', () => {
+  it('emits one element per entry, with its sources and integrity', () => {
+    const input = withItem({
+      alternateEnclosure: [
+        {
+          type: 'video/mp4',
+          length: 7924786,
+          bitrate: 511276.52,
+          height: 720,
+          lang: 'en-US',
+          title: 'Video & chat',
+          rel: 'video',
+          codecs: 'avc1.64001f, mp4a.40.2',
+          default: false,
+          source: [
+            { uri: '/file-720.mp4' },
+            { uri: 'ipfs://QmX33FYehk6ckGQ6g1D9D3FqZPix5JpKstKQKbaS8quUFb' },
+            {
+              uri: 'https://example.com/file-720.torrent',
+              contentType: 'application/x-bittorrent',
+            },
+          ],
+          integrity: { type: 'sri', value: 'sha384-ExVqijgY' },
+        },
+        { type: 'audio/opus', source: [{ uri: 'https://example.com/low.opus' }] },
+      ],
+    })
+    const out = toRSS(input, { baseUrl: 'https://example.com' })
+    expect(out).toContain(NS)
+    expect(out).toContain(
+      '<podcast:alternateEnclosure type="video/mp4" length="7924786" bitrate="511276.52" height="720" lang="en-US" title="Video &amp; chat" rel="video" codecs="avc1.64001f, mp4a.40.2" default="false">' +
+        '<podcast:source uri="https://example.com/file-720.mp4"/>' +
+        '<podcast:source uri="ipfs://QmX33FYehk6ckGQ6g1D9D3FqZPix5JpKstKQKbaS8quUFb"/>' +
+        '<podcast:source uri="https://example.com/file-720.torrent" contentType="application/x-bittorrent"/>' +
+        '<podcast:integrity type="sri" value="sha384-ExVqijgY"/>' +
+        '</podcast:alternateEnclosure>' +
+        '<podcast:alternateEnclosure type="audio/opus"><podcast:source uri="https://example.com/low.opus"/></podcast:alternateEnclosure>',
+    )
+  })
+
+  it('emits nothing for an empty array, not even the namespace', () => {
+    const out = toRSS(withItem({ alternateEnclosure: [] }))
+    expect(out).not.toContain('podcast:')
+  })
+})
+
 describe('podcast:txt', () => {
   const txt: PodcastTxt[] = [
     { value: 'S6l3-7890-1234', purpose: 'applepodcastsverify' },

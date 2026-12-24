@@ -4,6 +4,7 @@ import type {
   FeedItem,
   FeedOptions,
   ItemPodcast,
+  PodcastAlternateEnclosure,
   PodcastImage,
   PodcastImages,
   PodcastLicense,
@@ -80,6 +81,7 @@ function hasPodcastNsItemFields(p: ItemPodcast): boolean {
     (p.socialInteract?.length ?? 0) > 0 ||
     p.podcastSeason !== undefined ||
     p.podcastEpisode !== undefined ||
+    (p.alternateEnclosure?.length ?? 0) > 0 ||
     (p.txt?.length ?? 0) > 0
   )
 }
@@ -324,6 +326,37 @@ export function podcastItemNodes(
       ),
     )
   }
+  for (const alternate of podcast.alternateEnclosure ?? []) {
+    nodes.push(alternateEnclosureNode(alternate, base))
+  }
   nodes.push(...sharedPodcastNodes(podcast, base))
   return nodes
+}
+
+function alternateEnclosureNode(
+  alternate: PodcastAlternateEnclosure,
+  base: string | undefined,
+): Node {
+  const { integrity } = alternate
+  const children = alternate.source.map(({ uri, contentType }) =>
+    el('podcast:source', { uri: absolutize(uri, base), contentType }),
+  )
+  if (integrity) {
+    children.push(el('podcast:integrity', { type: integrity.type, value: integrity.value }))
+  }
+  return el(
+    'podcast:alternateEnclosure',
+    {
+      type: alternate.type,
+      length: alternate.length,
+      bitrate: alternate.bitrate,
+      height: alternate.height,
+      lang: alternate.lang,
+      title: alternate.title,
+      rel: alternate.rel,
+      codecs: alternate.codecs,
+      default: alternate.default === undefined ? undefined : String(alternate.default),
+    },
+    children,
+  )
 }

@@ -196,6 +196,49 @@ export interface PodcastEpisode {
   display?: string
 }
 
+/** `podcast:source` (Podcasting 2.0) — one place an alternate enclosure can be downloaded or streamed from. */
+export interface PodcastSource {
+  /** A relative URL is resolved against `baseUrl`; other schemes, such as `ipfs:`, are kept. */
+  uri: string
+  /** MIME type of what `uri` returns when it isn't the media file itself, e.g. `'application/x-bittorrent'`. */
+  contentType?: string
+}
+
+/** `podcast:integrity` (Podcasting 2.0) — a way to check that the file hasn't been tampered with. */
+export interface PodcastIntegrity {
+  type: 'sri' | 'pgp-signature'
+  /** The SRI string, e.g. `'sha384-…'`, or the base64-encoded PGP signature. */
+  value: string
+}
+
+/**
+ * `podcast:alternateEnclosure` (Podcasting 2.0) — another version of the episode's `enclosure`, such as a video, a lower bitrate or another codec.
+ */
+export interface PodcastAlternateEnclosure {
+  /** MIME type of the media file. */
+  type: string
+  /** `podcast:source` — where the file is available; at least one entry. */
+  source: PodcastSource[]
+  /** Size in bytes. */
+  length?: number
+  /** Average bitrate in bits per second; may be fractional. */
+  bitrate?: number
+  /** Height in pixels, for video. */
+  height?: number
+  /** Language of the media as a BCP 47 tag, e.g. `'ja'` or `'pt-BR'`. */
+  lang?: string
+  /** Name of this version, e.g. `'Low bandwidth'`. The spec asks for at most 32 characters. */
+  title?: string
+  /** Groups alternatives that carry the same content. Unset means an alternative to the `enclosure`. */
+  rel?: string
+  /** RFC 6381 codecs string, e.g. `'mp4a.40.2'`. */
+  codecs?: string
+  /** `true` when this is the same media as the `enclosure` and should be preferred over it. */
+  default?: boolean
+  /** `podcast:integrity`. */
+  integrity?: PodcastIntegrity
+}
+
 /** `podcast:txt` (Podcasting 2.0) — free-form text, such as a verification token (e.g. `purpose: 'applepodcastsverify'`). */
 export interface PodcastTxt {
   /** Text content of the element. */
@@ -320,6 +363,8 @@ export interface ItemPodcast {
   podcastSeason?: PodcastSeason
   /** `podcast:episode` — unlike `episode` (`itunes:episode`), it can be fractional and carry a display label. */
   podcastEpisode?: PodcastEpisode
+  /** `podcast:alternateEnclosure` — one element per entry. */
+  alternateEnclosure?: PodcastAlternateEnclosure[]
   /** `podcast:txt` — one element per entry. */
   txt?: PodcastTxt[]
 }

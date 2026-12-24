@@ -47,6 +47,28 @@ describe('validateInput', () => {
     expect(() => validateInput(bad, 'rss')).toThrow(/feed\.published.*valid Date/)
   })
 
+  it.each([
+    ['no type', { type: '' }, /alternateEnclosure\[1\]\.type is required/],
+    ['no source', { source: [] }, /alternateEnclosure\[1\]\.source requires at least one/],
+    ['a source without a uri', { source: [{ uri: '' }] }, /source requires.*"uri"/],
+    ['an empty integrity', { integrity: { type: 'sri', value: '' } }, /integrity\.value/],
+    ['a fractional length', { length: 1.5 }, /alternateEnclosure\[1\]\.length/],
+    ['a negative bitrate', { bitrate: -1 }, /alternateEnclosure\[1\]\.bitrate/],
+    ['a fractional height', { height: 1.5 }, /alternateEnclosure\[1\]\.height/],
+  ] as const)('rejects a podcast alternateEnclosure with %s', (_, broken, message) => {
+    const valid = {
+      type: 'audio/opus',
+      bitrate: 160707.74,
+      source: [{ uri: 'https://example.com/a.opus' }],
+    }
+    const withAlternates = (second: object): FeedInput => ({
+      options: { title: 't', link: 'https://example.com/' },
+      items: [{ title: 'a', podcast: { alternateEnclosure: [valid, { ...valid, ...second }] } }],
+    })
+    expect(() => validateInput(withAlternates({}), 'rss')).not.toThrow()
+    expect(() => validateInput(withAlternates(broken), 'rss')).toThrow(message)
+  })
+
   it('rejects an invalid podcast trailer pubDate', () => {
     const bad: FeedInput = {
       options: {
