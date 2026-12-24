@@ -68,16 +68,19 @@ describe('notifyHub', () => {
   })
 
   it('never rejects: a network error becomes a status: 0 result, not a throw', async () => {
+    const error = new TypeError('network error')
     stubFetch(() => {
-      throw new TypeError('network error')
+      throw error
     })
     const results = await notifyHub('https://hub.example.com/', 'https://example.com/feed.xml')
-    expect(results).toEqual([{ hub: 'https://hub.example.com/', ok: false, status: 0 }])
+    expect(results).toEqual([{ hub: 'https://hub.example.com/', ok: false, status: 0, error }])
+    expect(results[0].error).toBe(error)
   })
 
   it('a failing hub does not prevent other hubs from being pinged', async () => {
+    const error = new TypeError('network error')
     const fetchMock = stubFetch((url) => {
-      if (url === 'https://hub-a.example.com/') throw new TypeError('network error')
+      if (url === 'https://hub-a.example.com/') throw error
       return new Response(null, { status: 204 })
     })
     const results = await notifyHub(
@@ -86,9 +89,15 @@ describe('notifyHub', () => {
     )
     expect(fetchMock).toHaveBeenCalledTimes(2)
     expect(results).toEqual([
-      { hub: 'https://hub-a.example.com/', ok: false, status: 0 },
+      { hub: 'https://hub-a.example.com/', ok: false, status: 0, error },
       { hub: 'https://hub-b.example.com/', ok: true, status: 204 },
     ])
+  })
+
+  it('sets no error when the hub answers, whatever the status', async () => {
+    stubFetch(() => new Response(null, { status: 503 }))
+    const [result] = await notifyHub('https://hub.example.com/', 'https://example.com/feed.xml')
+    expect(result).not.toHaveProperty('error')
   })
 
   it("discards each hub's response body so its connection can be reused", async () => {
@@ -119,14 +128,15 @@ describe('notifyHub', () => {
   })
 
   it('an aborted request is reported as a result, not a rejection', async () => {
+    const error = new DOMException('The operation was aborted', 'AbortError')
     stubFetch(() => {
-      throw new DOMException('The operation was aborted', 'AbortError')
+      throw error
     })
     const controller = new AbortController()
     controller.abort()
     const results = await notifyHub('https://hub.example.com/', 'https://example.com/feed.xml', {
       signal: controller.signal,
     })
-    expect(results).toEqual([{ hub: 'https://hub.example.com/', ok: false, status: 0 }])
+    expect(results).toEqual([{ hub: 'https://hub.example.com/', ok: false, status: 0, error }])
   })
 })
