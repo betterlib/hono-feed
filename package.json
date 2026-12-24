@@ -133,7 +133,7 @@
   },
   "devDependencies": {
     "@arethetypeswrong/cli": "^0.18.6",
-    "@biomejs/biome": "2.6.9",
+    "@biomejs/biome": "2.6.11",
     "@mizchi/mutator": "0.5.14",
     "@vitest/coverage-v8": "^5.1.2",
     "fast-xml-parser": "^5.12.1",
