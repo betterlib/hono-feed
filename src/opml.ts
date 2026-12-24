@@ -2,7 +2,7 @@ import type { Context } from 'hono'
 import type { ServeFeedOptions, XmlVersion } from './types'
 import { assertValidDate, rfc822 } from './utils/date'
 import { OPML_MIME_TYPE } from './utils/mime'
-import { DEFAULT_CACHE_CONTROL, respond } from './utils/respond'
+import { DEFAULT_CACHE_CONTROL, extraHeaders, respond } from './utils/respond'
 import { absolutize } from './utils/url'
 import { el, type Node, tag, xmlDocument } from './utils/xml'
 
@@ -114,7 +114,7 @@ export function toOPML(input: OpmlInput, options: OpmlOptions = {}): string {
 }
 
 export type ServeOpmlOptions = OpmlOptions &
-  Pick<ServeFeedOptions, 'cacheControl' | 'etag' | 'lastModified'>
+  Pick<ServeFeedOptions, 'cacheControl' | 'etag' | 'lastModified' | 'robots' | 'contentDisposition'>
 
 /**
  * Turn an `OpmlInput` into a `Response` with the same caching behavior as `serveFeed`: `Cache-Control`, a weak `ETag`, `Last-Modified` from `dateModified`, `304` for conditional requests and an empty body for `HEAD`.
@@ -132,6 +132,8 @@ export function serveOpml(c: Context, input: OpmlInput, options: ServeOpmlOption
     etag = true,
     lastModified = true,
     baseUrl = new URL(c.req.url).origin,
+    robots,
+    contentDisposition,
     ...serializeOptions
   } = options
   const body = toOPML(input, { ...serializeOptions, baseUrl })
@@ -140,5 +142,6 @@ export function serveOpml(c: Context, input: OpmlInput, options: ServeOpmlOption
     cacheControl,
     etag,
     updated: lastModified ? input.dateModified : undefined,
+    extraHeaders: extraHeaders({ robots, contentDisposition }),
   })
 }

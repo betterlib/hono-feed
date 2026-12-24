@@ -21,6 +21,7 @@ pnpm install --frozen-lockfile
 | `pnpm build` | Bundle ESM/CJS + type declarations with tsup |
 | `pnpm test` | Run the tests once with vitest (`pnpm test:watch` to keep them running) |
 | `pnpm test:coverage` | Run the tests with a coverage report (prints the path to the HTML report when done) |
+| `pnpm test:mutation` | Change the lines you touched since `origin/main` in small ways and list the changes no test notices (needs Node.js 24 or newer) |
 | `pnpm typecheck` | Type-check with `tsc --noEmit` |
 | `pnpm check` | Lint, format and organize imports, writing the fixes (Biome), then type-check |
 | `pnpm run ci` | The same Biome checks without writing — what CI runs |

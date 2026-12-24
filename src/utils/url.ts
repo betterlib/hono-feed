@@ -1,8 +1,9 @@
 import type { FeedOptions, SerializeOptions } from '../types'
 
-/** Absolutize a relative URL against baseUrl. Returns the input on failure or no base. */
+/** Absolutize a relative URL against baseUrl. Returns the input on failure or no base, and `undefined` for an empty string, which counts as unset. */
 export function absolutize(url: string | undefined, baseUrl?: string): string | undefined {
-  if (!url || !baseUrl) return url
+  if (!url) return undefined
+  if (!baseUrl) return url
   try {
     return new URL(url, baseUrl).href
   } catch {
@@ -15,7 +16,7 @@ export function selfUrl(
   opts: Pick<SerializeOptions, 'feedUrl' | 'baseUrl'>,
   options: Pick<FeedOptions, 'feedUrl'>,
 ): string | undefined {
-  return opts.feedUrl ?? absolutize(options.feedUrl, opts.baseUrl)
+  return opts.feedUrl || absolutize(options.feedUrl, opts.baseUrl)
 }
 
 /** Whether the string is an absolute http(s) URL. */

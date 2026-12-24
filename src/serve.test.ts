@@ -1,7 +1,9 @@
 import { Hono } from 'hono'
+import { cors } from 'hono/cors'
 import { describe, expect, it, vi } from 'vitest'
 import { Feed } from './feed'
 import { serveFeed } from './serve'
+import type { FeedFormat, FeedInput, ServeFeedOptions } from './types'
 import { extraHeaders } from './utils/respond'
 
 const buildFeed = () =>
@@ -31,6 +33,19 @@ describe('serveFeed', () => {
     expect(res.headers.get('content-type')).toBe('application/rss+xml; charset=utf-8')
   })
 
+  it('accepts a Feed from another copy of the class, as each CommonJS entry point has its own', async () => {
+    vi.resetModules()
+    const { Feed: OtherFeed } = await import('./feed')
+    const feed = new OtherFeed({ title: 't', link: 'https://example.com/' }).addItem({ title: 'a' })
+    expect(feed).not.toBeInstanceOf(Feed)
+
+    const a = new Hono()
+    a.get('/feed', (c) => serveFeed(c, feed))
+    const res = await a.request('/feed')
+    expect(res.status).toBe(200)
+    expect(await res.text()).toContain('<item><title>a</title>')
+  })
+
   it('negotiates from Accept and sets Vary, but not for a fixed format', async () => {
     const negotiated = await app().request('/feed', { headers: { accept: 'application/atom+xml' } })
     expect(negotiated.headers.get('content-type')).toBe('application/atom+xml; charset=utf-8')
@@ -38,6 +53,82 @@ describe('serveFeed', () => {
 
     const fixed = await app().request('/atom.xml')
     expect(fixed.headers.get('vary')).toBeNull()
+  })
+
+  it('serves Atom for generic XML when it is the default, but RSS at a .xml URL', async () => {
+    const a = new Hono()
+    a.get('*', (c) => serveFeed(c, buildFeed(), { defaultFormat: 'atom' }))
+    const headers = { accept: 'application/xml' }
+    const negotiated = await a.request('/feed', { headers })
+    expect(negotiated.headers.get('content-type')).toBe('application/atom+xml; charset=utf-8')
+    const byExtension = await a.request('/feed.xml', { headers })
+    expect(byExtension.headers.get('content-type')).toBe('application/rss+xml; charset=utf-8')
+  })
+
+  describe('headers already on the context', () => {
+    const hubFeed = () => {
+      const { options, items } = buildFeed().toInput()
+      return { options: { ...options, hub: 'https://hub.example/' }, items }
+    }
+    const LINKS =
+      '</style.css>; rel="preload", <https://hub.example/>; rel="hub", <http://localhost/feed>; rel="self"'
+
+    it('keeps the Vary that cors() sets for a specific origin', async () => {
+      const a = new Hono()
+      a.use('*', cors({ origin: 'https://reader.example' }))
+      a.get('/feed', (c) => serveFeed(c, buildFeed()))
+      const res = await a.request('/feed', { headers: { origin: 'https://reader.example' } })
+      const vary = res.headers.get('vary')?.split(', ').sort()
+      expect(vary).toEqual(['Accept', 'Origin'])
+      expect(res.headers.get('access-control-allow-origin')).toBe('https://reader.example')
+    })
+
+    it('adds to a Vary and a Link set with c.header()', async () => {
+      const a = new Hono()
+      a.get('/feed', (c) => {
+        c.header('Vary', 'Cookie')
+        c.header('Link', '</style.css>; rel="preload"')
+        return serveFeed(c, hubFeed())
+      })
+      const res = await a.request('/feed')
+      expect(res.headers.get('vary')).toBe('Cookie, Accept')
+      expect(res.headers.get('link')).toBe(LINKS)
+    })
+
+    it('adds to a Vary and a Link set on c.res by a middleware', async () => {
+      const a = new Hono()
+      a.use('*', async (c, next) => {
+        c.res.headers.set('Vary', 'Cookie')
+        c.res.headers.set('Link', '</style.css>; rel="preload"')
+        await next()
+      })
+      a.get('/feed', (c) => serveFeed(c, hubFeed()))
+      const res = await a.request('/feed')
+      expect(res.headers.get('vary')).toBe('Cookie, Accept')
+      expect(res.headers.get('link')).toBe(LINKS)
+    })
+
+    it('adds Accept next to a value that only starts with it', async () => {
+      const a = new Hono()
+      a.use('*', async (c, next) => {
+        c.res.headers.set('Vary', 'Accept-Encoding')
+        await next()
+      })
+      a.get('/feed', (c) => serveFeed(c, buildFeed()))
+      const res = await a.request('/feed')
+      expect(res.headers.get('vary')).toBe('Accept-Encoding, Accept')
+    })
+
+    it('does the same on a 304 answered by etagFrom', async () => {
+      const a = new Hono()
+      a.get('/feed', (c) => {
+        c.header('Vary', 'Cookie')
+        return serveFeed(c, buildFeed(), { etagFrom: () => 'v1' })
+      })
+      const res = await a.request('/feed', { headers: { 'if-none-match': '"v1"' } })
+      expect(res.status).toBe(304)
+      expect(res.headers.get('vary')).toBe('Cookie, Accept')
+    })
   })
 
   describe('strictAccept', () => {
@@ -57,6 +148,17 @@ describe('serveFeed', () => {
           accept:
             'application/rss+xml;q=0, application/atom+xml;q=0, application/feed+json;q=0, application/json;q=0',
         },
+      })
+      expect(res.status).toBe(406)
+    })
+
+    it('406 with an Atom default when generic XML at q=0 is what rejects Atom', async () => {
+      const a = new Hono()
+      a.get('/feed', (c) =>
+        serveFeed(c, buildFeed(), { defaultFormat: 'atom', strictAccept: true }),
+      )
+      const res = await a.request('/feed', {
+        headers: { accept: 'application/xml;q=0, application/rss+xml;q=0, application/json;q=0' },
       })
       expect(res.status).toBe(406)
     })
@@ -240,6 +342,17 @@ describe('serveFeed', () => {
     const res = await a.request('http://localhost/atom')
     const text = await res.text()
     expect(text).toContain('<id>http://localhost/feed.atom</id>')
+  })
+
+  it.each([
+    ['the request origin', undefined, 'https://example.com'],
+    ['baseUrl', 'https://public.example.com', 'https://public.example.com'],
+  ])('keeps a path starting with "//" on %s in the self URL', async (_case, baseUrl, origin) => {
+    const feed = new Feed({ title: 't', link: 'https://example.com/' }).addItem({ title: 'a' })
+    const a = new Hono()
+    a.get('*', (c) => serveFeed(c, feed, { baseUrl }))
+    const body = await (await a.request('https://example.com//other.example/feed')).text()
+    expect(body).toContain(`<atom:link href="${origin}//other.example/feed" rel="self"`)
   })
 
   it('derives the self URL from baseUrl rather than the request origin', async () => {
@@ -754,6 +867,28 @@ describe('serveFeed', () => {
       expect(byDate.headers.get('last-modified')).toBe('Mon, 29 Jun 2026 00:00:00 GMT')
     })
 
+    it('sends the current time as Last-Modified when the latest date is in the future (RFC 9110 §8.8.2.1)', async () => {
+      vi.useFakeTimers({ now: new Date('2026-01-01T00:00:00Z'), toFake: ['Date'] })
+      try {
+        const scheduled = new Feed({ title: 't', link: 'https://example.com/' }).addItem({
+          title: 'a',
+          published: new Date('2026-02-01T00:00:00Z'),
+        })
+        const a = new Hono()
+        a.get('/feed', (c) => serveFeed(c, scheduled, { etag: false }))
+        const first = await a.request('/feed')
+        const lastModified = first.headers.get('last-modified') ?? ''
+        expect(lastModified).toBe('Thu, 01 Jan 2026 00:00:00 GMT')
+
+        // The feed may still change before that date, so the time it was fetched is not enough for a 304.
+        vi.setSystemTime(new Date('2026-01-02T00:00:00Z'))
+        const later = await a.request('/feed', { headers: { 'if-modified-since': lastModified } })
+        expect(later.status).toBe(200)
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+
     it('ignores If-Modified-Since when If-None-Match is present, even with no ETag to compare (RFC 9110 §13.1.3)', async () => {
       const a = new Hono()
       a.get('/feed', (c) => serveFeed(c, buildFeed(), { etag: false }))
@@ -830,6 +965,38 @@ describe('serveFeed', () => {
       })
       expect(res.status).toBe(200)
     })
+  })
+})
+
+describe('serveFeed: an empty id or link, as a CMS sends for an unset field', () => {
+  const FORMATS = ['rss', 'atom', 'json'] as const
+  const serve = async (input: FeedInput, format: FeedFormat, options: ServeFeedOptions = {}) => {
+    const a = new Hono()
+    a.get('/feed', (c) => serveFeed(c, input, { format, ...options }))
+    const res = await a.request('https://example.com/feed')
+    return { status: res.status, body: await res.text() }
+  }
+  const author = { name: 'Ada' }
+  const updated = new Date(0)
+  const item = { title: 'Post', link: '/post', content: 'x', published: updated }
+
+  it.each(FORMATS)('counts as unset in %s', async (format) => {
+    const empty = {
+      options: { title: 'Blog', author, updated, id: '', link: '', feedUrl: '' },
+      items: [{ ...item, id: '' }],
+    }
+    const unset = { options: { title: 'Blog', author, updated }, items: [item] }
+    const res = await serve(empty, format)
+    expect(res.status).toBe(200)
+    expect(res).toEqual(await serve(unset, format))
+  })
+
+  it.each(['0.90', '1.0', '1.1'] as const)('counts as unset in RSS %s', async (rssVersion) => {
+    const options = { title: 'Blog', id: '', link: '' }
+    const res = await serve({ options, items: [{ ...item, id: '' }] }, 'rss', { rssVersion })
+    expect(res.status).toBe(200)
+    expect(res.body).toContain('<link>https://example.com/feed</link>')
+    expect(res.body).toContain('<link>https://example.com/post</link>')
   })
 })
 

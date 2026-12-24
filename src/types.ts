@@ -79,6 +79,10 @@ export interface PodcastTranscript {
   url: string
   /** MIME type, e.g. `'text/vtt'`, `'application/srt'`, `'text/html'`. */
   type: string
+  /** Language of the transcript (e.g. `'en'`, `'es'`); apps assume the feed's language when omitted. */
+  language?: string
+  /** Set to `'captions'` to mark the file as closed captions regardless of MIME type. */
+  rel?: 'captions'
 }
 
 /** `podcast:chapters` (Podcasting 2.0) — a JSON Chapters file for the episode. */
@@ -178,6 +182,20 @@ export interface PodcastTrailer {
   season?: number
 }
 
+/**
+ * `podcast:updateFrequency` (Podcasting 2.0) — the intended release schedule of the podcast, as free-form text with optional structured attributes.
+ */
+export interface PodcastUpdateFrequency {
+  /** Human-readable schedule (the element's text), e.g. `'Biweekly'`. The spec asks for at most 128 characters. */
+  text: string
+  /** iCalendar recurrence rule (RFC 5545 §3.3.10), emitted as `rrule`, e.g. `'FREQ=WEEKLY;INTERVAL=2'`. */
+  rrule?: string
+  /** When the recurrence begins, emitted as `dtstart` in ISO 8601 form. The spec requires it when `rrule` has a `COUNT`. */
+  dtstart?: Date
+  /** `complete` attribute — `true` when the podcast does not plan to release further episodes. */
+  complete?: boolean
+}
+
 /** `podcast:season` (Podcasting 2.0) — a season number with an optional name. */
 export interface PodcastSeason {
   number: number
@@ -200,6 +218,87 @@ export interface PodcastSoundbite {
   duration: number
   /** Optional clip title (the element's text). */
   title?: string
+}
+
+/** `podcast:source` (Podcasting 2.0) — one place an alternate enclosure can be downloaded or streamed from. */
+export interface PodcastSource {
+  /** A relative URL is resolved against `baseUrl`; other schemes, such as `ipfs:`, are kept. */
+  uri: string
+  /** MIME type of what `uri` returns when it isn't the media file itself, e.g. `'application/x-bittorrent'`. */
+  contentType?: string
+}
+
+/** `podcast:integrity` (Podcasting 2.0) — a way to check that the file hasn't been tampered with. */
+export interface PodcastIntegrity {
+  type: 'sri' | 'pgp-signature'
+  /** The SRI string, e.g. `'sha384-…'`, or the base64-encoded PGP signature. */
+  value: string
+}
+
+/**
+ * `podcast:alternateEnclosure` (Podcasting 2.0) — another version of the episode's `enclosure`, such as a video, a lower bitrate or another codec.
+ */
+export interface PodcastAlternateEnclosure {
+  /** MIME type of the media file. */
+  type: string
+  /** `podcast:source` — where the file is available; at least one entry. */
+  source: PodcastSource[]
+  /** Size in bytes. */
+  length?: number
+  /** Average bitrate in bits per second; may be fractional. */
+  bitrate?: number
+  /** Height in pixels, for video. */
+  height?: number
+  /** Language of the media as a BCP 47 tag, e.g. `'ja'` or `'pt-BR'`. */
+  lang?: string
+  /** Name of this version, e.g. `'Low bandwidth'`. The spec asks for at most 32 characters. */
+  title?: string
+  /** Groups alternatives that carry the same content. Unset means an alternative to the `enclosure`. */
+  rel?: string
+  /** RFC 6381 codecs string, e.g. `'mp4a.40.2'`. */
+  codecs?: string
+  /** `true` when this is the same media as the `enclosure` and should be preferred over it. */
+  default?: boolean
+  /** `podcast:integrity`. */
+  integrity?: PodcastIntegrity
+}
+
+type PodcastItemMedium =
+  | 'podcast'
+  | 'music'
+  | 'video'
+  | 'film'
+  | 'audiobook'
+  | 'newsletter'
+  | 'blog'
+  | 'publisher'
+  | 'course'
+
+/**
+ * `podcast:medium` (Podcasting 2.0) — what kind of content a feed carries. The `L` variants, such as `'musicL'`, and `'mixed'` are for a list: a feed made of `remoteItem` entries instead of its own items.
+ */
+export type PodcastMedium = PodcastItemMedium | `${PodcastItemMedium}L` | 'mixed'
+
+/** `podcast:remoteItem` (Podcasting 2.0) — a pointer to another feed, or to one item in it. */
+export interface PodcastRemoteItem {
+  /** `podcast:guid` of the other feed. */
+  feedGuid: string
+  /** URL of the other feed, for apps that can't look up `feedGuid`. */
+  feedUrl?: string
+  /** `<guid>` of the item, when this points to an item and not to the feed. */
+  itemGuid?: string
+  /** Medium of the other feed, when it isn't `'podcast'`. */
+  medium?: PodcastMedium
+  /** Title to show without fetching the other feed. */
+  title?: string
+}
+
+/** `podcast:txt` (Podcasting 2.0) — free-form text, such as a verification token (e.g. `purpose: 'applepodcastsverify'`). */
+export interface PodcastTxt {
+  /** Text content of the element. */
+  value: string
+  /** Optional purpose token, e.g. `'applepodcastsverify'`. */
+  purpose?: string
 }
 
 /**
@@ -257,7 +356,9 @@ export interface FeedPodcast {
   /** `podcast:license`. */
   license?: PodcastLicense
   /** `podcast:medium` — what kind of content the feed carries. */
-  medium?: 'podcast' | 'music' | 'video' | 'film' | 'audiobook' | 'newsletter' | 'blog'
+  medium?: PodcastMedium
+  /** `podcast:updateFrequency` — the intended release schedule (text plus optional `rrule`, `dtstart`, `complete`). */
+  updateFrequency?: PodcastUpdateFrequency
   /** `podcast:location`. */
   location?: PodcastLocation
   /** `podcast:image` — one element per entry. Named apart from `image`, which is `itunes:image`. */
@@ -270,8 +371,16 @@ export interface FeedPodcast {
   images?: PodcastImages
   /** `podcast:trailer` — one element per entry. */
   trailer?: PodcastTrailer[]
+  /** `podcast:remoteItem` — the entries of a list feed (see `PodcastMedium`), one element per entry. */
+  remoteItem?: PodcastRemoteItem[]
+  /** `podcast:podroll` — other podcasts you recommend. */
+  podroll?: PodcastRemoteItem[]
+  /** `podcast:publisher` — the feed of the publisher this podcast belongs to. */
+  publisher?: Pick<PodcastRemoteItem, 'feedGuid' | 'feedUrl' | 'title'>
   /** `podcast:socialInteract` — one element per entry. */
   socialInteract?: PodcastSocialInteract[]
+  /** `podcast:txt` — one element per entry. */
+  txt?: PodcastTxt[]
 }
 
 /** Podcast metadata for a single episode (RSS 2.0 only — see `FeedPodcast`). */
@@ -318,6 +427,10 @@ export interface ItemPodcast {
   podcastEpisode?: PodcastEpisode
   /** `podcast:soundbite` — one element per entry. */
   soundbite?: PodcastSoundbite[]
+  /** `podcast:alternateEnclosure` — one element per entry. */
+  alternateEnclosure?: PodcastAlternateEnclosure[]
+  /** `podcast:txt` — one element per entry. */
+  txt?: PodcastTxt[]
 }
 
 /**
@@ -482,10 +595,14 @@ export interface FeedItem {
   link?: string
   /** Unique id (Atom id / RSS guid / JSON id). Falls back to `link`. */
   id?: string
-  /** Summary (RSS description / Atom summary / JSON summary). */
+  /** Summary (RSS description / Atom summary / JSON summary). May contain HTML, except that JSON Feed defines its summary as plain text. */
   description?: string
   /** Body HTML (RSS content:encoded / Atom content / JSON content_html). */
   content?: string
+  /**
+   * Plain-text body, separate from the summary. JSON `content_text`, alongside `content_html` when `content` is also set / Atom `<content type="text">`, only without `content`, since an entry has one content element. No RSS equivalent: its body fields hold HTML.
+   */
+  contentText?: string
   /**
    * RSS 2.0 `<author>` (first author, when it has an email), else one `dc:creator` per named author / RSS 1.0 and 1.1 `dc:creator` per named author / Atom author / JSON Feed authors.
    */
@@ -582,7 +699,7 @@ export interface ContentDispositionOptions {
 export interface ServeFeedOptions {
   /** Explicit format. When unset, negotiates query -> extension -> Accept -> default. */
   format?: FeedFormat
-  /** Fallback when negotiation is inconclusive. Default 'rss'. */
+  /** Fallback when negotiation is inconclusive. Also what `application/xml` and `text/xml` in the Accept header mean: Atom with `'atom'`, RSS otherwise. Default 'rss'. */
   defaultFormat?: FeedFormat
   /** Detect format from the URL extension. Default true. */
   detectFromExtension?: boolean

@@ -1,4 +1,4 @@
-// Minimal XML builder: build a node tree, then serialize with optional pretty-printing. Text nodes are auto-escaped; raw XML (e.g. CDATA) is inserted via `raw()`.
+// Minimal XML builder: build a node tree, then serialize with optional pretty-printing. Text nodes are auto-escaped; `cdataNode()` wraps a value in CDATA instead.
 
 import type { XmlElementSpec } from '../types'
 
@@ -6,10 +6,10 @@ export type AttrValue = string | number | boolean | null | undefined
 
 export type Attrs = Record<string, AttrValue>
 
-export type Node = string | RawNode | ElNode
+export type Node = string | CdataNode | ElNode
 
-export interface RawNode {
-  kind: 'raw'
+export interface CdataNode {
+  kind: 'cdata'
   value: string
 }
 
@@ -64,8 +64,9 @@ export function cdata(s: string): string {
   return `<![CDATA[${stripInvalidXmlChars(s).replace(/]]>/g, ']]]]><![CDATA[>')}]]>`
 }
 
-export function raw(value: string): RawNode {
-  return { kind: 'raw', value }
+// Keep CDATA content unwrapped until the XML version is known.
+export function cdataNode(value: string): CdataNode {
+  return { kind: 'cdata', value }
 }
 
 export function el(name: string, attrs?: Attrs, children?: Node[] | Node): ElNode {
@@ -149,39 +150,44 @@ export function specToNode(spec: XmlElementSpec): Node {
   return el(spec.name, spec.attrs, spec.text)
 }
 
-function renderAttrs(attrs?: Attrs): string {
+// XML 1.1 RestrictedChar includes these C1 controls, but not NEL (U+0085).
+function cleanValue(value: string, xml11: boolean): string {
+  return xml11 ? value.replace(/[\u007F-\u0084\u0086-\u009F]/g, '') : value
+}
+
+function renderAttrs(attrs: Attrs | undefined, xml11: boolean): string {
   if (!attrs) return ''
   let out = ''
   for (const [k, v] of Object.entries(attrs)) {
     // `false` (like `null`/`undefined`) omits the attribute; `true` still needs a value — XML 1.0 has no valueless/boolean attribute syntax — so it falls through to `String(v)`.
     if (v === undefined || v === null || v === false) continue
-    out += ` ${k}="${escapeAttr(String(v))}"`
+    out += ` ${k}="${escapeAttr(cleanValue(String(v), xml11))}"`
   }
   return out
 }
 
 // depth < 0 renders compact (no newlines/indentation).
-function render(node: Node, depth: number): string {
-  if (typeof node === 'string') return escapeText(node)
-  if (node.kind === 'raw') return node.value
+function render(node: Node, depth: number, xml11: boolean): string {
+  if (typeof node === 'string') return escapeText(cleanValue(node, xml11))
+  if (node.kind === 'cdata') return cdata(cleanValue(node.value, xml11))
 
   const pretty = depth >= 0
   const pad = pretty ? '  '.repeat(depth) : ''
-  const open = `<${node.name}${renderAttrs(node.attrs)}`
+  const open = `<${node.name}${renderAttrs(node.attrs, xml11)}`
   const children = node.children
 
   if (!children || children.length === 0) return `${pad}${open}/>`
 
-  // Keep a single text/raw child on the same line (leaf element).
+  // Keep a single text/CDATA child on the same line (leaf element).
   const inlineOnly =
-    children.length === 1 && (typeof children[0] === 'string' || children[0].kind === 'raw')
+    children.length === 1 && (typeof children[0] === 'string' || children[0].kind !== 'el')
 
   if (!pretty || inlineOnly) {
-    const inner = children.map((c) => render(c, -1)).join('')
+    const inner = children.map((c) => render(c, -1, xml11)).join('')
     return `${pad}${open}>${inner}</${node.name}>`
   }
 
-  const inner = children.map((c) => render(c, depth + 1)).join('\n')
+  const inner = children.map((c) => render(c, depth + 1, xml11)).join('\n')
   return `${pad}${open}>\n${inner}\n${pad}</${node.name}>`
 }
 
@@ -194,6 +200,6 @@ export interface DocumentOptions {
 /** Serialize a root node into a full document with the XML declaration. */
 export function xmlDocument(root: Node, opts: DocumentOptions = {}): string {
   const decl = `<?xml version="${opts.version ?? '1.0'}" encoding="utf-8"?>`
-  const body = render(root, opts.pretty ? 0 : -1)
+  const body = render(root, opts.pretty ? 0 : -1, opts.version === '1.1')
   return opts.pretty ? `${decl}\n${body}` : `${decl}${body}`
 }

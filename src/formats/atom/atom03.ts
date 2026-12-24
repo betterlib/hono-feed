@@ -2,7 +2,7 @@ import type { FeedInput, FeedItem, SerializeOptions } from '../../types'
 import { latestDate, rfc3339 } from '../../utils/date'
 import { absolutize } from '../../utils/url'
 import { el, type Node, tag, xmlDocument } from '../../utils/xml'
-import { atomEnclosureLinks, atomPeople } from './elements'
+import { atomEnclosureLinks, atomPeople, atomSummary } from './elements'
 import { atomFeedIdentity, requireAtomId } from './identity'
 
 // Atom 0.3 (deprecated, pre-RFC). Namespace purl.org/atom/ns#; uses tagline / modified / issued / copyright and author <url>; content is escaped HTML.
@@ -32,7 +32,7 @@ export function toAtom03(input: FeedInput, opts: SerializeOptions): string {
 
 function atomEntry03(item: FeedItem, base?: string): Node {
   const link = absolutize(item.link, base)
-  const id = requireAtomId(item.id ?? link, 'Atom 0.3 entry')
+  const id = requireAtomId(item.id || link, 'Atom 0.3 entry')
 
   const ch: Node[] = [tag('title', item.title)]
   if (link) ch.push(el('link', { rel: 'alternate', type: 'text/html', href: link }))
@@ -40,8 +40,11 @@ function atomEntry03(item: FeedItem, base?: string): Node {
   // <issued> is mandatory in 0.3 (unlike published in 1.0); fall back to updated.
   ch.push(tag('issued', rfc3339(item.published ?? item.updated ?? new Date())))
   ch.push(tag('modified', rfc3339(item.updated ?? item.published ?? new Date())))
-  if (item.description) ch.push(tag('summary', item.description))
+  ch.push(...atomSummary(item.description, { type: 'text/html', mode: 'escaped' }))
   if (item.content) ch.push(el('content', { type: 'text/html', mode: 'escaped' }, item.content))
+  else if (item.contentText) {
+    ch.push(el('content', { type: 'text/plain', mode: 'escaped' }, item.contentText))
+  }
 
   ch.push(...atomPeople(item.author, undefined, 'url', base))
 

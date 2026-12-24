@@ -179,6 +179,8 @@ app.get('/feed.json', (c) => serveFeed(c, buildFeed(), { format: 'json' }))
 3. `Accept` ヘッダー (q 値を考慮)
 4. `defaultFormat` (既定は `'rss'`)
 
+`Accept` ヘッダーの `application/xml` と `text/xml` は RSS と Atom のどちらにも当てはまります。`defaultFormat` が `'atom'` なら Atom、それ以外なら RSS を選びます。ブラウザーの `Accept` ヘッダーにも `application/xml` が含まれます。
+
 ネゴシエーションしたレスポンスには `Vary: Accept` が付くので、キャッシュはフォーマットごとに分けて保存されます。フォーマットを固定したエンドポイントは、ヘッダーで内容が変わらないので付きません。
 
 ### クエリでバージョンを選ぶ
@@ -363,14 +365,18 @@ feed.addItem({
 | フォーマット | フィードに必要なもの | 各記事に必要なもの |
 | --- | --- | --- |
 | RSS | `link` (なければ `feedUrl`、さらにリクエスト URL で代替) | なし |
-| Atom | `author` (フィードか、すべての記事のどちらかに) · 記事がないときは `updated` · `id` は絶対 IRI | `id` または `link` (id は絶対 IRI) · `updated` または `published` · `link` または `content` |
-| JSON Feed | なし | `id` または `link` · `content` または `description` |
+| Atom | `author` (フィードか、すべての記事のどちらかに) · 記事がないときは `updated` · `id` は絶対 IRI | `id` または `link` (id は絶対 IRI) · `updated` または `published` · `link`、`content`、`contentText` のいずれか |
+| JSON Feed | なし | `id` または `link` · `content`、`contentText`、`description` のいずれか |
 
 非推奨のバージョンでは、要件がいくつか増えます。たとえば RSS 0.91 では `language` が必須です。これらも同じように具体的なエラーメッセージで知らせます。
 
 `Enclosure.length` は共通モデルでは省略可能ですが、RSS の `<enclosure>` ではこの属性が必須です。未設定の場合、RSS Best Practices Profile ("If the length of an enclosure cannot be determined, a publisher SHOULD use a length of zero")に従い、RSS は `length="0"` を出力します。JSON Feed では省略可能なので、代わりに `size_in_bytes` を出力しません。
 
 記事には enclosure を複数設定できます。RSS Best Practices Profile は 1 記事に 1 つを推奨しているので、RSS は最初の 1 つだけを出力します。Atom で数が制限されているのは `rel="alternate"` のリンクだけなので ([RFC 4287 §4.1.2](https://www.rfc-editor.org/rfc/rfc4287#section-4.1.2))、enclosure ごとに `<link rel="enclosure">` を出力します。JSON Feed では全部を `attachments` に入れます。
+
+`contentText` を使うと、`description` (要約)や `content` (HTML の本文)とは別に、プレーンテキストの本文を設定できます。JSON Feed では `content_text` になり、`content` もあれば `content_html` と並べて出力します。Atom のエントリに入れられる content 要素は 1 つだけなので ([RFC 4287 §4.1.2](https://www.rfc-editor.org/rfc/rfc4287#section-4.1.2))、`content` がないときだけ `<content type="text">` を出力します。RSS の本文の項目には HTML が入るため、RSS では出力しません。
+
+`description` には HTML も書けます。RSS リーダーは HTML として表示します。Atom では、タグや `&amp;` のような文字参照を含むときに `<summary>` を HTML として出力します。JSON Feed の `summary` はプレーンテキストと決められているので、タグがそのまま表示されることがあります。
 
 記事の `comments` の URL は、RSS 2.0 では `<comments>`、Atom 1.0 では `<link rel="replies">` (RFC 4685)になります。JSON Feed には対応するものがありません。
 
@@ -387,6 +393,16 @@ new Feed({ title: 'Blog', link: 'https://example.com/', absolutizeContent: true 
 ```
 
 開始タグの中にある相対的な `src`、`href`、`poster`、`srcset` の値を、`baseUrl` を基準に書き換えます。`serveFeed` では、`baseUrl` の既定値はリクエストの origin です。基準になる URL がない場合は何も書き換えません。本文のテキスト、コメント、CDATA、`<script>` と `<style>` の中身はそのままです。すでに絶対 URL の値、フラグメント、`mailto:` や `data:` のようなほかのスキームの値も、そのまま残します。RSS、Atom、JSON Feed のすべてに適用され、既定では無効です。
+
+## セキュリティの注意点
+
+hono-feed は、どの値も出力先のフォーマットに合わせてエスケープします。次の 3 つはアプリ側で対応してください。
+
+- 自分で書いたもの以外の HTML は、`content` や `description` に入れる前にサニタイズしてください。hono-feed は HTML をそのまま出力します。スクリプトを取り除かないフィードリーダーもあります。
+- ログインが必要なフィードやユーザーごとに内容が変わるフィードでは、`cacheControl` を `{ private: true, maxAge: 600 }` や `{ noStore: true }` のように設定してください。既定の `public, max-age=3600` では、CDN やプロキシがレスポンスを保存し、別の人に返すことがあります。
+- サーバーがどんな `Host` ヘッダーでも受け付けるなら、`baseUrl` を設定してください。設定しないと相対 URL とフィード自身の URL をリクエストから組み立てるので、偽のホスト名がキャッシュされたフィードに残るおそれがあります。
+
+脆弱性の報告方法は [SECURITY.ja.md](./SECURITY.ja.md) を参照してください。
 
 ## オプション
 
@@ -498,11 +514,17 @@ feed.addItem({
 | `podcast:image` | `podcastImage: { href, alt?, aspectRatio?, width?, height?, type?, purpose? }` | 同じ |
 | `podcast:images` (非推奨) | `images: { srcset }` | 同じ |
 | `podcast:socialInteract` | `socialInteract: [{ protocol, uri?, accountId?, accountUrl?, priority? }]` | 同じ |
+| `podcast:txt` | `txt: [{ value, purpose? }]` | 同じ |
 | `podcast:medium` | `medium: 'podcast' \| 'music' \| 'video' \| …` | なし |
+| `podcast:updateFrequency` | `updateFrequency: { text, rrule?, dtstart?, complete? }` | なし |
 | `podcast:trailer` | `trailer: [{ title, url, pubDate, length?, type?, season? }]` | なし |
+| `podcast:remoteItem` | `remoteItem: [{ feedGuid, feedUrl?, itemGuid?, medium?, title? }]` | なし |
+| `podcast:podroll` | `podroll: [{ feedGuid, feedUrl?, … }]` | なし |
+| `podcast:publisher` | `publisher: { feedGuid, feedUrl?, title? }` | なし |
 | `podcast:season` | なし | `podcastSeason: { number, name? }` |
 | `podcast:episode` | なし | `podcastEpisode: { number, display? }` |
 | `podcast:soundbite` | なし | `soundbite: [{ startTime, duration, title? }]` |
+| `podcast:alternateEnclosure` | なし | `alternateEnclosure: [{ type, source: [{ uri, contentType? }], length?, bitrate?, height?, lang?, title?, rel?, codecs?, default?, integrity? }]` |
 
 ```ts
 feed.addItem({
@@ -521,7 +543,7 @@ feed.addItem({
 })
 ```
 
-URL (`img`、`href`、ライセンスの `url`、`uri`、`accountUrl`、トレーラーの `url`)は `baseUrl` を基準に絶対 URL になります。`podcastImage` には画像を 1 つ、または配列で渡します。`itunes:image` を表す `image` とは別のフィールドです。`podcast:images` は Podcasting 2.0 の仕様で非推奨になり、`podcast:image` に置き換えられました。`images` を指定しても要素は引き続き出力しますが、[`HONOFEED_DEP0004`](HONOFEED_DEP.ja.md) の警告を出します。`podcastSeason` と `podcastEpisode` を iTunes の `season` と `episode` から分けているのは、Podcasting 2.0 の要素には名前や表示用のラベルと、小数の番号を指定できるためです。`podcast:value` (Value4Value)と `podcast:liveItem` は扱いません。必要なら `customXml` を使ってください。
+URL (`img`、`href`、ライセンスの `url`、`uri`、`accountUrl`、トレーラーの `url`、`feedUrl`)は `baseUrl` を基準に絶対 URL になります。`podcastImage` には画像を 1 つ、または配列で渡します。`itunes:image` を表す `image` とは別のフィールドです。`podcast:images` は Podcasting 2.0 の仕様で非推奨になり、`podcast:image` に置き換えられました。`images` を指定しても要素は引き続き出力しますが、[`HONOFEED_DEP0004`](HONOFEED_DEP.ja.md) の警告を出します。`podcastSeason` と `podcastEpisode` を iTunes の `season` と `episode` から分けているのは、Podcasting 2.0 の要素には名前や表示用のラベルと、小数の番号を指定できるためです。RSS が出力する `enclosure` は記事ごとに 1 つなので、動画や低ビットレート版などの別バージョンは `alternateEnclosure` に指定してください。バージョンごとに、同じファイルの入手先を `source` に 1 つ以上並べます。`uri` では `ipfs:` などのスキームもそのまま使えます。`integrity` は `{ type: 'sri' | 'pgp-signature', value }` です。`podroll` にはおすすめのポッドキャスト、`publisher` には配信元のフィードを指定します。`remoteItem` には、ほかのフィードや記事を集めたリスト用フィードの項目を並べます。リスト用フィードの `medium` は、`musicL` のように `L` で終わる値か `mixed` です。`podcast:value` (Value4Value)と `podcast:liveItem` は扱いません。必要なら `customXml` を使ってください。
 
 ## フィードの発見
 
@@ -551,15 +573,15 @@ import { feedLinks } from 'hono-feed/discovery'
 const FeedLinks = () => (
   <>
     {feedLinks({ title: 'My Blog', rss: '/feed.rss', atom: '/feed.atom' }).map((l) => (
-      <link rel={l.rel} type={l.type} href={l.href} title={l.title} />
+      <link rel={l.rel} type={l.type} href={l.href} title={l.title} hreflang={l.hreflang} />
     ))}
   </>
 )
 ```
 
-`feedLinks(options)` は、同じデータを文字列ではなく配列 (`{ rel, type, href, title? }[]`)で返します。JSX など、使っているテンプレートの仕組みに合わせて使えます。どちらの関数も `baseUrl` を受け取り、相対のフィード URL を絶対 URL にできます。指定しない場合、`href` は渡した値のままです。相対 URL はブラウザーが現在のページを基準に解決するので、多くの場合はそれで問題ありません。
+`feedLinks(options)` は、同じデータを文字列ではなく配列 (`{ rel, type, href, title?, hreflang? }[]`)で返します。JSX など、使っているテンプレートの仕組みに合わせて使えます。どちらの関数も `baseUrl` を受け取り、相対のフィード URL を絶対 URL にできます。指定しない場合、`href` は渡した値のままです。相対 URL はブラウザーが現在のページを基準に解決するので、多くの場合はそれで問題ありません。
 
-HTTP ヘッダーで同じことをするには ([RFC 8288](https://www.rfc-editor.org/rfc/rfc8288))、ミドルウェアの `feedLinkHeader` を使います。設定したフォーマットごとに `Link` ヘッダーを 1 つ追加しますが、対象は `Content-Type` が HTML のレスポンスだけです。フィードのレスポンスには、別のフォーマットへのリンクを付ける必要がないためです。
+HTTP ヘッダーで同じことをするには ([RFC 8288](https://www.rfc-editor.org/rfc/rfc8288))、ミドルウェアの `feedLinkHeader` を使います。設定したフィードごとに `Link` ヘッダーを 1 つ追加しますが、対象は `Content-Type` が HTML のレスポンスだけです。フィードのレスポンスには、別のフォーマットへのリンクを付ける必要がないためです。レスポンスに同じリンクがすでにあれば追加しません。
 
 ```ts
 import { feedLinkHeader } from 'hono-feed/discovery'
@@ -567,6 +589,19 @@ import { feedLinkHeader } from 'hono-feed/discovery'
 app.use('*', feedLinkHeader({ rss: '/feed.rss' }))
 // Link: </feed.rss>; rel="alternate"; type="application/rss+xml"
 ```
+
+同じフォーマットのフィードが複数ある場合や、フィードごとにタイトルや言語が違う場合は、`links` に並べます。3 つの関数のどれでも使え、`rss` / `atom` / `json` と一緒に指定することもできます。
+
+```ts
+feedLinksHtml({
+  links: [
+    { format: 'rss', href: '/en/feed.rss', title: 'My Blog', hreflang: 'en' },
+    { format: 'rss', href: '/ja/feed.rss', title: '私のブログ', hreflang: 'ja' },
+  ],
+})
+```
+
+`title` のない項目には共通の `title` を使います。`hreflang` が言語タグでない場合は例外を投げます。OPML の購読リストは、対応するリンク関係が[登録](https://www.iana.org/assignments/link-relations/)されていないため、対象外です。
 
 ## OPML
 
@@ -592,6 +627,8 @@ app.get('/subscriptions.opml', (c) =>
 ```
 
 相対の `xmlUrl` / `htmlUrl` / `ownerId` は `baseUrl` (既定はリクエストの origin)を基準に絶対 URL になります。すべてのアウトラインに `text` が必要です。`feedExtensionMap` は `text/x-opml` を `.opml` に対応づけるので、このルートは[静的サイト生成](#静的サイト生成)でも使えます。
+
+`serveOpml` でも `robots` と `contentDisposition` を指定できます ([追加のレスポンスヘッダー](#追加のレスポンスヘッダー) を参照)。たとえば `contentDisposition: { filename: 'subscriptions.opml', type: 'attachment' }` を指定すると、ブラウザーはその名前でリストをダウンロードします。
 
 ## WebSub
 
@@ -787,7 +824,7 @@ const xml = toAtom({ options, items }, { baseUrl: 'https://example.com' })
 
 ## リント
 
-`validateInput` がエラーにするのは、不正なドキュメントになる入力だけです。たとえばタイトルや Atom の author がない場合です。`lintInput` は、仕様上は省略可能でも、リーダーやディレクトリが期待している項目がないことも指摘します。フィードの `description`、`language`、`image` がない、記事に `id`、`author`、日付がない、`podcast` を設定したのにポッドキャストのメタデータが足りない、などです。よくある間違いも見つけます。記事の `id` の重複、未来の日付 (多くはタイムゾーンの取り違え)、`content` や `description` に残った相対 URL、`type` や `length` がない enclosure、長すぎるタイトルや HTML を含むタイトル、`paging` なしで 100 件を超える記事などです。
+`validateInput` がエラーにするのは、不正なドキュメントになる入力だけです。たとえばタイトルや Atom の author がない場合です。`lintInput` は、仕様上は省略可能でも、リーダーやディレクトリが期待している項目がないことも指摘します。フィードの `description`、`language`、`image` がない、記事に `id`、`author`、日付がない、`podcast` を設定したのにポッドキャストのメタデータが足りない、などです。よくある間違いも見つけます。記事の `id` の重複、`en-US` を `en_US` と書いた場合のような言語タグではない `language`、未来の日付 (多くはタイムゾーンの取り違え)、`content` や `description` に残った相対 URL、`type` や `length` がない enclosure、本文が `contentText` だけの RSS の記事 (RSS には `contentText` が出力されません)、長すぎるタイトルや HTML を含むタイトル、`paging` なしで 100 件を超える記事などです。
 
 `lintInput` は例外を投げず、警告を `string[]` で返します。問題がなければ空の配列です。`serveFeed` はこれを呼ばないので、テストや CI で使ってください。
 

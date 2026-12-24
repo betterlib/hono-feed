@@ -1,0 +1,13 @@
+rules:
+  dangerous-triggers:
+    ignore:
+      # Never checks out or runs code from the pull request. See the comment at the top of the file.
+      - pr-labeler.yml
+  cache-poisoning:
+    ignore:
+      # Publishes nothing. release.yml builds without a cache.
+      - ci.yml
+  adhoc-packages:
+    ignore:
+      # Installs the packed tarball in an empty project, as a user would.
+      - ci.yml

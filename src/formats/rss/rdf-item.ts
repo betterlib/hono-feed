@@ -2,7 +2,7 @@ import type { FeedItem, FeedOptions, SerializeOptions } from '../../types'
 import { rfc3339 } from '../../utils/date'
 import { toList } from '../../utils/list'
 import { absolutize, selfUrl } from '../../utils/url'
-import { cdata, el, type Node, raw, tag } from '../../utils/xml'
+import { cdataNode, el, type Node, specToNode, tag } from '../../utils/xml'
 
 /** Shared RSS 1.0 / 1.1 `<item rdf:about="…">` builder — both are RDF + Dublin Core. */
 export function rdfItem(
@@ -10,7 +10,7 @@ export function rdfItem(
   base: string | undefined,
   version: '1.0' | '1.1',
 ): { uri: string; node: Node } {
-  const uri = item.id ?? absolutize(item.link, base)
+  const uri = item.id || absolutize(item.link, base)
   if (!uri) throw new TypeError(`hono-feed: RSS ${version} item requires "link" or "id"`)
 
   const ch: Node[] = [tag('title', item.title)]
@@ -23,10 +23,11 @@ export function rdfItem(
   for (const author of toList(item.author)) {
     if (author.name) ch.push(tag('dc:creator', author.name))
   }
-  if (item.content) ch.push(tag('content:encoded', raw(cdata(item.content))))
+  if (item.content) ch.push(tag('content:encoded', cdataNode(item.content)))
   if (item.categories) {
     for (const cat of item.categories) ch.push(tag('dc:subject', cat.term))
   }
+  if (item.customXml) ch.push(...item.customXml.map(specToNode))
 
   return { uri, node: el('item', { 'rdf:about': uri }, ch) }
 }

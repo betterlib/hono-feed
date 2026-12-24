@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { absolutize, isUrl, selfUrl } from './url'
+import { absolutize, hasIriScheme, isUrl, selfUrl } from './url'
 
 describe('url utils', () => {
   it('absolutizes relative URLs and leaves absolute/undefined ones alone', () => {
@@ -7,6 +7,7 @@ describe('url utils', () => {
     expect(absolutize('https://other.com/x', 'https://example.com')).toBe('https://other.com/x')
     expect(absolutize(undefined, 'https://example.com')).toBeUndefined()
     expect(absolutize('/a')).toBe('/a')
+    expect(absolutize('https://example.com')).toBe('https://example.com')
   })
 
   it('returns the original string when the base is not a valid URL', () => {
@@ -32,5 +33,19 @@ describe('url utils', () => {
     expect(isUrl('http://example.com')).toBe(true)
     expect(isUrl('/relative')).toBe(false)
     expect(isUrl('mailto:a@example.com')).toBe(false)
+  })
+
+  it('ignores the case of the scheme, but wants it at the very start', () => {
+    expect(isUrl('HTTPS://example.com')).toBe(true)
+    expect(isUrl('javascript:x//https://example.com')).toBe(false)
+    expect(isUrl(' https://example.com')).toBe(false)
+  })
+
+  it('sees an IRI scheme only at the start of the string', () => {
+    expect(hasIriScheme('urn:uuid:1')).toBe(true)
+    expect(hasIriScheme('tag:example.com,2026:1')).toBe(true)
+    expect(hasIriScheme('/posts?next=https://example.com')).toBe(false)
+    expect(hasIriScheme('1:2')).toBe(false)
+    expect(hasIriScheme('')).toBe(false)
   })
 })

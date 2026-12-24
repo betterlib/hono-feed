@@ -21,6 +21,6 @@ export function requireAtomId(id: string | undefined, label: string): string {
 export function atomFeedIdentity(options: FeedOptions, opts: SerializeOptions, label: string) {
   const self = selfUrl(opts, options)
   const link = absolutize(options.link, opts.baseUrl)
-  const feedId = requireAtomId(options.id ?? link ?? self, label)
+  const feedId = requireAtomId(options.id || link || self, label)
   return { self, link, feedId }
 }

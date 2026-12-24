@@ -1,6 +1,6 @@
 {
   "name": "hono-feed",
-  "version": "1.4.1",
+  "version": "1.6.1",
   "description": "RSS, Atom and JSON Feed responses for Hono, with podcast, OPML, WebSub and feed discovery support",
   "keywords": [
     "hono",
@@ -109,6 +109,7 @@
     "build": "tsup",
     "test": "vitest run",
     "test:watch": "vitest",
+    "test:mutation": "mutator --since origin/main",
     "test:coverage": "vitest run --coverage && node scripts/print-coverage-path.mjs",
     "typecheck": "tsc --noEmit",
     "lint": "biome lint .",
@@ -132,12 +133,17 @@
   },
   "devDependencies": {
     "@arethetypeswrong/cli": "^0.18.6",
-    "@biomejs/biome": "2.6.9",
+    "@biomejs/biome": "2.6.11",
+    "@mizchi/mutator": "0.5.14",
     "@vitest/coverage-v8": "^5.1.2",
+    "fast-check": "^5.0.1",
     "fast-xml-parser": "^5.12.1",
     "hono": "^5.0.3",
     "kiritan": "^0.7.1",
+    "parse5": "^8.1.1",
     "publint": "^0.3.25",
+    "recheck": "4.6.2",
+    "saxes": "^6.0.0",
     "tsup": "^9.0.0",
     "typescript": "^6.0.3",
     "vitest": "^5.1.2"

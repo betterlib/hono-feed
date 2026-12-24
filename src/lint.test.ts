@@ -46,6 +46,23 @@ describe('lintInput', () => {
     expect(lintInput(noLanguage, 'rss')).toEqual([expect.stringMatching(/no "language"/)])
   })
 
+  it('warns about a language that is not a language tag', () => {
+    const withLanguage = (language: string): FeedInput => ({
+      options: { ...clean.options, language },
+      items: clean.items.map((item) => ({ ...item, language })),
+    })
+    const feed = 'feed: "language" is "en_US"'
+    const item = 'item[0]: "language" is "en_US"'
+    const starts = (texts: string[]) => texts.map((text) => expect.stringContaining(text))
+    expect(lintInput(withLanguage('en_US'), 'atom')).toEqual(starts([feed, item]))
+    expect(lintInput(withLanguage('en_US'), 'json')).toEqual(starts([feed, item]))
+    expect(lintInput(withLanguage('en_US'), 'rss')).toEqual(starts([feed]))
+    expect(lintInput(withLanguage('en_US'), 'atom', { ignore: ['language-tag'] })).toEqual([])
+    for (const tag of ['ja', 'pt-BR', 'zh-Hant-TW']) {
+      expect(lintInput(withLanguage(tag), 'atom')).toEqual([])
+    }
+  })
+
   it('warns about a missing image and favicon, but not when either is present', () => {
     const neither: FeedInput = { ...clean, options: { ...clean.options, image: undefined } }
     expect(lintInput(neither, 'rss')).toEqual([expect.stringMatching(/no "image" or "favicon"/)])
@@ -290,6 +307,23 @@ describe('lintInput rules', () => {
     })
     expect(lintInput(ok, 'rss')).toEqual([])
   })
+  it('warns when contentText is the only body of an RSS item', () => {
+    const [first] = clean.items
+    const input: FeedInput = { ...clean, items: [first, { ...first, id: '2', contentText: 'c' }] }
+
+    expect(lintInput(input, 'rss')).toEqual([
+      expect.stringMatching(/^item\[1\]: "contentText" is not emitted in RSS/),
+    ])
+    expect(lintInput(input, 'atom')).toEqual([])
+    expect(lintInput(input, 'json')).toEqual([])
+    expect(lintInput(input, 'rss', { ignore: ['item-body'] })).toEqual([])
+  })
+
+  it('does not warn about contentText when the RSS item has another body', () => {
+    expect(lintInput(withItem({ contentText: 'c', content: '<p>c</p>' }), 'rss')).toEqual([])
+    expect(lintInput(withItem({ contentText: 'c', description: 'd' }), 'rss')).toEqual([])
+  })
+
   it('warns when RSS drops additional enclosures', () => {
     const input = withItem({
       enclosure: [
@@ -335,6 +369,19 @@ describe('lintInput rules', () => {
       expect.stringMatching(/HTML markup/),
     ])
     expect(lintInput(withItem({ title: '1 < 2 and 3 > 2' }), 'rss')).toEqual([])
+  })
+
+  it.each([
+    ['Tips for <b>bold</b> text', true],
+    ['Closing </p> only', true],
+    ['An unclosed <a then a real <br>', true],
+    ['a < b and c > d', false],
+    ['x <3 y', false],
+    ['unclosed <a', false],
+  ])('tells markup in a title from plain "<" and ">": %s', (title, isMarkup) => {
+    const { options, items } = clean
+    const messages = lintInput({ options, items: [{ ...items[0], title }] }, 'rss')
+    expect(messages.some((message) => message.includes('HTML markup'))).toBe(isMarkup)
   })
 
   it('suggests paging for a feed over 100 items, unless paging is set', () => {

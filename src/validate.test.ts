@@ -47,6 +47,29 @@ describe('validateInput', () => {
     expect(() => validateInput(bad, 'rss')).toThrow(/feed\.published.*valid Date/)
   })
 
+  it('rejects an invalid podcast updateFrequency dtstart', () => {
+    const bad: FeedInput = {
+      options: {
+        title: 't',
+        link: 'https://example.com/',
+        podcast: { updateFrequency: { text: 'Weekly', dtstart: new Date('nope') } },
+      },
+      items: [],
+    }
+    expect(() => validateInput(bad, 'rss')).toThrow(
+      /feed\.podcast\.updateFrequency\.dtstart.*valid Date/,
+    )
+  })
+
+  it.each([
+    [{ remoteItem: [{ feedGuid: 'a' }, { feedGuid: '' }] }, /podcast\.remoteItem\[1\]\.feedGuid/],
+    [{ podroll: [{ feedGuid: '' }] }, /podcast\.podroll\[0\]\.feedGuid/],
+    [{ publisher: { feedGuid: '' } }, /podcast\.publisher\.feedGuid/],
+  ])('rejects a podcast relation without a feedGuid: %j', (podcast, message) => {
+    const input = { options: { title: 't', link: 'https://example.com/', podcast }, items: [] }
+    expect(() => validateInput(input, 'rss')).toThrow(message)
+  })
+
   it('rejects an invalid podcast trailer pubDate', () => {
     const bad: FeedInput = {
       options: {
@@ -70,6 +93,28 @@ describe('validateInput', () => {
     )
   })
 
+  it.each([
+    ['no type', { type: '' }, /alternateEnclosure\[1\]\.type is required/],
+    ['no source', { source: [] }, /alternateEnclosure\[1\]\.source requires at least one/],
+    ['a source without a uri', { source: [{ uri: '' }] }, /source requires.*"uri"/],
+    ['an empty integrity', { integrity: { type: 'sri', value: '' } }, /integrity\.value/],
+    ['a fractional length', { length: 1.5 }, /alternateEnclosure\[1\]\.length/],
+    ['a negative bitrate', { bitrate: -1 }, /alternateEnclosure\[1\]\.bitrate/],
+    ['a fractional height', { height: 1.5 }, /alternateEnclosure\[1\]\.height/],
+  ] as const)('rejects a podcast alternateEnclosure with %s', (_, broken, message) => {
+    const valid = {
+      type: 'audio/opus',
+      bitrate: 160707.74,
+      source: [{ uri: 'https://example.com/a.opus' }],
+    }
+    const withAlternates = (second: object): FeedInput => ({
+      options: { title: 't', link: 'https://example.com/' },
+      items: [{ title: 'a', podcast: { alternateEnclosure: [valid, { ...valid, ...second }] } }],
+    })
+    expect(() => validateInput(withAlternates({}), 'rss')).not.toThrow()
+    expect(() => validateInput(withAlternates(broken), 'rss')).toThrow(message)
+  })
+
   it('accepts a valid podcast trailer pubDate', () => {
     const good: FeedInput = {
       options: {
@@ -89,6 +134,78 @@ describe('validateInput', () => {
     }
 
     expect(() => validateInput(good, 'rss')).not.toThrow()
+  })
+
+  describe('required podcast fields', () => {
+    const person = { name: 'Alice', role: 'host' }
+    const license = { identifier: 'CC-BY-4.0' }
+    const funding = { url: 'https://example.com/fund' }
+    const transcript = { url: 'https://example.com/1.vtt', type: 'text/vtt' }
+    const trailer = {
+      title: 'Trailer',
+      url: 'https://example.com/trailer.mp3',
+      pubDate: new Date('2026-06-29T00:00:00Z'),
+    }
+    const onFeed = (podcast: object): FeedInput => ({
+      ...valid,
+      options: { ...valid.options, podcast },
+    })
+    const onItem = (podcast: object): FeedInput => ({
+      ...valid,
+      items: [{ ...valid.items[0], podcast }],
+    })
+
+    // The bad entry of each list comes second, so the index in the message is checked too.
+    const cases: Array<{ path: string; build: (missing: object) => FeedInput }> = [
+      {
+        path: 'feed.podcast.person[1].name',
+        build: (missing) => onFeed({ person: [person, { ...person, ...missing }] }),
+      },
+      {
+        path: 'item[0].podcast.person[1].name',
+        build: (missing) => onItem({ person: [person, { ...person, ...missing }] }),
+      },
+      {
+        path: 'feed.podcast.license.identifier',
+        build: (missing) => onFeed({ license: { ...license, ...missing } }),
+      },
+      {
+        path: 'item[0].podcast.license.identifier',
+        build: (missing) => onItem({ license: { ...license, ...missing } }),
+      },
+      {
+        path: 'feed.podcast.funding[1].url',
+        build: (missing) => onFeed({ funding: [funding, { ...funding, ...missing }] }),
+      },
+      ...['url', 'type'].map((field) => ({
+        path: `item[0].podcast.transcript[1].${field}`,
+        build: (missing: object) =>
+          onItem({ transcript: [transcript, { ...transcript, ...missing }] }),
+      })),
+      ...['title', 'url', 'pubDate'].map((field) => ({
+        path: `feed.podcast.trailer[1].${field}`,
+        build: (missing: object) => onFeed({ trailer: [trailer, { ...trailer, ...missing }] }),
+      })),
+    ]
+
+    for (const { path, build } of cases) {
+      it(`rejects a missing ${path}`, () => {
+        const field = path.slice(path.lastIndexOf('.') + 1)
+        expect(() => validateInput(build({ [field]: undefined }), 'rss')).toThrow(
+          new TypeError(`hono-feed: ${path} is required`),
+        )
+        expect(() => validateInput(build({}), 'rss')).not.toThrow()
+      })
+    }
+
+    it('rejects an empty string like a missing field', () => {
+      expect(() => validateInput(onItem({ person: [{ name: '' }] }), 'rss')).toThrow(
+        /item\[0\]\.podcast\.person\[0\]\.name is required/,
+      )
+      expect(() => validateInput(onFeed({ funding: [{ url: '' }] }), 'rss')).toThrow(
+        /feed\.podcast\.funding\[0\]\.url is required/,
+      )
+    })
   })
 
   it('requires link or feedUrl for RSS (channel <link> is mandatory)', () => {
@@ -223,9 +340,13 @@ describe('validateInput', () => {
         },
       ],
     }
-    expect(() => validateInput(bare, 'atom')).toThrow(/requires "link" \(or "content"\)/)
+    expect(() => validateInput(bare, 'atom')).toThrow(
+      /requires "link" \(or "content" or "contentText"\)/,
+    )
     const withContent = { ...bare, items: [{ ...bare.items[0], content: '<p>b</p>' }] }
     expect(() => validateInput(withContent, 'atom')).not.toThrow()
+    const withText = { ...bare, items: [{ ...bare.items[0], contentText: 'b' }] }
+    expect(() => validateInput(withText, 'atom')).not.toThrow()
   })
 
   it('requires id/link and content/description per JSON Feed item', () => {
@@ -241,6 +362,9 @@ describe('validateInput', () => {
     }
     expect(() => validateInput(noBody, 'json')).toThrow(/requires "content"/)
     expect(() => validateInput(noBody, 'rss')).not.toThrow()
+
+    const textOnly = { ...noBody, items: [{ ...noBody.items[0], contentText: 'b' }] }
+    expect(() => validateInput(textOnly, 'json')).not.toThrow()
   })
 
   it('requires updated for an Atom feed with no items', () => {
@@ -402,6 +526,18 @@ describe('validateInput', () => {
   })
 
   describe('numeric field validation', () => {
+    for (const field of ['podcastSeason', 'podcastEpisode'] as const) {
+      it(`requires a number when ${field} is present`, () => {
+        const input = {
+          ...valid,
+          items: [{ ...valid.items[0], podcast: { [field]: {} } }],
+        }
+        const validate = () => validateInput(input, 'rss')
+        expect(validate).toThrow(TypeError)
+        expect(validate).toThrow(`item[0].podcast.${field}.number`)
+      })
+    }
+
     const baseTrailer = {
       title: 'Trailer',
       url: 'https://example.com/trailer.mp3',

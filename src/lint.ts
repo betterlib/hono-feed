@@ -1,11 +1,13 @@
 import type { FeedFormat, FeedInput, FeedItem, FeedOptions } from './types'
 import { absolutizeHtml, attributeUrls } from './utils/html'
+import { isLanguageTag } from './utils/language-tag'
 import { toList } from './utils/list'
 
 /** Stable identifier of a lint rule, for `LintOptions.ignore`. */
 export type LintRuleId =
   | 'feed-description'
   | 'feed-language'
+  | 'language-tag'
   | 'feed-image'
   | 'atom-feed-id'
   | 'atom-feed-link'
@@ -18,6 +20,7 @@ export type LintRuleId =
   | 'future-date'
   | 'relative-url'
   | 'enclosure'
+  | 'item-body'
   | 'title'
   | 'item-count'
 
@@ -76,6 +79,7 @@ function lintFeed(options: FeedOptions, itemCount: number, format: FeedFormat, w
       'feed: no "language" — readers and directories use it for filtering and display',
     )
   }
+  lintLanguageTag(options.language, 'feed', warn)
   if (!options.image && !options.favicon) {
     warn(
       'feed-image',
@@ -159,6 +163,9 @@ function lintItem(
     warn('item-author', `item[${i}]: no "author" — readers can't attribute the item`)
   }
 
+  // RSS has no element for an item's language.
+  if (format !== 'rss') lintLanguageTag(item.language, `item[${i}]`, warn)
+
   for (const field of ['published', 'updated'] as const) {
     const date = item[field]
     if (date && date.getTime() > now.getTime() + FUTURE_TOLERANCE_MS) {
@@ -177,6 +184,13 @@ function lintItem(
         `item[${i}]: "${field}" has ${relative.length} relative URL(s), e.g. "${relative[0]}" — feed readers can't resolve them against your site; use absolute URLs`,
       )
     }
+  }
+  // RSS has no element for a plain-text body, so contentText is left out there.
+  if (format === 'rss' && item.contentText && !item.content && !item.description) {
+    warn(
+      'item-body',
+      `item[${i}]: "contentText" is not emitted in RSS, so the item has no body — set "content" or "description"`,
+    )
   }
   const enclosures = toList(item.enclosure)
   if (format === 'rss' && enclosures.length > 1) {
@@ -203,7 +217,7 @@ function lintItem(
       `item[${i}]: "title" is ${item.title.length} characters — readers truncate long titles`,
     )
   }
-  if (/<\/?[a-z][^>]*>/i.test(item.title)) {
+  if (/<\/?[a-z][^<>]*>/i.test(item.title)) {
     warn(
       'title',
       `item[${i}]: "title" contains HTML markup — titles are plain text and the tags would be escaped`,
@@ -211,10 +225,18 @@ function lintItem(
   }
 }
 
+function lintLanguageTag(language: string | undefined, owner: string, warn: Report): void {
+  if (!language || isLanguageTag(language)) return
+  warn(
+    'language-tag',
+    `${owner}: "language" is ${JSON.stringify(language)}, not a language tag such as "en" or "pt-BR" — readers ignore a value they can't parse`,
+  )
+}
+
 function lintDuplicateIds(items: FeedItem[], warn: Report): void {
   const seen = new Map<string, number>()
   items.forEach((item, i) => {
-    const key = item.id ?? item.link
+    const key = item.id || item.link
     if (!key) return
     const first = seen.get(key)
     if (first === undefined) seen.set(key, i)

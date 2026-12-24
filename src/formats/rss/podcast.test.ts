@@ -191,6 +191,36 @@ describe('RSS 2.0 podcast namespaces (iTunes / Podcasting 2.0)', () => {
     )
   })
 
+  it('emits optional language and rel attributes on podcast:transcript when set', () => {
+    const out = toRSS({
+      ...base,
+      items: [
+        {
+          ...base.items[0],
+          podcast: {
+            transcript: [
+              {
+                url: 'https://example.com/1.vtt',
+                type: 'text/vtt',
+                language: 'en',
+                rel: 'captions',
+              },
+              { url: 'https://example.com/1.es.srt', type: 'application/srt', language: 'es' },
+              { url: 'https://example.com/1.txt', type: 'text/plain' },
+            ],
+          },
+        },
+      ],
+    })
+    expect(out).toContain(
+      '<podcast:transcript url="https://example.com/1.vtt" type="text/vtt" language="en" rel="captions"/>',
+    )
+    expect(out).toContain(
+      '<podcast:transcript url="https://example.com/1.es.srt" type="application/srt" language="es"/>',
+    )
+    expect(out).toContain('<podcast:transcript url="https://example.com/1.txt" type="text/plain"/>')
+  })
+
   it('podcast:chapters defaults type to application/json+chapters when omitted', () => {
     const out = toRSS({
       ...base,

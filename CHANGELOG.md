@@ -2,6 +2,63 @@
 
 All notable changes to this project are documented here. This file is generated from commit messages by [git-cliff](https://git-cliff.org) when the `release` workflow runs.
 
+## [1.6.1](https://github.com/betterlib/hono-feed/releases/tag/v1.6.1) - 2026-12-24
+
+### Bug fixes
+
+- **lint:** Check titles for markup in linear time (#279)
+- Split HTML the way a browser does when resolving URLs in content (#285)
+- **validate:** Reject podcast entries without their required fields (#276)
+- **serve:** Accept a Feed from another entry point in CommonJS (#278)
+
+### Documentation
+
+- Add a security policy and security notes (#282)
+
+## [1.6.0](https://github.com/betterlib/hono-feed/releases/tag/v1.6.0) - 2026-12-24
+
+### Features
+
+- **negotiate:** Use defaultFormat for generic XML in Accept (#265)
+- **lint:** Warn about a language that is not a language tag (#270)
+- **podcast:** Support podcast:alternateEnclosure (#272)
+- Emit podcast:updateFrequency (#267)
+- **podcast:** Support podcast:remoteItem, podroll and publisher (#273)
+
+### Bug fixes
+
+- **xml:** Omit restricted controls in XML 1.1 feeds (#263)
+- Require a number on podcast season and episode tags (#264)
+- **serve:** Keep Vary and Link values that are already set (#268)
+- Treat an empty id, link or feedUrl as unset (#269)
+- **atom:** Mark a summary that contains HTML (#271)
+- **json:** Keep customJson keys that match an inherited property (#274)
+- **discovery:** Accept a title cut in the middle of an emoji (#275)
+
+## [1.5.0](https://github.com/betterlib/hono-feed/releases/tag/v1.5.0) - 2026-12-24
+
+### Features
+
+- **atom:** Emit optional source id and updated (RFC 4287 §4.2.11) (#235)
+- **serve:** Send Content-Language from feed language (#215)
+- **podcast:** Support language and rel on podcast:transcript (#241)
+- Add contentText for a plain-text item body (#244)
+- **podcast:** Support podcast:txt (#240)
+- **opml:** Support robots and contentDisposition in serveOpml (#239)
+- **discovery:** Support multiple feeds, per-link titles and hreflang (#252)
+
+### Bug fixes
+
+- **html:** Scan content in linear time (#247)
+- **serve:** Don't send a future Last-Modified (#248)
+- **serve:** Keep the host in self URLs when the path starts with // (#249)
+- **rss:** Emit item customXml in RSS 1.0 and 1.1 (#250)
+- **discovery:** Add Link headers to responses returned from fetch (#251)
+
+### Documentation
+
+- Thin the outline of the logo (#238)
+
 ## [1.4.1](https://github.com/betterlib/hono-feed/releases/tag/v1.4.1) - 2026-12-23
 
 ### Bug fixes
@@ -406,6 +463,9 @@ No user-facing changes.
 
 - Add README and CONTRIBUTING
 
+[1.6.1]: https://github.com/betterlib/hono-feed/compare/v1.6.0...v1.6.1
+[1.6.0]: https://github.com/betterlib/hono-feed/compare/v1.5.0...v1.6.0
+[1.5.0]: https://github.com/betterlib/hono-feed/compare/v1.4.1...v1.5.0
 [1.4.1]: https://github.com/betterlib/hono-feed/compare/v1.4.0...v1.4.1
 [1.4.0]: https://github.com/betterlib/hono-feed/compare/v1.3.2...v1.4.0
 [1.3.2]: https://github.com/betterlib/hono-feed/compare/v1.3.1...v1.3.2

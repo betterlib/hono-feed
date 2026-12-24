@@ -1,6 +1,6 @@
 import { Hono } from 'hono'
 import { describe, expect, it } from 'vitest'
-import { feedLinkHeader, feedLinks, feedLinksHtml } from './index'
+import { type FeedLinksOptions, feedLinkHeader, feedLinks, feedLinksHtml } from './index'
 
 describe('feedLinks', () => {
   it('builds one entry per configured format, with the shared title', () => {
@@ -35,6 +35,69 @@ describe('feedLinks', () => {
   it('absolutizes each href against baseUrl when set', () => {
     const links = feedLinks({ rss: '/feed.rss', baseUrl: 'https://example.com' })
     expect(links[0].href).toBe('https://example.com/feed.rss')
+  })
+})
+
+describe('links option', () => {
+  const localized = {
+    title: 'Blog',
+    rss: '/feed.rss',
+    links: [
+      { format: 'rss', href: '/ja/feed.rss', title: 'ブログ', hreflang: 'ja' },
+      { format: 'atom', href: '/notes.atom' },
+    ],
+  } satisfies FeedLinksOptions
+
+  it('lists several feeds after the per-format ones, with their own title and hreflang', () => {
+    expect(feedLinks({ ...localized, baseUrl: 'https://example.com' })).toEqual([
+      {
+        rel: 'alternate',
+        type: 'application/rss+xml',
+        href: 'https://example.com/feed.rss',
+        title: 'Blog',
+      },
+      {
+        rel: 'alternate',
+        type: 'application/rss+xml',
+        href: 'https://example.com/ja/feed.rss',
+        title: 'ブログ',
+        hreflang: 'ja',
+      },
+      {
+        rel: 'alternate',
+        type: 'application/atom+xml',
+        href: 'https://example.com/notes.atom',
+        title: 'Blog',
+      },
+    ])
+  })
+
+  it('emits title and hreflang per link in HTML', () => {
+    expect(feedLinksHtml(localized)).toBe(
+      '<link rel="alternate" type="application/rss+xml" title="Blog" href="/feed.rss">' +
+        '<link rel="alternate" type="application/rss+xml" hreflang="ja" title="ブログ" href="/ja/feed.rss">' +
+        '<link rel="alternate" type="application/atom+xml" title="Blog" href="/notes.atom">',
+    )
+  })
+
+  it('emits title and hreflang per link in the Link header', async () => {
+    const app = new Hono()
+    app.use('*', feedLinkHeader(localized))
+    app.get('/page', (c) => c.html('<p>hi</p>'))
+    const res = await app.request('/page')
+    expect(res.headers.get('link')).toBe(
+      [
+        '</feed.rss>; rel="alternate"; type="application/rss+xml"; title="Blog"',
+        `</ja/feed.rss>; rel="alternate"; type="application/rss+xml"; hreflang="ja"; title*=UTF-8''%E3%83%96%E3%83%AD%E3%82%B0`,
+        '</notes.atom>; rel="alternate"; type="application/atom+xml"; title="Blog"',
+      ].join(', '),
+    )
+  })
+
+  it.each(['en_US', '', 'en"; rel="next'])('rejects %j as an hreflang', (hreflang) => {
+    expect(() => feedLinks({ links: [{ format: 'rss', href: '/feed.rss', hreflang }] })).toThrow(
+      /must be a language tag/,
+    )
   })
 })
 
@@ -81,6 +144,22 @@ describe('feedLinkHeader', () => {
     const links = res.headers.get('link')
     expect(links).toBe(
       '</feed.rss>; rel="alternate"; type="application/rss+xml", </feed.atom>; rel="alternate"; type="application/atom+xml"',
+    )
+  })
+
+  it('does not repeat a link when mounted twice, and keeps links that differ', async () => {
+    const app = new Hono()
+    app.use('*', feedLinkHeader({ title: 'Blog', rss: '/feed.rss' }))
+    app.use('*', feedLinkHeader({ title: 'Blog', rss: '/feed.rss' }))
+    app.use('*', feedLinkHeader({ rss: '/feed.rss' }))
+    app.get('/page', (c) => c.html('<p>hi</p>', 200, { Link: '</style.css>; rel="preload"' }))
+    const res = await app.request('/page')
+    expect(res.headers.get('link')).toBe(
+      [
+        '</style.css>; rel="preload"',
+        '</feed.rss>; rel="alternate"; type="application/rss+xml"',
+        '</feed.rss>; rel="alternate"; type="application/rss+xml"; title="Blog"',
+      ].join(', '),
     )
   })
 
@@ -195,6 +274,18 @@ describe('feedLinkHeader', () => {
     app.get('/page', (c) => c.body('<html/>', 200, { 'Content-Type': 'application/xhtml+xml' }))
     const res = await app.request('/page')
     expect(res.headers.get('link')).toBe('</feed.rss>; rel="alternate"; type="application/rss+xml"')
+  })
+
+  it('adds the Link header to a response returned straight from fetch, whose headers are immutable', async () => {
+    const app = new Hono()
+    app.use('*', feedLinkHeader({ rss: '/feed.rss', atom: '/feed.atom' }))
+    app.get('/proxied', () => fetch('data:text/html,<p>hi</p>'))
+    const res = await app.request('/proxied')
+    expect(res.status).toBe(200)
+    expect(res.headers.get('link')).toBe(
+      '</feed.rss>; rel="alternate"; type="application/rss+xml", </feed.atom>; rel="alternate"; type="application/atom+xml"',
+    )
+    expect(await res.text()).toBe('<p>hi</p>')
   })
 
   it('does not add a Link header to a response with no Content-Type at all', async () => {

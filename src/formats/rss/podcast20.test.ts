@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { PodcastSoundbite } from '../../index'
+import type { PodcastSoundbite, PodcastTxt } from '../../index'
 import type { FeedInput, ItemPodcast } from '../../types'
 import { toRSS } from './index'
 
@@ -158,6 +158,85 @@ describe('Podcasting 2.0 feed-level only elements', () => {
     expect(out).toContain('<podcast:medium>music</podcast:medium>')
   })
 
+  it('emits podcast:updateFrequency with text only and declares xmlns:podcast', () => {
+    const out = toRSS(withFeed({ updateFrequency: { text: 'Weekly' } }))
+    expect(out).toContain(NS)
+    expect(out).toContain('<podcast:updateFrequency>Weekly</podcast:updateFrequency>')
+  })
+
+  it('emits podcast:updateFrequency attributes only when set', () => {
+    const out = toRSS(
+      withFeed({
+        updateFrequency: {
+          text: 'Every other Monday',
+          rrule: 'FREQ=WEEKLY;INTERVAL=2;BYDAY=MO',
+          dtstart: new Date('2026-08-28T00:00:00Z'),
+          complete: false,
+        },
+      }),
+    )
+    expect(out).toContain(
+      '<podcast:updateFrequency rrule="FREQ=WEEKLY;INTERVAL=2;BYDAY=MO" dtstart="2026-08-28T00:00:00.000Z" complete="false">Every other Monday</podcast:updateFrequency>',
+    )
+  })
+
+  it('emits complete="true" when the schedule says the show is finished', () => {
+    const out = toRSS(withFeed({ updateFrequency: { text: 'Ended', complete: true } }))
+    expect(out).toContain(
+      '<podcast:updateFrequency complete="true">Ended</podcast:updateFrequency>',
+    )
+  })
+
+  it.each(['course', 'publisher', 'musicL', 'mixed'] as const)(
+    'accepts the medium %s',
+    (medium) => {
+      expect(toRSS(withFeed({ medium }))).toContain(`<podcast:medium>${medium}</podcast:medium>`)
+    },
+  )
+
+  const GUID = '917393e3-1b1e-5cef-ace4-edaa54e1f810'
+
+  it('emits podcast:remoteItem, one element per entry', () => {
+    const remoteItem = [
+      {
+        feedGuid: GUID,
+        feedUrl: '/feeds/music.xml',
+        itemGuid: 'ep240',
+        medium: 'music' as const,
+        title: 'Here Comes the Sun & more',
+      },
+      { feedGuid: GUID },
+    ]
+    const out = toRSS(withFeed({ remoteItem }), { baseUrl: 'https://example.com' })
+    expect(out).toContain(NS)
+    expect(out).toContain(
+      `<podcast:remoteItem feedGuid="${GUID}" feedUrl="https://example.com/feeds/music.xml" itemGuid="ep240" medium="music" title="Here Comes the Sun &amp; more"/><podcast:remoteItem feedGuid="${GUID}"/>`,
+    )
+  })
+
+  it('emits one podcast:podroll around all its entries', () => {
+    const out = toRSS(
+      withFeed({ podroll: [{ feedGuid: GUID, title: 'Podcasting 2.0' }, { feedGuid: 'other' }] }),
+    )
+    expect(out).toContain(NS)
+    expect(out).toContain(
+      `<podcast:podroll><podcast:remoteItem feedGuid="${GUID}" title="Podcasting 2.0"/><podcast:remoteItem feedGuid="other"/></podcast:podroll>`,
+    )
+  })
+
+  it('emits podcast:publisher as a remote item with the publisher medium', () => {
+    const publisher = { feedGuid: GUID, feedUrl: '/publisher.xml' }
+    const out = toRSS(withFeed({ publisher }), { baseUrl: 'https://example.com' })
+    expect(out).toContain(NS)
+    expect(out).toContain(
+      `<podcast:publisher><podcast:remoteItem feedGuid="${GUID}" feedUrl="https://example.com/publisher.xml" medium="publisher"/></podcast:publisher>`,
+    )
+  })
+
+  it('emits nothing for an empty remoteItem or podroll, not even the namespace', () => {
+    expect(toRSS(withFeed({ remoteItem: [], podroll: [] }))).not.toContain('podcast:')
+  })
+
   it('emits podcast:trailer with an RFC 822 pubdate', () => {
     const out = toRSS(
       withFeed({
@@ -222,6 +301,78 @@ describe('podcast:soundbite', () => {
     const out = toRSS(withItem({ soundbite: [] }))
     expect(out).not.toContain('podcast:')
     expect(out).not.toContain('xmlns:podcast')
+  })
+})
+
+describe('podcast:alternateEnclosure', () => {
+  it('emits one element per entry, with its sources and integrity', () => {
+    const input = withItem({
+      alternateEnclosure: [
+        {
+          type: 'video/mp4',
+          length: 7924786,
+          bitrate: 511276.52,
+          height: 720,
+          lang: 'en-US',
+          title: 'Video & chat',
+          rel: 'video',
+          codecs: 'avc1.64001f, mp4a.40.2',
+          default: false,
+          source: [
+            { uri: '/file-720.mp4' },
+            { uri: 'ipfs://QmX33FYehk6ckGQ6g1D9D3FqZPix5JpKstKQKbaS8quUFb' },
+            {
+              uri: 'https://example.com/file-720.torrent',
+              contentType: 'application/x-bittorrent',
+            },
+          ],
+          integrity: { type: 'sri', value: 'sha384-ExVqijgY' },
+        },
+        { type: 'audio/opus', source: [{ uri: 'https://example.com/low.opus' }] },
+      ],
+    })
+    const out = toRSS(input, { baseUrl: 'https://example.com' })
+    expect(out).toContain(NS)
+    expect(out).toContain(
+      '<podcast:alternateEnclosure type="video/mp4" length="7924786" bitrate="511276.52" height="720" lang="en-US" title="Video &amp; chat" rel="video" codecs="avc1.64001f, mp4a.40.2" default="false">' +
+        '<podcast:source uri="https://example.com/file-720.mp4"/>' +
+        '<podcast:source uri="ipfs://QmX33FYehk6ckGQ6g1D9D3FqZPix5JpKstKQKbaS8quUFb"/>' +
+        '<podcast:source uri="https://example.com/file-720.torrent" contentType="application/x-bittorrent"/>' +
+        '<podcast:integrity type="sri" value="sha384-ExVqijgY"/>' +
+        '</podcast:alternateEnclosure>' +
+        '<podcast:alternateEnclosure type="audio/opus"><podcast:source uri="https://example.com/low.opus"/></podcast:alternateEnclosure>',
+    )
+  })
+
+  it('emits nothing for an empty array, not even the namespace', () => {
+    const out = toRSS(withItem({ alternateEnclosure: [] }))
+    expect(out).not.toContain('podcast:')
+  })
+})
+
+describe('podcast:txt', () => {
+  const txt: PodcastTxt[] = [
+    { value: 'S6l3-7890-1234', purpose: 'applepodcastsverify' },
+    { value: 'plain & simple' },
+  ]
+  const expected =
+    '<podcast:txt purpose="applepodcastsverify">S6l3-7890-1234</podcast:txt><podcast:txt>plain &amp; simple</podcast:txt>'
+
+  it.each([
+    ['feed', withFeed({ txt })],
+    ['item', withItem({ txt })],
+  ])('emits one element per entry at %s level and declares xmlns:podcast', (_level, input) => {
+    const out = toRSS(input)
+    expect(out).toContain(NS)
+    expect(out).toContain(expected)
+  })
+
+  it('emits nothing and declares no namespace for an empty array', () => {
+    for (const input of [withFeed({ txt: [] }), withItem({ txt: [] })]) {
+      const out = toRSS(input)
+      expect(out).not.toContain('podcast:')
+      expect(out).not.toContain('xmlns:podcast')
+    }
   })
 })
 

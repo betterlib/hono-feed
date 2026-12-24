@@ -69,13 +69,13 @@ function jsonAuthor(a: Author, base?: string): Record<string, string> {
 // A built-in key always wins on collision — customJson can only add keys, not override them.
 function mergeCustomJson(target: Record<string, unknown>, custom: Record<string, unknown>): void {
   for (const [key, value] of Object.entries(custom)) {
-    if (!(key in target)) target[key] = value
+    if (!Object.hasOwn(target, key)) target[key] = value
   }
 }
 
 function jsonItem(item: FeedItem, v1: boolean, base?: string): Record<string, unknown> {
   // Readers must discard items without an id, so refusing here beats emitting one.
-  const id = item.id ?? item.link
+  const id = item.id || item.link
   if (!id) throw new TypeError('hono-feed: JSON Feed item requires "id" (or "link")')
   const o: Record<string, unknown> = { id }
 
@@ -84,9 +84,10 @@ function jsonItem(item: FeedItem, v1: boolean, base?: string): Record<string, un
   if (item.externalUrl) o.external_url = absolutize(item.externalUrl, base)
   o.title = item.title
   if (item.description) o.summary = item.description
-  // At least one of content_html / content_text must be present; fall back to the summary text.
   if (item.content) o.content_html = item.content
-  else if (item.description) o.content_text = item.description
+  // At least one of content_html / content_text must be present; fall back to the summary text.
+  const text = item.contentText || (item.content ? undefined : item.description)
+  if (text) o.content_text = text
   if (item.published) o.date_published = rfc3339(item.published)
   if (item.updated) o.date_modified = rfc3339(item.updated)
 

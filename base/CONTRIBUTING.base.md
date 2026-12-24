@@ -33,6 +33,7 @@ pnpm install --frozen-lockfile
 | `pnpm build` | Bundle ESM/CJS + type declarations with tsup |
 | `pnpm test` | Run the tests once with vitest (`pnpm test:watch` to keep them running) |
 | `pnpm test:coverage` | Run the tests with a coverage report (prints the path to the HTML report when done) |
+| `pnpm test:mutation` | Change the lines you touched since `origin/main` in small ways and list the changes no test notices (needs Node.js 24 or newer) |
 | `pnpm typecheck` | Type-check with `tsc --noEmit` |
 | `pnpm check` | Lint, format and organize imports, writing the fixes (Biome), then type-check |
 | `pnpm run ci` | The same Biome checks without writing — what CI runs |
@@ -52,6 +53,7 @@ Before opening a pull request, make sure the full set passes:
 | `pnpm build` | tsup で ESM/CJS と型定義をバンドルする |
 | `pnpm test` | vitest でテストを 1 回実行する (`pnpm test:watch` で実行し続ける) |
 | `pnpm test:coverage` | カバレッジレポート付きでテストを実行する (終了時に HTML レポートのパスを表示する) |
+| `pnpm test:mutation` | `origin/main` から変えた行を少しずつ書き換え、どのテストも気づかない書き換えを一覧にする (Node.js 24 以上が必要) |
 | `pnpm typecheck` | `tsc --noEmit` で型チェックする |
 | `pnpm check` | リント、フォーマット、import の整理を行い、修正を書き込む (Biome)。続けて型チェックもする |
 | `pnpm run ci` | 書き込みなしで同じ Biome の検査を行う。CI が実行するもの |

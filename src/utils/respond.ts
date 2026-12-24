@@ -4,14 +4,12 @@ import { serializeCacheControl } from './cache-control'
 import { parseHttpDate } from './date'
 import { resolveEtag } from './etag'
 import { hasControlCharacter } from './header-value'
+import { isLanguageTag } from './language-tag'
 import { extValue } from './rfc8187'
 
 const ENCODER = new TextEncoder()
 
 export const DEFAULT_CACHE_CONTROL = 'public, max-age=3600'
-
-// The shape of a BCP 47 tag, without checking its subtags against the registry.
-const LANGUAGE_TAG = /^[A-Za-z]{1,8}(?:-[A-Za-z0-9]{1,8})*$/
 
 function assertHeaderSafe(name: string, value: string): void {
   if (hasControlCharacter(value)) {
@@ -23,7 +21,7 @@ function assertHeaderSafe(name: string, value: string): void {
 function contentLanguageValue(value: string): string {
   assertHeaderSafe('contentLanguage', value)
   const tags = value.split(',').map((tag) => tag.trim())
-  if (tags.some((tag) => !LANGUAGE_TAG.test(tag))) {
+  if (tags.some((tag) => !isLanguageTag(tag))) {
     throw new TypeError('hono-feed: contentLanguage must be a language tag or a list of them')
   }
   return tags.join(', ')
@@ -33,7 +31,7 @@ function contentLanguageValue(value: string): string {
  * `Content-Language` value derived from the feed's own `language`. Unlike the `contentLanguage` option, an invalid tag such as `en_US` gives no header instead of throwing: the feed never asked for one.
  */
 export function feedContentLanguage(language: string | undefined): string | undefined {
-  return language !== undefined && LANGUAGE_TAG.test(language) ? language : undefined
+  return language !== undefined && isLanguageTag(language) ? language : undefined
 }
 
 /** `Content-Disposition` value; a non-ASCII name gets an ASCII fallback plus an RFC 8187 `filename*`. */
@@ -119,13 +117,37 @@ function isNotModified(
 // RFC 9110 §15.4.5: a 304 SHOULD NOT carry representation metadata beyond what helps a cache update its stored response. Last-Modified does that only when there's no ETag to go by.
 const NOT_MODIFIED_OMITTED: ReadonlySet<string> = new Set(['Content-Type', 'Content-Disposition'])
 
+// Headers that hold a list, to which a middleware or the route may already have added its own values.
+const LIST_HEADERS = ['Vary', 'Link']
+
+/** Build a response with `send`, adding `Vary` and `Link` to the values already on the context instead of replacing them. */
+function sendWithHeaders(
+  c: Context,
+  headers: Record<string, string>,
+  send: (headers: Record<string, string>) => Response,
+): Response {
+  const isList = ([name]: [string, string]) => LIST_HEADERS.includes(name)
+  const entries = Object.entries(headers)
+  const lists = entries.filter(isList)
+  for (const [name, value] of lists) c.header(name, value, { append: true })
+
+  const res = send(Object.fromEntries(entries.filter((entry) => !isList(entry))))
+  // Before v4.8, Hono let a header set directly on `c.res`, as its own `cors` did with `Vary`, replace the one just added. It does so again when it takes over this response, so the value has to go on both.
+  for (const [name, value] of lists) {
+    if (`, ${res.headers.get(name)}, `.includes(`, ${value}, `)) continue
+    res.headers.append(name, value)
+    c.res.headers.append(name, value)
+  }
+  return res
+}
+
 /** A 304 with the given 200 headers, minus the representation metadata a 304 should leave off. */
 export function notModified(c: Context, headers: Record<string, string>): Response {
   const kept = Object.entries(headers).filter(
     ([name]) =>
       !NOT_MODIFIED_OMITTED.has(name) && !(name === 'Last-Modified' && headers.ETag !== undefined),
   )
-  return c.body(null, 304, Object.fromEntries(kept))
+  return sendWithHeaders(c, Object.fromEntries(kept), (rest) => c.body(null, 304, rest))
 }
 
 export interface RespondOptions {
@@ -146,6 +168,11 @@ export interface RespondOptions {
   extraHeaders?: Record<string, string>
 }
 
+// RFC 9110 §8.8.2.1: Last-Modified must not be later than the response itself. A scheduled item can put the feed's latest date in the future, so the current time stands in for it.
+function notInFuture(date: Date): Date {
+  return new Date(Math.min(date.getTime(), Date.now()))
+}
+
 /** Build the final 200 or 304 for a serialized body: caching headers, conditional requests and HEAD. */
 export function respond(c: Context, body: string, options: RespondOptions): Response {
   const headers: Record<string, string> = { 'Content-Type': options.contentType }
@@ -164,13 +191,15 @@ export function respond(c: Context, body: string, options: RespondOptions): Resp
       : undefined)
   if (etagValue !== undefined) headers.ETag = etagValue
 
-  if (options.updated) headers['Last-Modified'] = options.updated.toUTCString()
+  const updated = options.updated && notInFuture(options.updated)
+  if (updated) headers['Last-Modified'] = updated.toUTCString()
 
-  if (isNotModified(c, etagValue, options.updated)) return notModified(c, headers)
+  if (isNotModified(c, etagValue, updated)) return notModified(c, headers)
 
   const bytes = ENCODER.encode(body)
   headers['Content-Length'] = String(bytes.length)
 
-  if (c.req.method === 'HEAD') return c.body(null, 200, headers)
-  return c.body(bytes, 200, headers)
+  return sendWithHeaders(c, headers, (rest) =>
+    c.req.method === 'HEAD' ? c.body(null, 200, rest) : c.body(bytes, 200, rest),
+  )
 }

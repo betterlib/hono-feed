@@ -4,7 +4,6 @@ import {
   el,
   escapeAttr,
   escapeText,
-  raw,
   specToNode,
   stripInvalidXmlChars,
   validateCustomNamespaces,
@@ -29,7 +28,7 @@ function hasInvalidXmlChar(s: string): boolean {
 
 describe('xml utils', () => {
   it('renders compact, pretty, and a custom declaration version', () => {
-    const doc = el('root', { a: '1' }, [el('child', undefined, 'x'), raw('<r/>')])
+    const doc = el('root', { a: '1' }, [el('child', undefined, 'x'), el('r')])
     expect(xmlDocument(doc)).toBe(
       '<?xml version="1.0" encoding="utf-8"?><root a="1"><child>x</child><r/></root>',
     )

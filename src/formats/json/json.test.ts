@@ -15,6 +15,18 @@ const input: FeedInput = {
 }
 
 describe('toJSONFeed', () => {
+  it('keeps a customJson key that shares its name with an Object.prototype member', () => {
+    const customJson = { constructor: 'McLaren', valueOf: 1 }
+    const out = JSON.parse(
+      toJSONFeed({
+        options: { title: 't', customJson },
+        items: [{ title: 'a', id: '1', content: 'x', customJson }],
+      }),
+    )
+    expect(out).toMatchObject(customJson)
+    expect(out.items[0]).toMatchObject(customJson)
+  })
+
   it('merges customJson (feed and item level), and a built-in key always wins on collision', () => {
     const json = JSON.parse(
       toJSONFeed({
@@ -42,6 +54,27 @@ describe('toJSONFeed', () => {
     expect(json.items[0].id).toBe('https://example.com/1')
     expect(json.items[0].content_html).toBe('<p>body</p>')
     expect(json.items[0].date_published).toBe('2026-06-29T00:00:00.000Z')
+  })
+
+  it('emits summary, content_html and content_text together when contentText is set', () => {
+    const item = { ...input.items[0], description: 'summary', contentText: 'body' }
+    const bodies = (fields: Partial<typeof item>) => {
+      const { summary, content_html, content_text } = JSON.parse(
+        toJSONFeed({ ...input, items: [{ ...item, ...fields }] }),
+      ).items[0]
+      return { summary, content_html, content_text }
+    }
+    const html = '<p>body</p>'
+
+    expect(bodies({})).toEqual({ summary: 'summary', content_html: html, content_text: 'body' })
+    // Plain text wins over the summary fallback.
+    expect(bodies({ content: undefined })).toEqual({ summary: 'summary', content_text: 'body' })
+    // Without contentText nothing changes: the summary backs content_text only when there is no HTML.
+    expect(bodies({ contentText: undefined })).toEqual({ summary: 'summary', content_html: html })
+    expect(bodies({ content: undefined, contentText: undefined })).toEqual({
+      summary: 'summary',
+      content_text: 'summary',
+    })
   })
 
   it('maps hub to hubs: [{ type: "WebSub", url }], absolutized; single URL also accepted', () => {

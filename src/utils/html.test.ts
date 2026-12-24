@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { absolutizeHtml } from './html'
+import { absolutizeHtml, attributeUrls } from './html'
 
 const base = 'https://example.com/blog/'
 
@@ -102,6 +102,85 @@ describe('absolutizeHtml', () => {
 
   it('is case-insensitive about tag and attribute names', () => {
     expect(absolutizeHtml('<IMG SRC="/a.png">', base)).toBe('<IMG SRC="https://example.com/a.png">')
+  })
+
+  it.each([
+    ['tags', '<a'],
+    ['comments', '<!--'],
+    ['quoted values', '<a href="'],
+    ['script elements', '<script>'],
+    ['comments inside a script', '<script><!--'],
+    ['noscript elements', '<noscript>'],
+  ])('reads many unclosed %s without backtracking over them', (_case, piece) => {
+    const html = piece.repeat(5000)
+    expect(absolutizeHtml(html, base)).toBe(html)
+    expect(attributeUrls(html)).toEqual([])
+  })
+
+  it('reads a quote as the start of a value only after "="', () => {
+    expect(absolutizeHtml(`<p it's><a href="/x">x</a>`, base)).toBe(
+      `<p it's><a href="https://example.com/x">x</a>`,
+    )
+  })
+
+  it('leaves everything after an unclosed comment alone, like a browser', () => {
+    const html = '<!-- draft <a href="/x">x</a>'
+    expect(absolutizeHtml(html, base)).toBe(html)
+  })
+
+  it.each([
+    ['a title', '<title><a href="/x"></title>'],
+    ['a textarea', '<textarea><a href="/x"></textarea>'],
+    ['a processing instruction', '<?x <a href="/x">'],
+    ['a CDATA section, which HTML ends at the first ">"', '<![CDATA[ <a href="/x">'],
+    ['an end tag', '</a href="/x">'],
+  ])('does not take %s for a start tag', (_case, html) => {
+    expect(absolutizeHtml(`${html}<a href="/y">y</a>`, base)).toBe(
+      `${html}<a href="https://example.com/y">y</a>`,
+    )
+  })
+
+  it.each([
+    ['"-->"', '<!-- x -->'],
+    ['"--!>"', '<!-- x --!>'],
+    ['"<!-->"', '<!-->'],
+    ['"<!--->"', '<!--->'],
+  ])('ends a comment at %s', (_case, comment) => {
+    expect(absolutizeHtml(`${comment}<a href="/x">x</a>`, base)).toBe(
+      `${comment}<a href="https://example.com/x">x</a>`,
+    )
+  })
+
+  it('goes on after a script that contains a comment, "<script" or an end tag of another element', () => {
+    for (const script of ['<!-- x -->', 'a("<script")', '</p>', '']) {
+      expect(absolutizeHtml(`<script>${script}</script><a href="/x">x</a>`, base)).toBe(
+        `<script>${script}</script><a href="https://example.com/x">x</a>`,
+      )
+    }
+  })
+
+  it.each(['plaintext', 'title'])('goes on after a stray </%s>', (name) => {
+    expect(absolutizeHtml(`</${name}><a href="/x">x</a>`, base)).toBe(
+      `</${name}><a href="https://example.com/x">x</a>`,
+    )
+  })
+
+  it('goes on after inline SVG with a title and a CDATA section', () => {
+    const svg = '<svg><title>i</title><desc><![CDATA[a > b]]></desc></svg>'
+    expect(absolutizeHtml(`${svg}<a href="/x">x</a>`, base)).toBe(
+      `${svg}<a href="https://example.com/x">x</a>`,
+    )
+  })
+
+  it('still rewrites the usual embeds: iframe, noscript fallbacks and links around inline SVG', () => {
+    expect(
+      absolutizeHtml(
+        '<iframe src="/v"></iframe><noscript><img src="/a.png"></noscript><svg><title>i</title><path d="M0 0"/></svg><a href="/x">x</a>',
+        base,
+      ),
+    ).toBe(
+      '<iframe src="https://example.com/v"></iframe><noscript><img src="https://example.com/a.png"></noscript><svg><title>i</title><path d="M0 0"/></svg><a href="https://example.com/x">x</a>',
+    )
   })
 
   it('returns an empty string unchanged', () => {

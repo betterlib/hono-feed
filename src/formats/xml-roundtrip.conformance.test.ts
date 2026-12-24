@@ -1,9 +1,11 @@
-import { XMLParser, XMLValidator } from 'fast-xml-parser'
+import { XMLParser } from 'fast-xml-parser'
+import { SaxesParser } from 'saxes'
 import { describe, expect, it } from 'vitest'
+import { toOPML } from '../opml'
 import type { FeedInput } from '../types'
 import { toAtom, toRSS } from './index'
 
-// Every other XML assertion in this test suite is a string check (toContain/toMatch) against the serialized output, so well-formedness and round-trip fidelity are only ever guaranteed transitively through the per-function escaping unit tests. This file instead runs a real, spec-conformant XML parser against the output, pinning the property feed readers actually depend on: no reachable input produces a document a conforming parser reads differently than intended. fast-xml-parser is a devDependency only — the published package stays runtime-dependency-free.
+// Every other XML assertion in this test suite is a string check (toContain/toMatch) against the serialized output, so well-formedness and round-trip fidelity are only ever guaranteed transitively through the per-function escaping unit tests. This file instead runs a real, spec-conformant XML parser against the output, pinning the property feed readers actually depend on: no reachable input produces a document a conforming parser reads differently than intended. fast-xml-parser reads the values back, and saxes, which is stricter, decides whether the document is well-formed. Both are devDependencies only — the published package stays runtime-dependency-free.
 const parser = new XMLParser({
   ignoreAttributes: false,
   parseTagValue: false,
@@ -13,8 +15,13 @@ const parser = new XMLParser({
   htmlEntities: true,
 })
 
-function isWellFormed(xml: string): boolean {
-  return XMLValidator.validate(xml) === true
+/** The first error a strict, namespace-aware XML parser finds, with its line and column. */
+function wellFormednessError(xml: string): string | undefined {
+  try {
+    new SaxesParser({ xmlns: true }).write(xml).close()
+  } catch (error) {
+    return String(error)
+  }
 }
 
 // The pretty-printer only adds inter-element indentation/newlines, which — unlike the hostile-value round-trip above — this comparison doesn't care about, so whitespace-only text nodes are trimmed away instead of compared.
@@ -109,7 +116,7 @@ describe('XML well-formedness for a fully-populated, hostile-content feed', () =
         rssVersion,
         suppressDeprecationWarnings: true,
       })
-      expect(isWellFormed(xml)).toBe(true)
+      expect(wellFormednessError(xml)).toBeUndefined()
       expect(() => parser.parse(xml)).not.toThrow()
     })
   }
@@ -121,7 +128,7 @@ describe('XML well-formedness for a fully-populated, hostile-content feed', () =
         atomVersion,
         suppressDeprecationWarnings: true,
       })
-      expect(isWellFormed(xml)).toBe(true)
+      expect(wellFormednessError(xml)).toBeUndefined()
       expect(() => parser.parse(xml)).not.toThrow()
     })
   }
@@ -247,5 +254,27 @@ describe('Atom 0.3: hostile-value round-trip against the shared escaping pipelin
     expect(elementOf(xml.split('<entry')[0], 'title').text).toBe(HOSTILE)
     expect(elementOf(entry, 'title').text).toBe(HOSTILE)
     expect(elementOf(entry, 'summary').text).toBe(HOSTILE)
+  })
+})
+
+describe('XML 1.1 restricted characters', () => {
+  const restricted = '\u007F\u0080\u0084\u0086\u009F'
+  const value = `before${restricted}\u0085after`
+
+  it('drops restricted characters in RSS text and CDATA before splitting its terminator', () => {
+    const content = `a]]${restricted}>b`
+    const feed = { ...rssComplete, items: [{ ...rssComplete.items[0], title: value, content }] }
+    const xml = toRSS(feed, { ...rssOpts, xmlVersion: '1.1' })
+    expect(xml).toContain('<title>before\u0085after</title>')
+    expect(elementOf(firstBlock(xml, 'item'), 'content:encoded').text).toBe('a]]>b')
+    const legacy = toRSS(feed, { ...rssOpts, xmlVersion: '1.0' })
+    expect(legacy).toContain(value)
+    expect(legacy).toContain(content)
+  })
+
+  it('drops the same controls in OPML attributes only for XML 1.1', () => {
+    const input = { outlines: [{ text: value }] }
+    expect(toOPML(input, { xmlVersion: '1.1' })).toContain('text="before\u0085after"')
+    expect(toOPML(input)).toContain(`text="${value}"`)
   })
 })

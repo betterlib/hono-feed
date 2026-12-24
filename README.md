@@ -179,6 +179,8 @@ When `format` isn't set, `serveFeed` works through these in order until one matc
 3. The `Accept` header, honouring q-values
 4. `defaultFormat` (which is `'rss'`)
 
+`application/xml` and `text/xml` in the `Accept` header fit both RSS and Atom. They select Atom when `defaultFormat` is `'atom'`, and RSS otherwise. Browsers send `application/xml` too.
+
 Negotiated responses carry `Vary: Accept`, so caches store each format separately. Pinned ones don't, since they never change with the header.
 
 ### Choosing a version from the query
@@ -363,14 +365,18 @@ Rather than emit a document that violates its spec, `serveFeed` checks these req
 | Format | The feed needs | Every item needs |
 | --- | --- | --- |
 | RSS | `link` (falls back to `feedUrl`, then the request URL) | — |
-| Atom | an `author` (here, or on every item) · `updated` when there are no items · `id` must be an absolute IRI | `id` or `link` (ids must be absolute IRIs) · `updated` or `published` · `link` or `content` |
-| JSON Feed | — | `id` or `link` · `content` or `description` |
+| Atom | an `author` (here, or on every item) · `updated` when there are no items · `id` must be an absolute IRI | `id` or `link` (ids must be absolute IRIs) · `updated` or `published` · `link`, `content` or `contentText` |
+| JSON Feed | — | `id` or `link` · `content`, `contentText` or `description` |
 
 Deprecated versions add a few more, such as `language` for RSS 0.91, with equally specific error messages.
 
 `Enclosure.length` is optional in the shared model, but RSS's `<enclosure>` requires the attribute. When it's unset, RSS emits `length="0"`, following the RSS Best Practices Profile ("If the length of an enclosure cannot be determined, a publisher SHOULD use a length of zero"). JSON Feed omits `size_in_bytes` instead, since it's optional there.
 
 An item can have several enclosures. RSS keeps only the first, as the RSS Best Practices Profile recommends one per item. Atom limits only `rel="alternate"` links ([RFC 4287 §4.1.2](https://www.rfc-editor.org/rfc/rfc4287#section-4.1.2)), so it emits a `<link rel="enclosure">` for each one, and JSON Feed lists them all in `attachments`.
+
+Set `contentText` to give an item a plain-text body besides its `description` (the summary) and `content` (the HTML body). JSON Feed emits it as `content_text`, next to `content_html` when both are set. Atom allows one content element per entry ([RFC 4287 §4.1.2](https://www.rfc-editor.org/rfc/rfc4287#section-4.1.2)), so it emits `<content type="text">` only when `content` is unset. RSS leaves it out, because its body fields hold HTML.
+
+`description` may contain HTML. RSS readers display it as HTML, and Atom marks the `<summary>` as HTML when the text has a tag or a character reference such as `&amp;`. JSON Feed defines `summary` as plain text, so readers may show the tags.
 
 An item's `comments` URL becomes `<comments>` in RSS 2.0 and `<link rel="replies">` (RFC 4685) in Atom 1.0; JSON Feed has no equivalent.
 
@@ -387,6 +393,16 @@ new Feed({ title: 'Blog', link: 'https://example.com/', absolutizeContent: true 
 ```
 
 It resolves relative `src`, `href`, `poster` and `srcset` values in start tags against `baseUrl`. `serveFeed` defaults `baseUrl` to the request origin, and with no base at all nothing is rewritten. Text, comments, CDATA and the contents of `<script>` and `<style>` are left alone, and so is any value that is already absolute, a fragment, or another scheme such as `mailto:` or `data:`. It applies to RSS, Atom and JSON Feed, and is off by default.
+
+## Security notes
+
+hono-feed escapes every value for the format it goes into. Three things depend on your app:
+
+- Sanitize HTML you didn't write yourself before you put it in `content` or `description`. hono-feed passes it on as it is, and not every feed reader removes scripts.
+- Set `cacheControl` on a feed that needs a login or differs per user, for example `{ private: true, maxAge: 600 }` or `{ noStore: true }`. The default, `public, max-age=3600`, lets a CDN or proxy store the response and give it to someone else.
+- Set `baseUrl` if your server accepts any `Host` header. Without it, relative URLs and the feed's own URL are built from the request, so a made-up host could end up in a cached feed.
+
+To report a vulnerability, see [SECURITY.md](./SECURITY.md).
 
 ## Options
 
@@ -498,11 +514,17 @@ Beyond `guid` / `locked` / `funding` / `transcript` / `chapters`, these [Podcast
 | `podcast:image` | `podcastImage: { href, alt?, aspectRatio?, width?, height?, type?, purpose? }` | same |
 | `podcast:images` (deprecated) | `images: { srcset }` | same |
 | `podcast:socialInteract` | `socialInteract: [{ protocol, uri?, accountId?, accountUrl?, priority? }]` | same |
+| `podcast:txt` | `txt: [{ value, purpose? }]` | same |
 | `podcast:medium` | `medium: 'podcast' \| 'music' \| 'video' \| …` | — |
+| `podcast:updateFrequency` | `updateFrequency: { text, rrule?, dtstart?, complete? }` | — |
 | `podcast:trailer` | `trailer: [{ title, url, pubDate, length?, type?, season? }]` | — |
+| `podcast:remoteItem` | `remoteItem: [{ feedGuid, feedUrl?, itemGuid?, medium?, title? }]` | — |
+| `podcast:podroll` | `podroll: [{ feedGuid, feedUrl?, … }]` | — |
+| `podcast:publisher` | `publisher: { feedGuid, feedUrl?, title? }` | — |
 | `podcast:season` | — | `podcastSeason: { number, name? }` |
 | `podcast:episode` | — | `podcastEpisode: { number, display? }` |
 | `podcast:soundbite` | — | `soundbite: [{ startTime, duration, title? }]` |
+| `podcast:alternateEnclosure` | — | `alternateEnclosure: [{ type, source: [{ uri, contentType? }], length?, bitrate?, height?, lang?, title?, rel?, codecs?, default?, integrity? }]` |
 
 ```ts
 feed.addItem({
@@ -521,7 +543,7 @@ feed.addItem({
 })
 ```
 
-URLs (`img`, `href`, the license `url`, `uri`, `accountUrl`, the trailer `url`) are resolved against `baseUrl`. `podcastImage` takes one image or an array, and is separate from `image`, which is `itunes:image`. The namespace deprecated `podcast:images` in its favor, so setting `images` still emits the element but logs a [`HONOFEED_DEP0004`](HONOFEED_DEP.md) warning. `podcastSeason` and `podcastEpisode` are separate from the iTunes `season` and `episode` because the Podcasting 2.0 versions can carry a name or display label and a fractional number. `podcast:value` (Value4Value) and `podcast:liveItem` are not modeled; use `customXml` if you need them.
+URLs (`img`, `href`, the license `url`, `uri`, `accountUrl`, the trailer `url`, `feedUrl`) are resolved against `baseUrl`. `podcastImage` takes one image or an array, and is separate from `image`, which is `itunes:image`. The namespace deprecated `podcast:images` in its favor, so setting `images` still emits the element but logs a [`HONOFEED_DEP0004`](HONOFEED_DEP.md) warning. `podcastSeason` and `podcastEpisode` are separate from the iTunes `season` and `episode` because the Podcasting 2.0 versions can carry a name or display label and a fractional number. RSS emits one `enclosure` per item; use `alternateEnclosure` to offer other versions of it, such as a video or a lower bitrate. Each version lists one or more `source` entries for the same file, and a scheme such as `ipfs:` in `uri` is kept. `integrity` is `{ type: 'sri' | 'pgp-signature', value }`. `podroll` recommends other podcasts, `publisher` points to the publisher's feed, and `remoteItem` holds the entries of a list feed, whose `medium` ends in `L` (such as `musicL`) or is `mixed`. `podcast:value` (Value4Value) and `podcast:liveItem` are not modeled; use `customXml` if you need them.
 
 ## Feed discovery
 
@@ -551,15 +573,15 @@ import { feedLinks } from 'hono-feed/discovery'
 const FeedLinks = () => (
   <>
     {feedLinks({ title: 'My Blog', rss: '/feed.rss', atom: '/feed.atom' }).map((l) => (
-      <link rel={l.rel} type={l.type} href={l.href} title={l.title} />
+      <link rel={l.rel} type={l.type} href={l.href} title={l.title} hreflang={l.hreflang} />
     ))}
   </>
 )
 ```
 
-`feedLinks(options)` returns the same data as an array (`{ rel, type, href, title? }[]`) instead of a string, for JSX or any other template engine. Both functions accept `baseUrl` to make relative feed URLs absolute. Without it, each `href` stays as given, and the browser resolves a relative one against the current page, which is usually what you want.
+`feedLinks(options)` returns the same data as an array (`{ rel, type, href, title?, hreflang? }[]`) instead of a string, for JSX or any other template engine. Both functions accept `baseUrl` to make relative feed URLs absolute. Without it, each `href` stays as given, and the browser resolves a relative one against the current page, which is usually what you want.
 
-For the HTTP header form ([RFC 8288](https://www.rfc-editor.org/rfc/rfc8288)), the `feedLinkHeader` middleware appends one `Link` header per configured format, only to responses whose `Content-Type` is HTML, since a feed response doesn't need links to its other formats:
+For the HTTP header form ([RFC 8288](https://www.rfc-editor.org/rfc/rfc8288)), the `feedLinkHeader` middleware appends one `Link` header per configured feed, only to responses whose `Content-Type` is HTML, since a feed response doesn't need links to its other formats. A link that the response already has is not added again:
 
 ```ts
 import { feedLinkHeader } from 'hono-feed/discovery'
@@ -567,6 +589,19 @@ import { feedLinkHeader } from 'hono-feed/discovery'
 app.use('*', feedLinkHeader({ rss: '/feed.rss' }))
 // Link: </feed.rss>; rel="alternate"; type="application/rss+xml"
 ```
+
+To advertise several feeds in one format, or feeds with their own title or language, list them in `links`. All three functions accept it, alone or together with `rss`, `atom` and `json`:
+
+```ts
+feedLinksHtml({
+  links: [
+    { format: 'rss', href: '/en/feed.rss', title: 'My Blog', hreflang: 'en' },
+    { format: 'rss', href: '/ja/feed.rss', title: '私のブログ', hreflang: 'ja' },
+  ],
+})
+```
+
+An entry without a `title` uses the shared one, and an `hreflang` that is not a language tag throws. OPML subscription lists are not covered, because no link relation is [registered](https://www.iana.org/assignments/link-relations/) for them.
 
 ## OPML
 
@@ -592,6 +627,8 @@ app.get('/subscriptions.opml', (c) =>
 ```
 
 Relative `xmlUrl`, `htmlUrl` and `ownerId` values are resolved against `baseUrl` (by default the request origin), and every outline needs `text`. `feedExtensionMap` maps `text/x-opml` to `.opml`, so the route also works with [static site generation](#static-site-generation).
+
+`serveOpml` also accepts `robots` and `contentDisposition` (see [Extra response headers](#extra-response-headers)). For example, `contentDisposition: { filename: 'subscriptions.opml', type: 'attachment' }` makes browsers download the list under that name.
 
 ## WebSub
 
@@ -787,7 +824,7 @@ const xml = toAtom({ options, items }, { baseUrl: 'https://example.com' })
 
 ## Linting
 
-`validateInput` rejects only what would break the document, such as a missing title or a missing Atom author. `lintInput` also flags fields that the spec makes optional but readers and directories expect: a missing feed `description`, `language` or `image`, an item without an `id`, `author` or date, incomplete podcast metadata when `podcast` is set, and so on. It catches common mistakes too: duplicate item ids, a date in the future (usually a time zone mix-up), relative URLs left in `content` or `description`, an enclosure without `type` or `length`, an overlong title or one containing HTML, and more than 100 items without `paging`.
+`validateInput` rejects only what would break the document, such as a missing title or a missing Atom author. `lintInput` also flags fields that the spec makes optional but readers and directories expect: a missing feed `description`, `language` or `image`, an item without an `id`, `author` or date, incomplete podcast metadata when `podcast` is set, and so on. It catches common mistakes too: duplicate item ids, a `language` that isn't a language tag, such as `en_US` instead of `en-US`, a date in the future (usually a time zone mix-up), relative URLs left in `content` or `description`, an enclosure without `type` or `length`, an RSS item whose only body is `contentText` (which RSS leaves out), an overlong title or one containing HTML, and more than 100 items without `paging`.
 
 `lintInput` never throws. It returns the warnings as a `string[]`, empty when there are none. `serveFeed` doesn't call it; it's meant for tests and CI:
 

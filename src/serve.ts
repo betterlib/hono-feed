@@ -1,5 +1,5 @@
 import type { Context } from 'hono'
-import { Feed } from './feed'
+import type { Feed } from './feed'
 import { toAtom, toJSONFeed, toRSS } from './formats'
 import {
   formatFromExtension,
@@ -56,9 +56,7 @@ const SERIALIZERS: Record<FeedFormat, typeof toRSS> = {
  * A `FeedInput`/`Feed`, or a function producing one (possibly asynchronously). The function form defers resolving feed data until it's actually needed — a request satisfied by `etagFrom` never calls it at all.
  */
 export type FeedInputSource =
-  | FeedInput
-  | Feed
-  | (() => FeedInput | Feed | Promise<FeedInput | Feed>)
+  FeedInput | Feed | (() => FeedInput | Feed | Promise<FeedInput | Feed>)
 
 /**
  * Turn a neutral feed (a `Feed` instance or `{ options, items }`) into a correct `Response`, handling content negotiation, conditional requests and caching.
@@ -206,7 +204,7 @@ function resolveNegotiation(c: Context, options: ServeFeedOptions): Negotiation 
       const winner = negotiateFormat(acceptHeader, defaultFormat)
       if (winner) {
         format = winner
-      } else if (strictAccept && rejectsAllFormats(acceptHeader)) {
+      } else if (strictAccept && rejectsAllFormats(acceptHeader, defaultFormat)) {
         // Only an Accept header that actively rejects every format (q=0) triggers this — an absent header, or one that simply doesn't match anything, still falls through below.
         return c.text('hono-feed: no acceptable feed format', 406, NO_STORE)
       } else {
@@ -301,16 +299,19 @@ function finishServeFeed(
     suppressDeprecationWarnings,
   } = options
 
-  let resolved: FeedInput = input instanceof Feed ? input.toInput() : input
+  // Not `instanceof Feed`: the CommonJS build puts a copy of the class in every entry point, so a `Feed` from `hono-feed` is not an instance of the one in `hono-feed/renderer`.
+  let resolved: FeedInput = 'toInput' in input ? input.toInput() : input
 
   // Validate with the request-derived feedUrl folded in, so rules that accept it as a fallback (RSS channel <link>, Atom feed id) are satisfiable. Absolutizing against `base` rather than the request origin keeps a relative or internal-only URL out of the document when `baseUrl` is set (e.g. behind a reverse proxy).
-  const feedUrl = absolutize(resolved.options.feedUrl, base) ?? new URL(selfPath, base).href
+  // The path is appended to the origin, not resolved against it: resolving a path that starts with "//" would read its first segment as the host.
+  const feedUrl =
+    absolutize(resolved.options.feedUrl, base) ?? new URL(new URL(base).origin + selfPath).href
   // A negotiated self link can vary by request, but the fallback Atom id must stay stable.
   if (
     format === 'atom' &&
-    resolved.options.id == null &&
-    resolved.options.link == null &&
-    resolved.options.feedUrl == null
+    !resolved.options.id &&
+    !resolved.options.link &&
+    !resolved.options.feedUrl
   ) {
     const identity = new URL(feedUrl)
     identity.search = ''

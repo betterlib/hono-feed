@@ -10,3 +10,6 @@ local.kiritanconfig
 
 # Local agent config (skills are installed from .agents/skills via symlinks)
 .claude/
+
+# Mutation testing cache and reports
+.mutator/
