@@ -141,12 +141,34 @@ describe('absolutizeHtml', () => {
   })
 
   it.each([
+    ['"-->"', '<!-- x -->'],
     ['"--!>"', '<!-- x --!>'],
     ['"<!-->"', '<!-->'],
     ['"<!--->"', '<!--->'],
   ])('ends a comment at %s', (_case, comment) => {
     expect(absolutizeHtml(`${comment}<a href="/x">x</a>`, base)).toBe(
       `${comment}<a href="https://example.com/x">x</a>`,
+    )
+  })
+
+  it('goes on after a script that contains a comment, "<script" or an end tag of another element', () => {
+    for (const script of ['<!-- x -->', 'a("<script")', '</p>', '']) {
+      expect(absolutizeHtml(`<script>${script}</script><a href="/x">x</a>`, base)).toBe(
+        `<script>${script}</script><a href="https://example.com/x">x</a>`,
+      )
+    }
+  })
+
+  it.each(['plaintext', 'title'])('goes on after a stray </%s>', (name) => {
+    expect(absolutizeHtml(`</${name}><a href="/x">x</a>`, base)).toBe(
+      `</${name}><a href="https://example.com/x">x</a>`,
+    )
+  })
+
+  it('goes on after inline SVG with a title and a CDATA section', () => {
+    const svg = '<svg><title>i</title><desc><![CDATA[a > b]]></desc></svg>'
+    expect(absolutizeHtml(`${svg}<a href="/x">x</a>`, base)).toBe(
+      `${svg}<a href="https://example.com/x">x</a>`,
     )
   })
 

@@ -84,15 +84,17 @@ function* urlAttributes(html: string): Generator<UrlAttribute> {
       const nameEnd = indexOfAny(html, `${HTML_WHITESPACE}/>`, nameStart)
       const tagName = html.slice(nameStart, nameEnd).toLowerCase()
       end = readAttributes(html, nameEnd, attributes)
-      if (end === undefined || tagName === 'plaintext') return
+      if (end === undefined) return
 
       if (isEndTag) {
         attributes.length = 0
+      } else if (tagName === 'plaintext') {
+        return
       } else if (RAW_TEXT_ELEMENTS.has(tagName)) {
         const textEnd = indexOfEndTag(html, tagName, end)
         if (textEnd === -1) return
         const text = html.slice(end, textEnd)
-        if (!isContextKnown && (text.includes('<') || html[end - 2] === '/')) return
+        if (!isContextKnown && text.includes('<')) return
         // `<!--<script>` inside a script makes a browser skip the next `</script>`.
         const commentStart = tagName === 'script' ? text.indexOf('<!--') : -1
         if (commentStart !== -1 && /<script/i.test(text.slice(commentStart))) return

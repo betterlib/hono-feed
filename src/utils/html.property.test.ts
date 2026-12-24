@@ -71,13 +71,30 @@ const fragment = fc
   .array(fc.oneof(startTag, piece), { minLength: 1, maxLength: 10 })
   .map((parts) => parts.join(''))
 
+// Rare in random fragments. In each one, a quote or an end tag means something else to a scanner that misses the named rule.
+const TRICKY_FRAGMENTS = [
+  // `<!--<script` keeps the script open past the next `</script>`.
+  `<script><!--<script></script><a href='/x'></script>`,
+  `<script><!--<SCRIPT></script><a href='/x'></script>`,
+  // Raw text elements are ordinary elements inside these.
+  `<svg><style><a title="</style><img src='/x'>">`,
+  `<math><style><a title="</style><img src='/x'>">`,
+  `<select><title><a title="</title><img src='/x'>">`,
+  // CDATA sections exist inside these.
+  `<svg><![CDATA[><a title="]]><img src='/x'>">`,
+  // Text with scripting on, markup with scripting off.
+  `<noscript><a title="</noscript><img src='/x'>">`,
+  `<plaintext><a title='x' href='/x'>`,
+  `</textarea><a href='/x'>`,
+]
+
 describe('absolutizeHtml, compared with an HTML parser', () => {
   it.each([true, false])('changes nothing but URL values (scripting: %s)', async (scripting) => {
     await fc.assert(
       fc.property(fragment, (html) => {
         expect(outline(absolutizeHtml(html, BASE), scripting)).toEqual(outline(html, scripting))
       }),
-      { numRuns: 5000 },
+      { numRuns: 5000, examples: TRICKY_FRAGMENTS.map((html) => [html]) },
     )
   })
 
