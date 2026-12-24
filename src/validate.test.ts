@@ -47,6 +47,15 @@ describe('validateInput', () => {
     expect(() => validateInput(bad, 'rss')).toThrow(/feed\.published.*valid Date/)
   })
 
+  it.each([
+    [{ remoteItem: [{ feedGuid: 'a' }, { feedGuid: '' }] }, /podcast\.remoteItem\[1\]\.feedGuid/],
+    [{ podroll: [{ feedGuid: '' }] }, /podcast\.podroll\[0\]\.feedGuid/],
+    [{ publisher: { feedGuid: '' } }, /podcast\.publisher\.feedGuid/],
+  ])('rejects a podcast relation without a feedGuid: %j', (podcast, message) => {
+    const input = { options: { title: 't', link: 'https://example.com/', podcast }, items: [] }
+    expect(() => validateInput(input, 'rss')).toThrow(message)
+  })
+
   it('rejects an invalid podcast trailer pubDate', () => {
     const bad: FeedInput = {
       options: {

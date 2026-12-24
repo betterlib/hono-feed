@@ -158,6 +158,56 @@ describe('Podcasting 2.0 feed-level only elements', () => {
     expect(out).toContain('<podcast:medium>music</podcast:medium>')
   })
 
+  it.each(['course', 'publisher', 'musicL', 'mixed'] as const)(
+    'accepts the medium %s',
+    (medium) => {
+      expect(toRSS(withFeed({ medium }))).toContain(`<podcast:medium>${medium}</podcast:medium>`)
+    },
+  )
+
+  const GUID = '917393e3-1b1e-5cef-ace4-edaa54e1f810'
+
+  it('emits podcast:remoteItem, one element per entry', () => {
+    const remoteItem = [
+      {
+        feedGuid: GUID,
+        feedUrl: '/feeds/music.xml',
+        itemGuid: 'ep240',
+        medium: 'music' as const,
+        title: 'Here Comes the Sun & more',
+      },
+      { feedGuid: GUID },
+    ]
+    const out = toRSS(withFeed({ remoteItem }), { baseUrl: 'https://example.com' })
+    expect(out).toContain(NS)
+    expect(out).toContain(
+      `<podcast:remoteItem feedGuid="${GUID}" feedUrl="https://example.com/feeds/music.xml" itemGuid="ep240" medium="music" title="Here Comes the Sun &amp; more"/><podcast:remoteItem feedGuid="${GUID}"/>`,
+    )
+  })
+
+  it('emits one podcast:podroll around all its entries', () => {
+    const out = toRSS(
+      withFeed({ podroll: [{ feedGuid: GUID, title: 'Podcasting 2.0' }, { feedGuid: 'other' }] }),
+    )
+    expect(out).toContain(NS)
+    expect(out).toContain(
+      `<podcast:podroll><podcast:remoteItem feedGuid="${GUID}" title="Podcasting 2.0"/><podcast:remoteItem feedGuid="other"/></podcast:podroll>`,
+    )
+  })
+
+  it('emits podcast:publisher as a remote item with the publisher medium', () => {
+    const publisher = { feedGuid: GUID, feedUrl: '/publisher.xml' }
+    const out = toRSS(withFeed({ publisher }), { baseUrl: 'https://example.com' })
+    expect(out).toContain(NS)
+    expect(out).toContain(
+      `<podcast:publisher><podcast:remoteItem feedGuid="${GUID}" feedUrl="https://example.com/publisher.xml" medium="publisher"/></podcast:publisher>`,
+    )
+  })
+
+  it('emits nothing for an empty remoteItem or podroll, not even the namespace', () => {
+    expect(toRSS(withFeed({ remoteItem: [], podroll: [] }))).not.toContain('podcast:')
+  })
+
   it('emits podcast:trailer with an RFC 822 pubdate', () => {
     const out = toRSS(
       withFeed({

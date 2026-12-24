@@ -196,6 +196,36 @@ export interface PodcastEpisode {
   display?: string
 }
 
+type PodcastItemMedium =
+  | 'podcast'
+  | 'music'
+  | 'video'
+  | 'film'
+  | 'audiobook'
+  | 'newsletter'
+  | 'blog'
+  | 'publisher'
+  | 'course'
+
+/**
+ * `podcast:medium` (Podcasting 2.0) — what kind of content a feed carries. The `L` variants, such as `'musicL'`, and `'mixed'` are for a list: a feed made of `remoteItem` entries instead of its own items.
+ */
+export type PodcastMedium = PodcastItemMedium | `${PodcastItemMedium}L` | 'mixed'
+
+/** `podcast:remoteItem` (Podcasting 2.0) — a pointer to another feed, or to one item in it. */
+export interface PodcastRemoteItem {
+  /** `podcast:guid` of the other feed. */
+  feedGuid: string
+  /** URL of the other feed, for apps that can't look up `feedGuid`. */
+  feedUrl?: string
+  /** `<guid>` of the item, when this points to an item and not to the feed. */
+  itemGuid?: string
+  /** Medium of the other feed, when it isn't `'podcast'`. */
+  medium?: PodcastMedium
+  /** Title to show without fetching the other feed. */
+  title?: string
+}
+
 /** `podcast:txt` (Podcasting 2.0) — free-form text, such as a verification token (e.g. `purpose: 'applepodcastsverify'`). */
 export interface PodcastTxt {
   /** Text content of the element. */
@@ -259,7 +289,7 @@ export interface FeedPodcast {
   /** `podcast:license`. */
   license?: PodcastLicense
   /** `podcast:medium` — what kind of content the feed carries. */
-  medium?: 'podcast' | 'music' | 'video' | 'film' | 'audiobook' | 'newsletter' | 'blog'
+  medium?: PodcastMedium
   /** `podcast:location`. */
   location?: PodcastLocation
   /** `podcast:image` — one element per entry. Named apart from `image`, which is `itunes:image`. */
@@ -272,6 +302,12 @@ export interface FeedPodcast {
   images?: PodcastImages
   /** `podcast:trailer` — one element per entry. */
   trailer?: PodcastTrailer[]
+  /** `podcast:remoteItem` — the entries of a list feed (see `PodcastMedium`), one element per entry. */
+  remoteItem?: PodcastRemoteItem[]
+  /** `podcast:podroll` — other podcasts you recommend. */
+  podroll?: PodcastRemoteItem[]
+  /** `podcast:publisher` — the feed of the publisher this podcast belongs to. */
+  publisher?: Pick<PodcastRemoteItem, 'feedGuid' | 'feedUrl' | 'title'>
   /** `podcast:socialInteract` — one element per entry. */
   socialInteract?: PodcastSocialInteract[]
   /** `podcast:txt` — one element per entry. */

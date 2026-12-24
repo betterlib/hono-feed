@@ -53,6 +53,15 @@ export function assertValidFeedData(input: FeedInput): void {
     })
     assertValidSocialInteract(options.podcast.socialInteract, 'feed.podcast.socialInteract')
     assertValidPodcastImages(options.podcast.podcastImage, 'feed.podcast.podcastImage')
+    for (const field of ['remoteItem', 'podroll', 'publisher'] as const) {
+      toList(options.podcast[field]).forEach((item, j) => {
+        if (!item.feedGuid) {
+          throw new TypeError(
+            `hono-feed: feed.podcast.${field}${field === 'publisher' ? '' : `[${j}]`}.feedGuid is required`,
+          )
+        }
+      })
+    }
   }
 
   items.forEach((item, i) => {
