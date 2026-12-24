@@ -6,6 +6,7 @@ import type {
   ItemPodcast,
   PodcastAlternateEnclosure,
   PodcastImage,
+  // biome-ignore lint/suspicious/noDeprecatedImports: the deprecated `podcast.images` option still has to work
   PodcastImages,
   PodcastLicense,
   PodcastLocation,

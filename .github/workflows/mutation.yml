@@ -1,0 +1,36 @@
+name: mutation
+
+# Changes the lines a pull request touches in small ways (`<` to `<=`, a removed condition) and runs the tests on each change. One that no test notices is listed in the log as "survived". It is a hint for the reviewer rather than a gate: the job passes with survivors and is not a required check.
+on:
+  pull_request:
+    branches: [main, release/*]
+    paths: ['src/**', 'scripts/**']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mutation-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  mutation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 10
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Test the changed lines
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: pnpm exec mutator --since "$BASE_SHA" --time-budget 600
