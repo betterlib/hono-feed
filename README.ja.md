@@ -394,6 +394,16 @@ new Feed({ title: 'Blog', link: 'https://example.com/', absolutizeContent: true 
 
 開始タグの中にある相対的な `src`、`href`、`poster`、`srcset` の値を、`baseUrl` を基準に書き換えます。`serveFeed` では、`baseUrl` の既定値はリクエストの origin です。基準になる URL がない場合は何も書き換えません。本文のテキスト、コメント、CDATA、`<script>` と `<style>` の中身はそのままです。すでに絶対 URL の値、フラグメント、`mailto:` や `data:` のようなほかのスキームの値も、そのまま残します。RSS、Atom、JSON Feed のすべてに適用され、既定では無効です。
 
+## セキュリティの注意点
+
+hono-feed は、どの値も出力先のフォーマットに合わせてエスケープします。次の 3 つはアプリ側で対応してください。
+
+- 自分で書いたもの以外の HTML は、`content` や `description` に入れる前にサニタイズしてください。hono-feed は HTML をそのまま出力します。スクリプトを取り除かないフィードリーダーもあります。
+- ログインが必要なフィードやユーザーごとに内容が変わるフィードでは、`cacheControl` を `{ private: true, maxAge: 600 }` や `{ noStore: true }` のように設定してください。既定の `public, max-age=3600` では、CDN やプロキシがレスポンスを保存し、別の人に返すことがあります。
+- サーバーがどんな `Host` ヘッダーでも受け付けるなら、`baseUrl` を設定してください。設定しないと相対 URL とフィード自身の URL をリクエストから組み立てるので、偽のホスト名がキャッシュされたフィードに残るおそれがあります。
+
+脆弱性の報告方法は [SECURITY.ja.md](./SECURITY.ja.md) を参照してください。
+
 ## オプション
 
 `serveFeed(c, input, options?)` のオプションの一覧です。

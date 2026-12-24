@@ -354,6 +354,19 @@ describe('lintInput rules', () => {
     expect(lintInput(withItem({ title: '1 < 2 and 3 > 2' }), 'rss')).toEqual([])
   })
 
+  it.each([
+    ['Tips for <b>bold</b> text', true],
+    ['Closing </p> only', true],
+    ['An unclosed <a then a real <br>', true],
+    ['a < b and c > d', false],
+    ['x <3 y', false],
+    ['unclosed <a', false],
+  ])('tells markup in a title from plain "<" and ">": %s', (title, isMarkup) => {
+    const { options, items } = clean
+    const messages = lintInput({ options, items: [{ ...items[0], title }] }, 'rss')
+    expect(messages.some((message) => message.includes('HTML markup'))).toBe(isMarkup)
+  })
+
   it('suggests paging for a feed over 100 items, unless paging is set', () => {
     const many: FeedInput = {
       ...clean,

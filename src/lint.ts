@@ -209,7 +209,7 @@ function lintItem(
       `item[${i}]: "title" is ${item.title.length} characters — readers truncate long titles`,
     )
   }
-  if (/<\/?[a-z][^>]*>/i.test(item.title)) {
+  if (/<\/?[a-z][^<>]*>/i.test(item.title)) {
     warn(
       'title',
       `item[${i}]: "title" contains HTML markup — titles are plain text and the tags would be escaped`,
