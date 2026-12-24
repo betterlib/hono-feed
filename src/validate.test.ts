@@ -141,6 +141,7 @@ describe('validateInput', () => {
     const license = { identifier: 'CC-BY-4.0' }
     const funding = { url: 'https://example.com/fund' }
     const transcript = { url: 'https://example.com/1.vtt', type: 'text/vtt' }
+    const soundbite = { startTime: 0, duration: 30 }
     const trailer = {
       title: 'Trailer',
       url: 'https://example.com/trailer.mp3',
@@ -181,6 +182,11 @@ describe('validateInput', () => {
         path: `item[0].podcast.transcript[1].${field}`,
         build: (missing: object) =>
           onItem({ transcript: [transcript, { ...transcript, ...missing }] }),
+      })),
+      ...['startTime', 'duration'].map((field) => ({
+        path: `item[0].podcast.soundbite[1].${field}`,
+        build: (missing: object) =>
+          onItem({ soundbite: [soundbite, { ...soundbite, ...missing }] }),
       })),
       ...['title', 'url', 'pubDate'].map((field) => ({
         path: `feed.podcast.trailer[1].${field}`,

@@ -129,8 +129,13 @@ export function assertValidFeedData(input: FeedInput): void {
         `item[${i}].podcast.podcastEpisode.number`,
       )
       item.podcast.soundbite?.forEach((soundbite, j) => {
-        assertNonNegativeFinite(soundbite.startTime, `item[${i}].podcast.soundbite[${j}].startTime`)
-        assertNonNegativeFinite(soundbite.duration, `item[${i}].podcast.soundbite[${j}].duration`)
+        for (const field of ['startTime', 'duration'] as const) {
+          const label = `item[${i}].podcast.soundbite[${j}].${field}`
+          if (soundbite[field] === undefined) {
+            throw new TypeError(`hono-feed: ${label} is required`)
+          }
+          assertNonNegativeFinite(soundbite[field], label)
+        }
       })
       assertValidSocialInteract(item.podcast.socialInteract, `item[${i}].podcast.socialInteract`)
       assertValidPodcastImages(item.podcast.podcastImage, `item[${i}].podcast.podcastImage`)
