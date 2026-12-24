@@ -28,47 +28,102 @@ function skipAny(html: string, skipped: string, from: number): number {
   return i
 }
 
+// Elements whose content is text up to their own end tag.
+const RAW_TEXT_ELEMENTS: ReadonlySet<string> = new Set([
+  'script',
+  'style',
+  'title',
+  'textarea',
+  'xmp',
+  'iframe',
+  'noembed',
+  'noframes',
+])
+
+// Inside these a raw text element may be an ordinary one, and inside the first two CDATA sections exist.
+const CONTEXT_CHANGING_ELEMENTS: ReadonlySet<string> = new Set(['svg', 'math', 'select'])
+
+/** Index of the end tag of `tagName` at or after `from`, or -1. */
+function indexOfEndTag(html: string, tagName: string, from: number): number {
+  const endTag = new RegExp(`</${tagName}[\\s/>]`, 'gi')
+  endTag.lastIndex = from
+  return endTag.exec(html)?.index ?? -1
+}
+
+/** Index after the comment that starts at `from`, or `undefined` when it never ends. */
+function commentEnd(html: string, from: number): number | undefined {
+  // `<!-->` and `<!--->` are complete, empty comments.
+  if (html.startsWith('>', from + 4)) return from + 5
+  if (html.startsWith('->', from + 4)) return from + 6
+  const close = /--!?>/g
+  close.lastIndex = from + 4
+  return close.test(html) ? close.lastIndex : undefined
+}
+
 /**
- * Every `src` / `href` / `poster` / `srcset` value in the start tags of an HTML fragment, in order. Comments, CDATA and `<script>` / `<style>` elements are stepped over, so markup written inside them is never seen.
+ * Every `src` / `href` / `poster` / `srcset` value in the start tags of an HTML fragment, in order. Comments and the content of elements such as `<script>` and `<textarea>` are stepped over, so markup written inside them is never seen.
+ *
+ * It has to split the text exactly as a browser does. If it took a quote for the end of a value where a browser doesn't, rewriting that value could turn harmless text into an attribute such as `onclick`. Where the split depends on something not tracked here (whether an `<svg>` is still open, whether scripting is on), it stops, and the rest is left as written.
  *
  * Reads each character a fixed number of times rather than matching tags with a regular expression, whose backtracking on unclosed tags took time cubic in the length of the content. A construct that never ends swallows the rest of the text, as it does in a browser, so there is nothing to go back to.
  */
 function* urlAttributes(html: string): Generator<UrlAttribute> {
+  let isContextKnown = true
+  // With scripting on, everything up to this index is the text of a `<noscript>`.
+  let noscriptEnd = -1
   let i = html.indexOf('<')
   while (i !== -1) {
-    if (html.startsWith('<!--', i)) {
-      // From the second dash of the opener: `<!-->` is a complete, empty comment.
-      const close = html.indexOf('-->', i + 2)
-      if (close === -1) return
-      i = html.indexOf('<', close + 3)
-    } else if (html.startsWith('<![CDATA[', i)) {
-      const close = html.indexOf(']]>', i + 9)
-      if (close === -1) return
-      i = html.indexOf('<', close + 3)
-    } else if (/[a-z]/i.test(html[i + 1] ?? '')) {
-      const nameEnd = indexOfAny(html, `${HTML_WHITESPACE}/>`, i + 1)
-      const tagName = html.slice(i + 1, nameEnd).toLowerCase()
-      const isRawText = tagName === 'script' || tagName === 'style'
+    const attributes: UrlAttribute[] = []
+    let end: number | undefined
 
-      const attributes: UrlAttribute[] = []
-      const tagEnd = readAttributes(html, nameEnd, attributes)
-      if (tagEnd === undefined) return
-      if (isRawText) {
-        const closeTag = new RegExp(`</${tagName}[\\s/>]`, 'gi')
-        closeTag.lastIndex = tagEnd
-        if (!closeTag.test(html)) return
-        i = html.indexOf('<', closeTag.lastIndex)
-      } else {
-        yield* attributes
-        i = html.indexOf('<', tagEnd)
+    if (html.startsWith('<!--', i)) {
+      end = commentEnd(html, i)
+    } else if (/^<\/?[a-z]/i.test(html.slice(i, i + 3))) {
+      const isEndTag = html[i + 1] === '/'
+      const nameStart = isEndTag ? i + 2 : i + 1
+      const nameEnd = indexOfAny(html, `${HTML_WHITESPACE}/>`, nameStart)
+      const tagName = html.slice(nameStart, nameEnd).toLowerCase()
+      end = readAttributes(html, nameEnd, attributes)
+      if (end === undefined || tagName === 'plaintext') return
+
+      if (isEndTag) {
+        attributes.length = 0
+      } else if (RAW_TEXT_ELEMENTS.has(tagName)) {
+        const textEnd = indexOfEndTag(html, tagName, end)
+        if (textEnd === -1) return
+        const text = html.slice(end, textEnd)
+        if (!isContextKnown && (text.includes('<') || html[end - 2] === '/')) return
+        // `<!--<script>` inside a script makes a browser skip the next `</script>`.
+        const commentStart = tagName === 'script' ? text.indexOf('<!--') : -1
+        if (commentStart !== -1 && /<script/i.test(text.slice(commentStart))) return
+        end = textEnd
+      } else if (CONTEXT_CHANGING_ELEMENTS.has(tagName)) {
+        isContextKnown = false
+      } else if (tagName === 'noscript' && noscriptEnd < i) {
+        noscriptEnd = indexOfEndTag(html, tagName, end)
+        if (noscriptEnd === -1) noscriptEnd = html.length
+      }
+    } else if (/^<[!?/]/.test(html.slice(i, i + 2))) {
+      // Anything else that starts like this is a comment up to the next ">", even `<![CDATA[`, unless it is inside an `<svg>` or a `<math>`.
+      const close = html.indexOf('>', i + 2)
+      if (close === -1) return
+      end = close + 1
+      if (!isContextKnown && html.startsWith('<![CDATA[', i)) {
+        const sectionEnd = html.indexOf(']]>', i + 9)
+        if (sectionEnd === -1 || html.slice(end, sectionEnd).includes('<')) return
+        end = sectionEnd + 3
       }
     } else {
-      i = html.indexOf('<', i + 1)
+      end = i + 1
     }
+
+    if (end === undefined || (i < noscriptEnd && end > noscriptEnd)) return
+    yield* attributes
+    i = html.indexOf('<', end)
   }
 }
 
-/** Collect the URL attributes of the start tag whose name ends at `from`. Returns the index after its `>`, or `undefined` when the tag never ends. */
+/** Collect the URL attributes of the tag whose name ends at `from`. Returns the index after its `>`, or `undefined` when the tag never ends. */
 function readAttributes(html: string, from: number, found: UrlAttribute[]): number | undefined {
   let i = from
   while (true) {

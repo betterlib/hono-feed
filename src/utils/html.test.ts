@@ -109,6 +109,8 @@ describe('absolutizeHtml', () => {
     ['comments', '<!--'],
     ['quoted values', '<a href="'],
     ['script elements', '<script>'],
+    ['comments inside a script', '<script><!--'],
+    ['noscript elements', '<noscript>'],
   ])('reads many unclosed %s without backtracking over them', (_case, piece) => {
     const html = piece.repeat(5000)
     expect(absolutizeHtml(html, base)).toBe(html)
@@ -124,6 +126,39 @@ describe('absolutizeHtml', () => {
   it('leaves everything after an unclosed comment alone, like a browser', () => {
     const html = '<!-- draft <a href="/x">x</a>'
     expect(absolutizeHtml(html, base)).toBe(html)
+  })
+
+  it.each([
+    ['a title', '<title><a href="/x"></title>'],
+    ['a textarea', '<textarea><a href="/x"></textarea>'],
+    ['a processing instruction', '<?x <a href="/x">'],
+    ['a CDATA section, which HTML ends at the first ">"', '<![CDATA[ <a href="/x">'],
+    ['an end tag', '</a href="/x">'],
+  ])('does not take %s for a start tag', (_case, html) => {
+    expect(absolutizeHtml(`${html}<a href="/y">y</a>`, base)).toBe(
+      `${html}<a href="https://example.com/y">y</a>`,
+    )
+  })
+
+  it.each([
+    ['"--!>"', '<!-- x --!>'],
+    ['"<!-->"', '<!-->'],
+    ['"<!--->"', '<!--->'],
+  ])('ends a comment at %s', (_case, comment) => {
+    expect(absolutizeHtml(`${comment}<a href="/x">x</a>`, base)).toBe(
+      `${comment}<a href="https://example.com/x">x</a>`,
+    )
+  })
+
+  it('still rewrites the usual embeds: iframe, noscript fallbacks and links around inline SVG', () => {
+    expect(
+      absolutizeHtml(
+        '<iframe src="/v"></iframe><noscript><img src="/a.png"></noscript><svg><title>i</title><path d="M0 0"/></svg><a href="/x">x</a>',
+        base,
+      ),
+    ).toBe(
+      '<iframe src="https://example.com/v"></iframe><noscript><img src="https://example.com/a.png"></noscript><svg><title>i</title><path d="M0 0"/></svg><a href="https://example.com/x">x</a>',
+    )
   })
 
   it('returns an empty string unchanged', () => {
