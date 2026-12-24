@@ -11,6 +11,18 @@ export function absolutize(url: string | undefined, baseUrl?: string): string | 
   }
 }
 
+/** Throw for a `baseUrl` that nothing can be resolved against, such as `example.com`. Resolving a path finds more than parsing does: `localhost:3000` parses, with `localhost:` as its scheme. */
+export function assertBaseUrl(baseUrl: string | undefined): void {
+  if (baseUrl === undefined) return
+  try {
+    new URL('/', baseUrl)
+  } catch {
+    throw new TypeError(
+      `hono-feed: "baseUrl" must be an absolute URL, such as "https://example.com" (got ${JSON.stringify(baseUrl)})`,
+    )
+  }
+}
+
 /** The feed's self URL: a serialize-time feedUrl (request-derived) wins over the option. */
 export function selfUrl(
   opts: Pick<SerializeOptions, 'feedUrl' | 'baseUrl'>,

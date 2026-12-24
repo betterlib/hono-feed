@@ -34,7 +34,7 @@ import {
   notModified,
   respond,
 } from './utils/respond'
-import { absolutize } from './utils/url'
+import { absolutize, assertBaseUrl } from './utils/url'
 import { assertFormatRequirements, assertValidFeedData } from './validate'
 
 const CONTENT_TYPE: Record<FeedFormat, string> = {
@@ -179,6 +179,7 @@ function resolveNegotiation(c: Context, options: ServeFeedOptions): Negotiation 
     jsonFeedVersion: jsonFeedVersionOpt,
   } = options
 
+  assertBaseUrl(baseUrl)
   const url = new URL(c.req.url)
   const base = baseUrl ?? url.origin
 

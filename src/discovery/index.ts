@@ -3,7 +3,7 @@ import { FEED_FORMATS, type FeedFormat } from '../types'
 import { isLanguageTag } from '../utils/language-tag'
 import { FEED_MIME_TYPES } from '../utils/mime'
 import { extValue } from '../utils/rfc8187'
-import { absolutize } from '../utils/url'
+import { absolutize, assertBaseUrl } from '../utils/url'
 import { escapeAttr } from '../utils/xml'
 
 /** One feed to advertise, for `FeedLinksOptions.links`. */
@@ -58,6 +58,7 @@ export interface FeedLink {
  */
 export function feedLinks(options: FeedLinksOptions): FeedLink[] {
   const { baseUrl } = options
+  assertBaseUrl(baseUrl)
   const entries: FeedLinkEntry[] = []
   for (const format of FEED_FORMATS) {
     const href = options[format]
