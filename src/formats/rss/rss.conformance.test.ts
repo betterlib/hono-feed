@@ -215,6 +215,28 @@ describe('RSS 1.1 conformance (inamidst.com/rss1.1/spec)', () => {
     expect(xml).not.toContain('rdf:Seq')
   })
 
+  it('image is a Resource with title, link and url, before <items> (§4.7)', () => {
+    expect(xml).toContain(
+      '<image rdf:parseType="Resource"><title>example blog</title><link>https://example.com/</link><url>https://example.com/icon.png</url></image><items ',
+    )
+  })
+
+  it('image leaves out the optional link without a home page, and resolves a relative url', () => {
+    const { link: _, ...options } = complete.options
+    const out = toRSS(
+      { ...complete, options: { ...options, image: '/icon.png' } },
+      { rssVersion: '1.1', baseUrl: 'https://example.com' },
+    )
+    expect(out).toContain(
+      '<image rdf:parseType="Resource"><title>example blog</title><url>https://example.com/icon.png</url></image>',
+    )
+  })
+
+  it('emits no image when none is set', () => {
+    const { image: _, ...options } = complete.options
+    expect(toRSS({ ...complete, options }, { rssVersion: '1.1' })).not.toContain('<image')
+  })
+
   it('items carries the mandatory rdf:parseType="Collection"', () => {
     expect(xml).toContain('<items rdf:parseType="Collection">')
   })
