@@ -99,6 +99,11 @@ export function feedLinkHeader(options: FeedLinksOptions): MiddlewareHandler {
     await next()
     if (!links.length) return
     if (!isHtmlResponse(c.res.headers.get('content-type') ?? undefined)) return
-    for (const link of links) c.res.headers.append('Link', linkHeaderValue(link))
+    // A response that came from `fetch` has immutable headers, so the links go on a copy.
+    const res = new Response(c.res.body, c.res)
+    for (const link of links) res.headers.append('Link', linkHeaderValue(link))
+    // Cleared first because Hono's setter merges the old headers into the new response, and in v4.0 that also writes to the old, immutable ones.
+    c.res = undefined
+    c.res = res
   }
 }

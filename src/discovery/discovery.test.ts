@@ -197,6 +197,18 @@ describe('feedLinkHeader', () => {
     expect(res.headers.get('link')).toBe('</feed.rss>; rel="alternate"; type="application/rss+xml"')
   })
 
+  it('adds the Link header to a response returned straight from fetch, whose headers are immutable', async () => {
+    const app = new Hono()
+    app.use('*', feedLinkHeader({ rss: '/feed.rss', atom: '/feed.atom' }))
+    app.get('/proxied', () => fetch('data:text/html,<p>hi</p>'))
+    const res = await app.request('/proxied')
+    expect(res.status).toBe(200)
+    expect(res.headers.get('link')).toBe(
+      '</feed.rss>; rel="alternate"; type="application/rss+xml", </feed.atom>; rel="alternate"; type="application/atom+xml"',
+    )
+    expect(await res.text()).toBe('<p>hi</p>')
+  })
+
   it('does not add a Link header to a response with no Content-Type at all', async () => {
     const app = new Hono()
     app.use('*', feedLinkHeader({ rss: '/feed.rss' }))
