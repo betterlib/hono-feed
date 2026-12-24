@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { absolutizeHtml } from './html'
+import { absolutizeHtml, attributeUrls } from './html'
 
 const base = 'https://example.com/blog/'
 
@@ -102,6 +102,28 @@ describe('absolutizeHtml', () => {
 
   it('is case-insensitive about tag and attribute names', () => {
     expect(absolutizeHtml('<IMG SRC="/a.png">', base)).toBe('<IMG SRC="https://example.com/a.png">')
+  })
+
+  it.each([
+    ['tags', '<a'],
+    ['comments', '<!--'],
+    ['quoted values', '<a href="'],
+    ['script elements', '<script>'],
+  ])('reads many unclosed %s without backtracking over them', (_case, piece) => {
+    const html = piece.repeat(5000)
+    expect(absolutizeHtml(html, base)).toBe(html)
+    expect(attributeUrls(html)).toEqual([])
+  })
+
+  it('reads a quote as the start of a value only after "="', () => {
+    expect(absolutizeHtml(`<p it's><a href="/x">x</a>`, base)).toBe(
+      `<p it's><a href="https://example.com/x">x</a>`,
+    )
+  })
+
+  it('leaves everything after an unclosed comment alone, like a browser', () => {
+    const html = '<!-- draft <a href="/x">x</a>'
+    expect(absolutizeHtml(html, base)).toBe(html)
   })
 
   it('returns an empty string unchanged', () => {
