@@ -1,7 +1,9 @@
 import { Hono } from 'hono'
+import { cors } from 'hono/cors'
 import { describe, expect, it, vi } from 'vitest'
 import { Feed } from './feed'
 import { serveFeed } from './serve'
+import type { FeedFormat, FeedInput, ServeFeedOptions } from './types'
 import { extraHeaders } from './utils/respond'
 
 const buildFeed = () =>
@@ -48,6 +50,72 @@ describe('serveFeed', () => {
     expect(negotiated.headers.get('content-type')).toBe('application/atom+xml; charset=utf-8')
     const byExtension = await a.request('/feed.xml', { headers })
     expect(byExtension.headers.get('content-type')).toBe('application/rss+xml; charset=utf-8')
+  })
+
+  describe('headers already on the context', () => {
+    const hubFeed = () => {
+      const { options, items } = buildFeed().toInput()
+      return { options: { ...options, hub: 'https://hub.example/' }, items }
+    }
+    const LINKS =
+      '</style.css>; rel="preload", <https://hub.example/>; rel="hub", <http://localhost/feed>; rel="self"'
+
+    it('keeps the Vary that cors() sets for a specific origin', async () => {
+      const a = new Hono()
+      a.use('*', cors({ origin: 'https://reader.example' }))
+      a.get('/feed', (c) => serveFeed(c, buildFeed()))
+      const res = await a.request('/feed', { headers: { origin: 'https://reader.example' } })
+      const vary = res.headers.get('vary')?.split(', ').sort()
+      expect(vary).toEqual(['Accept', 'Origin'])
+      expect(res.headers.get('access-control-allow-origin')).toBe('https://reader.example')
+    })
+
+    it('adds to a Vary and a Link set with c.header()', async () => {
+      const a = new Hono()
+      a.get('/feed', (c) => {
+        c.header('Vary', 'Cookie')
+        c.header('Link', '</style.css>; rel="preload"')
+        return serveFeed(c, hubFeed())
+      })
+      const res = await a.request('/feed')
+      expect(res.headers.get('vary')).toBe('Cookie, Accept')
+      expect(res.headers.get('link')).toBe(LINKS)
+    })
+
+    it('adds to a Vary and a Link set on c.res by a middleware', async () => {
+      const a = new Hono()
+      a.use('*', async (c, next) => {
+        c.res.headers.set('Vary', 'Cookie')
+        c.res.headers.set('Link', '</style.css>; rel="preload"')
+        await next()
+      })
+      a.get('/feed', (c) => serveFeed(c, hubFeed()))
+      const res = await a.request('/feed')
+      expect(res.headers.get('vary')).toBe('Cookie, Accept')
+      expect(res.headers.get('link')).toBe(LINKS)
+    })
+
+    it('adds Accept next to a value that only starts with it', async () => {
+      const a = new Hono()
+      a.use('*', async (c, next) => {
+        c.res.headers.set('Vary', 'Accept-Encoding')
+        await next()
+      })
+      a.get('/feed', (c) => serveFeed(c, buildFeed()))
+      const res = await a.request('/feed')
+      expect(res.headers.get('vary')).toBe('Accept-Encoding, Accept')
+    })
+
+    it('does the same on a 304 answered by etagFrom', async () => {
+      const a = new Hono()
+      a.get('/feed', (c) => {
+        c.header('Vary', 'Cookie')
+        return serveFeed(c, buildFeed(), { etagFrom: () => 'v1' })
+      })
+      const res = await a.request('/feed', { headers: { 'if-none-match': '"v1"' } })
+      expect(res.status).toBe(304)
+      expect(res.headers.get('vary')).toBe('Cookie, Accept')
+    })
   })
 
   describe('strictAccept', () => {
@@ -884,6 +952,38 @@ describe('serveFeed', () => {
       })
       expect(res.status).toBe(200)
     })
+  })
+})
+
+describe('serveFeed: an empty id or link, as a CMS sends for an unset field', () => {
+  const FORMATS = ['rss', 'atom', 'json'] as const
+  const serve = async (input: FeedInput, format: FeedFormat, options: ServeFeedOptions = {}) => {
+    const a = new Hono()
+    a.get('/feed', (c) => serveFeed(c, input, { format, ...options }))
+    const res = await a.request('https://example.com/feed')
+    return { status: res.status, body: await res.text() }
+  }
+  const author = { name: 'Ada' }
+  const updated = new Date(0)
+  const item = { title: 'Post', link: '/post', content: 'x', published: updated }
+
+  it.each(FORMATS)('counts as unset in %s', async (format) => {
+    const empty = {
+      options: { title: 'Blog', author, updated, id: '', link: '', feedUrl: '' },
+      items: [{ ...item, id: '' }],
+    }
+    const unset = { options: { title: 'Blog', author, updated }, items: [item] }
+    const res = await serve(empty, format)
+    expect(res.status).toBe(200)
+    expect(res).toEqual(await serve(unset, format))
+  })
+
+  it.each(['0.90', '1.0', '1.1'] as const)('counts as unset in RSS %s', async (rssVersion) => {
+    const options = { title: 'Blog', id: '', link: '' }
+    const res = await serve({ options, items: [{ ...item, id: '' }] }, 'rss', { rssVersion })
+    expect(res.status).toBe(200)
+    expect(res.body).toContain('<link>https://example.com/feed</link>')
+    expect(res.body).toContain('<link>https://example.com/post</link>')
   })
 })
 

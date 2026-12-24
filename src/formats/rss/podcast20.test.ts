@@ -158,6 +158,35 @@ describe('Podcasting 2.0 feed-level only elements', () => {
     expect(out).toContain('<podcast:medium>music</podcast:medium>')
   })
 
+  it('emits podcast:updateFrequency with text only and declares xmlns:podcast', () => {
+    const out = toRSS(withFeed({ updateFrequency: { text: 'Weekly' } }))
+    expect(out).toContain(NS)
+    expect(out).toContain('<podcast:updateFrequency>Weekly</podcast:updateFrequency>')
+  })
+
+  it('emits podcast:updateFrequency attributes only when set', () => {
+    const out = toRSS(
+      withFeed({
+        updateFrequency: {
+          text: 'Every other Monday',
+          rrule: 'FREQ=WEEKLY;INTERVAL=2;BYDAY=MO',
+          dtstart: new Date('2026-08-28T00:00:00Z'),
+          complete: false,
+        },
+      }),
+    )
+    expect(out).toContain(
+      '<podcast:updateFrequency rrule="FREQ=WEEKLY;INTERVAL=2;BYDAY=MO" dtstart="2026-08-28T00:00:00.000Z" complete="false">Every other Monday</podcast:updateFrequency>',
+    )
+  })
+
+  it('emits complete="true" when the schedule says the show is finished', () => {
+    const out = toRSS(withFeed({ updateFrequency: { text: 'Ended', complete: true } }))
+    expect(out).toContain(
+      '<podcast:updateFrequency complete="true">Ended</podcast:updateFrequency>',
+    )
+  })
+
   it.each(['course', 'publisher', 'musicL', 'mixed'] as const)(
     'accepts the medium %s',
     (medium) => {
@@ -247,6 +276,52 @@ describe('Podcasting 2.0 item-level season and episode', () => {
     expect(out).toContain('<itunes:season>1</itunes:season>')
     expect(out).toContain('<itunes:episode>3</itunes:episode>')
     expect(out).toContain('<podcast:season>1</podcast:season>')
+  })
+})
+
+describe('podcast:alternateEnclosure', () => {
+  it('emits one element per entry, with its sources and integrity', () => {
+    const input = withItem({
+      alternateEnclosure: [
+        {
+          type: 'video/mp4',
+          length: 7924786,
+          bitrate: 511276.52,
+          height: 720,
+          lang: 'en-US',
+          title: 'Video & chat',
+          rel: 'video',
+          codecs: 'avc1.64001f, mp4a.40.2',
+          default: false,
+          source: [
+            { uri: '/file-720.mp4' },
+            { uri: 'ipfs://QmX33FYehk6ckGQ6g1D9D3FqZPix5JpKstKQKbaS8quUFb' },
+            {
+              uri: 'https://example.com/file-720.torrent',
+              contentType: 'application/x-bittorrent',
+            },
+          ],
+          integrity: { type: 'sri', value: 'sha384-ExVqijgY' },
+        },
+        { type: 'audio/opus', source: [{ uri: 'https://example.com/low.opus' }] },
+      ],
+    })
+    const out = toRSS(input, { baseUrl: 'https://example.com' })
+    expect(out).toContain(NS)
+    expect(out).toContain(
+      '<podcast:alternateEnclosure type="video/mp4" length="7924786" bitrate="511276.52" height="720" lang="en-US" title="Video &amp; chat" rel="video" codecs="avc1.64001f, mp4a.40.2" default="false">' +
+        '<podcast:source uri="https://example.com/file-720.mp4"/>' +
+        '<podcast:source uri="ipfs://QmX33FYehk6ckGQ6g1D9D3FqZPix5JpKstKQKbaS8quUFb"/>' +
+        '<podcast:source uri="https://example.com/file-720.torrent" contentType="application/x-bittorrent"/>' +
+        '<podcast:integrity type="sri" value="sha384-ExVqijgY"/>' +
+        '</podcast:alternateEnclosure>' +
+        '<podcast:alternateEnclosure type="audio/opus"><podcast:source uri="https://example.com/low.opus"/></podcast:alternateEnclosure>',
+    )
+  })
+
+  it('emits nothing for an empty array, not even the namespace', () => {
+    const out = toRSS(withItem({ alternateEnclosure: [] }))
+    expect(out).not.toContain('podcast:')
   })
 })
 

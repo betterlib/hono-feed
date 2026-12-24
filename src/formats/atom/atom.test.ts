@@ -458,6 +458,21 @@ describe('toAtom', () => {
     })
   })
 
+  it.each([
+    ['<p>a <b>summary</b></p>', '<summary type="html">&lt;p&gt;a &lt;b&gt;summary'],
+    ['fish &amp; chips', '<summary type="html">fish &amp;amp; chips</summary>'],
+    ['1 < 2 & 3 > 2', '<summary>1 &lt; 2 &amp; 3 &gt; 2</summary>'],
+  ])(
+    'marks the summary as HTML only when the description has markup: %s',
+    (description, summary) => {
+      const out = toAtom({
+        options: { title: 't', link: 'https://example.com/' },
+        items: [{ title: 'a', link: 'https://example.com/1', description, updated: new Date(0) }],
+      })
+      expect(out).toContain(summary)
+    },
+  )
+
   describe('Atom 0.3 optional fields', () => {
     it('emits tagline and copyright', () => {
       const out = toAtom(
@@ -493,6 +508,26 @@ describe('toAtom', () => {
       )
       expect(out).toContain('<summary>a summary</summary>')
       expect(out).not.toContain('<content')
+    })
+
+    it('marks an HTML description as escaped HTML in the summary', () => {
+      const out = toAtom(
+        {
+          options: { title: 't', link: 'https://example.com/' },
+          items: [
+            {
+              title: 'a',
+              link: 'https://example.com/1',
+              description: '<p>a summary</p>',
+              updated: new Date('2026-06-29T00:00:00Z'),
+            },
+          ],
+        },
+        { atomVersion: '0.3' },
+      )
+      expect(out).toContain(
+        '<summary type="text/html" mode="escaped">&lt;p&gt;a summary&lt;/p&gt;</summary>',
+      )
     })
 
     it('falls back to updated for issued when published is absent', () => {

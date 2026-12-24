@@ -208,7 +208,7 @@ function rssItem(item: FeedItem, options: FeedOptions, caps: Caps, base?: string
   if (link) ch.push(tag('link', link))
 
   if (caps.rss20) {
-    const guid = item.id ?? link
+    const guid = item.id || link
     if (guid) {
       const isPermaLink = link !== undefined && guid === link && isUrl(guid)
       ch.push(el('guid', { isPermaLink: isPermaLink ? 'true' : 'false' }, guid))

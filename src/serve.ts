@@ -310,9 +310,9 @@ function finishServeFeed(
   // A negotiated self link can vary by request, but the fallback Atom id must stay stable.
   if (
     format === 'atom' &&
-    resolved.options.id == null &&
-    resolved.options.link == null &&
-    resolved.options.feedUrl == null
+    !resolved.options.id &&
+    !resolved.options.link &&
+    !resolved.options.feedUrl
   ) {
     const identity = new URL(feedUrl)
     identity.search = ''

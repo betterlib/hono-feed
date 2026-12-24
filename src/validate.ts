@@ -1,4 +1,11 @@
-import type { FeedFormat, FeedInput, FeedLink, PodcastImage, PodcastSocialInteract } from './types'
+import type {
+  FeedFormat,
+  FeedInput,
+  FeedLink,
+  PodcastAlternateEnclosure,
+  PodcastImage,
+  PodcastSocialInteract,
+} from './types'
 import { assertValidDate } from './utils/date'
 import { RESERVED_LINK_RELS } from './utils/links'
 import { toList } from './utils/list'
@@ -28,6 +35,7 @@ export function assertValidFeedData(input: FeedInput): void {
   options.podcast?.trailer?.forEach((trailer, i) => {
     assertValidDate(trailer.pubDate, `feed.podcast.trailer[${i}].pubDate`)
   })
+  assertValidDate(options.podcast?.updateFrequency?.dtstart, 'feed.podcast.updateFrequency.dtstart')
 
   // RFC 5005 defines <fh:complete/> (§2, "this is the whole feed") and <fh:archive/> (§4, "this page never changes") for different document types — a page can't be both at once.
   if (options.paging?.complete && options.paging?.archive) {
@@ -115,6 +123,10 @@ export function assertValidFeedData(input: FeedInput): void {
       )
       assertValidSocialInteract(item.podcast.socialInteract, `item[${i}].podcast.socialInteract`)
       assertValidPodcastImages(item.podcast.podcastImage, `item[${i}].podcast.podcastImage`)
+      assertValidAlternateEnclosures(
+        item.podcast.alternateEnclosure,
+        `item[${i}].podcast.alternateEnclosure`,
+      )
     }
     if (item.source && (!item.source.title || !item.source.url)) {
       throw new TypeError(`hono-feed: item[${i}] "source" requires both "title" and "url"`)
@@ -151,7 +163,7 @@ export function assertFormatRequirements(input: FeedInput, format: FeedFormat): 
         )
       }
     }
-    assertDistinctAlternates(options.links, 'feed.links', options.link !== undefined)
+    assertDistinctAlternates(options.links, 'feed.links', Boolean(options.link))
   }
 
   // Channel <link> is mandatory in every RSS version (the serializers fall back to feedUrl).
@@ -184,7 +196,7 @@ export function assertFormatRequirements(input: FeedInput, format: FeedFormat): 
           `hono-feed: Atom item[${i}] requires "link" (or "content" or "contentText")`,
         )
       }
-      assertDistinctAlternates(item.links, `item[${i}].links`, item.link !== undefined)
+      assertDistinctAlternates(item.links, `item[${i}].links`, Boolean(item.link))
     }
 
     if (format === 'json') {
@@ -224,6 +236,27 @@ function assertValidPodcastImages(
   toList(images).forEach((image, j) => {
     assertNonNegativeInteger(image.width, `${label}[${j}].width`)
     assertNonNegativeInteger(image.height, `${label}[${j}].height`)
+  })
+}
+
+function assertValidAlternateEnclosures(
+  list: PodcastAlternateEnclosure[] | undefined,
+  label: string,
+): void {
+  list?.forEach((alternate, j) => {
+    if (!alternate.type) throw new TypeError(`hono-feed: ${label}[${j}].type is required`)
+    if (!alternate.source?.length || alternate.source.some((source) => !source.uri)) {
+      throw new TypeError(
+        `hono-feed: ${label}[${j}].source requires at least one entry, each with a "uri"`,
+      )
+    }
+    if (alternate.integrity && !alternate.integrity.value) {
+      throw new TypeError(`hono-feed: ${label}[${j}].integrity.value is required`)
+    }
+    assertNonNegativeInteger(alternate.length, `${label}[${j}].length`)
+    // Encoders report averages such as 160707.74.
+    assertNonNegativeFinite(alternate.bitrate, `${label}[${j}].bitrate`)
+    assertNonNegativeInteger(alternate.height, `${label}[${j}].height`)
   })
 }
 

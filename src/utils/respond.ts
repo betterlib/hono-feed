@@ -117,13 +117,37 @@ function isNotModified(
 // RFC 9110 §15.4.5: a 304 SHOULD NOT carry representation metadata beyond what helps a cache update its stored response. Last-Modified does that only when there's no ETag to go by.
 const NOT_MODIFIED_OMITTED: ReadonlySet<string> = new Set(['Content-Type', 'Content-Disposition'])
 
+// Headers that hold a list, to which a middleware or the route may already have added its own values.
+const LIST_HEADERS = ['Vary', 'Link']
+
+/** Build a response with `send`, adding `Vary` and `Link` to the values already on the context instead of replacing them. */
+function sendWithHeaders(
+  c: Context,
+  headers: Record<string, string>,
+  send: (headers: Record<string, string>) => Response,
+): Response {
+  const isList = ([name]: [string, string]) => LIST_HEADERS.includes(name)
+  const entries = Object.entries(headers)
+  const lists = entries.filter(isList)
+  for (const [name, value] of lists) c.header(name, value, { append: true })
+
+  const res = send(Object.fromEntries(entries.filter((entry) => !isList(entry))))
+  // Before v4.8, Hono let a header set directly on `c.res`, as its own `cors` did with `Vary`, replace the one just added. It does so again when it takes over this response, so the value has to go on both.
+  for (const [name, value] of lists) {
+    if (`, ${res.headers.get(name)}, `.includes(`, ${value}, `)) continue
+    res.headers.append(name, value)
+    c.res.headers.append(name, value)
+  }
+  return res
+}
+
 /** A 304 with the given 200 headers, minus the representation metadata a 304 should leave off. */
 export function notModified(c: Context, headers: Record<string, string>): Response {
   const kept = Object.entries(headers).filter(
     ([name]) =>
       !NOT_MODIFIED_OMITTED.has(name) && !(name === 'Last-Modified' && headers.ETag !== undefined),
   )
-  return c.body(null, 304, Object.fromEntries(kept))
+  return sendWithHeaders(c, Object.fromEntries(kept), (rest) => c.body(null, 304, rest))
 }
 
 export interface RespondOptions {
@@ -175,6 +199,7 @@ export function respond(c: Context, body: string, options: RespondOptions): Resp
   const bytes = ENCODER.encode(body)
   headers['Content-Length'] = String(bytes.length)
 
-  if (c.req.method === 'HEAD') return c.body(null, 200, headers)
-  return c.body(bytes, 200, headers)
+  return sendWithHeaders(c, headers, (rest) =>
+    c.req.method === 'HEAD' ? c.body(null, 200, rest) : c.body(bytes, 200, rest),
+  )
 }
