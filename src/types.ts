@@ -220,6 +220,23 @@ export interface PodcastSoundbite {
   title?: string
 }
 
+/**
+ * `podcast:block` (Podcasting 2.0) — whether a platform may show the feed in public. An entry with an `id` takes precedence over one without for that platform.
+ *
+ * @example
+ * // Allow only Google and Amazon.
+ * podcastBlock: [
+ *   { blocked: true },
+ *   { blocked: false, id: 'google' },
+ *   { blocked: false, id: 'amazon' },
+ * ]
+ */
+export interface PodcastBlock {
+  blocked: boolean
+  /** One platform, as a slug from the [service slug list](https://github.com/Podcastindex-org/podcast-namespace/blob/main/serviceslugs.txt). Unset means every platform. */
+  id?: string
+}
+
 /** `podcast:source` (Podcasting 2.0) — one place an alternate enclosure can be downloaded or streamed from. */
 export interface PodcastSource {
   /** A relative URL is resolved against `baseUrl`; other schemes, such as `ipfs:`, are kept. */
@@ -369,6 +386,8 @@ export interface FeedPodcast {
    * @deprecated Use `podcastImage`. Setting this logs `HONOFEED_DEP0004`.
    */
   images?: PodcastImages
+  /** `podcast:block` — one element per entry. Named apart from `block`, which is `itunes:block`. */
+  podcastBlock?: PodcastBlock[]
   /** `podcast:trailer` — one element per entry. */
   trailer?: PodcastTrailer[]
   /** `podcast:remoteItem` — the entries of a list feed (see `PodcastMedium`), one element per entry. */

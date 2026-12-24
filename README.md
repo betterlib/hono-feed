@@ -517,6 +517,7 @@ Beyond `guid` / `locked` / `funding` / `transcript` / `chapters`, these [Podcast
 | `podcast:txt` | `txt: [{ value, purpose? }]` | same |
 | `podcast:medium` | `medium: 'podcast' \| 'music' \| 'video' \| …` | — |
 | `podcast:updateFrequency` | `updateFrequency: { text, rrule?, dtstart?, complete? }` | — |
+| `podcast:block` | `podcastBlock: [{ blocked, id? }]` | — |
 | `podcast:trailer` | `trailer: [{ title, url, pubDate, length?, type?, season? }]` | — |
 | `podcast:remoteItem` | `remoteItem: [{ feedGuid, feedUrl?, itemGuid?, medium?, title? }]` | — |
 | `podcast:podroll` | `podroll: [{ feedGuid, feedUrl?, … }]` | — |
@@ -543,7 +544,7 @@ feed.addItem({
 })
 ```
 
-URLs (`img`, `href`, the license `url`, `uri`, `accountUrl`, the trailer `url`, `feedUrl`) are resolved against `baseUrl`. `podcastImage` takes one image or an array, and is separate from `image`, which is `itunes:image`. The namespace deprecated `podcast:images` in its favor, so setting `images` still emits the element but logs a [`HONOFEED_DEP0004`](HONOFEED_DEP.md) warning. `podcastSeason` and `podcastEpisode` are separate from the iTunes `season` and `episode` because the Podcasting 2.0 versions can carry a name or display label and a fractional number. RSS emits one `enclosure` per item; use `alternateEnclosure` to offer other versions of it, such as a video or a lower bitrate. Each version lists one or more `source` entries for the same file, and a scheme such as `ipfs:` in `uri` is kept. `integrity` is `{ type: 'sri' | 'pgp-signature', value }`. `podroll` recommends other podcasts, `publisher` points to the publisher's feed, and `remoteItem` holds the entries of a list feed, whose `medium` ends in `L` (such as `musicL`) or is `mixed`. `podcast:value` (Value4Value) and `podcast:liveItem` are not modeled; use `customXml` if you need them.
+URLs (`img`, `href`, the license `url`, `uri`, `accountUrl`, the trailer `url`, `feedUrl`) are resolved against `baseUrl`. `podcastImage` takes one image or an array, and is separate from `image`, which is `itunes:image`. `podcastBlock` is likewise separate from `block`, which is `itunes:block`. It can name one platform per entry with an `id` from the [service slug list](https://github.com/Podcastindex-org/podcast-namespace/blob/main/serviceslugs.txt): `[{ blocked: true }, { blocked: false, id: 'google' }]` blocks every platform except Google. The namespace deprecated `podcast:images` in favor of `podcast:image`, so setting `images` still emits the element but logs a [`HONOFEED_DEP0004`](HONOFEED_DEP.md) warning. `podcastSeason` and `podcastEpisode` are separate from the iTunes `season` and `episode` because the Podcasting 2.0 versions can carry a name or display label and a fractional number. RSS emits one `enclosure` per item; use `alternateEnclosure` to offer other versions of it, such as a video or a lower bitrate. Each version lists one or more `source` entries for the same file, and a scheme such as `ipfs:` in `uri` is kept. `integrity` is `{ type: 'sri' | 'pgp-signature', value }`. `podroll` recommends other podcasts, `publisher` points to the publisher's feed, and `remoteItem` holds the entries of a list feed, whose `medium` ends in `L` (such as `musicL`) or is `mixed`. `podcast:value` (Value4Value) and `podcast:liveItem` are not modeled; use `customXml` if you need them.
 
 ## Feed discovery
 

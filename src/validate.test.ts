@@ -204,6 +204,12 @@ describe('validateInput', () => {
       })
     }
 
+    it.each([undefined, null, 'no'])('rejects podcastBlock[].blocked: %s', (blocked) => {
+      expect(() =>
+        validateInput(onFeed({ podcastBlock: [{ blocked: false }, { blocked, id: 'x' }] }), 'rss'),
+      ).toThrow(new TypeError('hono-feed: feed.podcast.podcastBlock[1].blocked must be a boolean'))
+    })
+
     it('rejects an empty string like a missing field', () => {
       expect(() => validateInput(onItem({ person: [{ name: '' }] }), 'rss')).toThrow(
         /item\[0\]\.podcast\.person\[0\]\.name is required/,

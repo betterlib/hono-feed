@@ -60,6 +60,12 @@ export function assertValidFeedData(input: FeedInput): void {
     options.podcast.funding?.forEach((funding, j) => {
       assertRequiredFields(funding, ['url'], `feed.podcast.funding[${j}]`)
     })
+    options.podcast.podcastBlock?.forEach((block, j) => {
+      // Any other value would be emitted as "yes" or "no" by truthiness, and could publish a feed meant to be blocked.
+      if (typeof block.blocked !== 'boolean') {
+        throw new TypeError(`hono-feed: feed.podcast.podcastBlock[${j}].blocked must be a boolean`)
+      }
+    })
     options.podcast.trailer?.forEach((trailer, j) => {
       assertRequiredFields(trailer, ['title', 'url', 'pubDate'], `feed.podcast.trailer[${j}]`)
       assertNonNegativeInteger(trailer.length, `feed.podcast.trailer[${j}].length`)

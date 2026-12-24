@@ -52,6 +52,7 @@ function hasPodcastNsFeedFields(p: NonNullable<FeedOptions['podcast']>): boolean
     p.location !== undefined ||
     toList(p.podcastImage).length > 0 ||
     p.images !== undefined ||
+    (p.podcastBlock?.length ?? 0) > 0 ||
     (p.trailer?.length ?? 0) > 0 ||
     (p.remoteItem?.length ?? 0) > 0 ||
     (p.podroll?.length ?? 0) > 0 ||
@@ -261,6 +262,9 @@ export function podcastChannelNodes(p: FeedOptions['podcast'], base: string | un
         text,
       ),
     )
+  }
+  for (const { blocked, id } of p.podcastBlock ?? []) {
+    nodes.push(el('podcast:block', { id }, blocked ? 'yes' : 'no'))
   }
   for (const trailer of p.trailer ?? []) {
     nodes.push(

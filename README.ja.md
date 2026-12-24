@@ -517,6 +517,7 @@ feed.addItem({
 | `podcast:txt` | `txt: [{ value, purpose? }]` | 同じ |
 | `podcast:medium` | `medium: 'podcast' \| 'music' \| 'video' \| …` | なし |
 | `podcast:updateFrequency` | `updateFrequency: { text, rrule?, dtstart?, complete? }` | なし |
+| `podcast:block` | `podcastBlock: [{ blocked, id? }]` | なし |
 | `podcast:trailer` | `trailer: [{ title, url, pubDate, length?, type?, season? }]` | なし |
 | `podcast:remoteItem` | `remoteItem: [{ feedGuid, feedUrl?, itemGuid?, medium?, title? }]` | なし |
 | `podcast:podroll` | `podroll: [{ feedGuid, feedUrl?, … }]` | なし |
@@ -543,7 +544,7 @@ feed.addItem({
 })
 ```
 
-URL (`img`、`href`、ライセンスの `url`、`uri`、`accountUrl`、トレーラーの `url`、`feedUrl`)は `baseUrl` を基準に絶対 URL になります。`podcastImage` には画像を 1 つ、または配列で渡します。`itunes:image` を表す `image` とは別のフィールドです。`podcast:images` は Podcasting 2.0 の仕様で非推奨になり、`podcast:image` に置き換えられました。`images` を指定しても要素は引き続き出力しますが、[`HONOFEED_DEP0004`](HONOFEED_DEP.ja.md) の警告を出します。`podcastSeason` と `podcastEpisode` を iTunes の `season` と `episode` から分けているのは、Podcasting 2.0 の要素には名前や表示用のラベルと、小数の番号を指定できるためです。RSS が出力する `enclosure` は記事ごとに 1 つなので、動画や低ビットレート版などの別バージョンは `alternateEnclosure` に指定してください。バージョンごとに、同じファイルの入手先を `source` に 1 つ以上並べます。`uri` では `ipfs:` などのスキームもそのまま使えます。`integrity` は `{ type: 'sri' | 'pgp-signature', value }` です。`podroll` にはおすすめのポッドキャスト、`publisher` には配信元のフィードを指定します。`remoteItem` には、ほかのフィードや記事を集めたリスト用フィードの項目を並べます。リスト用フィードの `medium` は、`musicL` のように `L` で終わる値か `mixed` です。`podcast:value` (Value4Value)と `podcast:liveItem` は扱いません。必要なら `customXml` を使ってください。
+URL (`img`、`href`、ライセンスの `url`、`uri`、`accountUrl`、トレーラーの `url`、`feedUrl`)は `baseUrl` を基準に絶対 URL になります。`podcastImage` には画像を 1 つ、または配列で渡します。`itunes:image` を表す `image` とは別のフィールドです。`podcastBlock` も、`itunes:block` を表す `block` とは別のフィールドです。`id` に[サービスの一覧](https://github.com/Podcastindex-org/podcast-namespace/blob/main/serviceslugs.txt)の値を指定すると、サービスごとに設定できます。たとえば `[{ blocked: true }, { blocked: false, id: 'google' }]` は、Google 以外のすべてのサービスでの公開を拒否します。`podcast:images` は Podcasting 2.0 の仕様で非推奨になり、`podcast:image` に置き換えられました。`images` を指定しても要素は引き続き出力しますが、[`HONOFEED_DEP0004`](HONOFEED_DEP.ja.md) の警告を出します。`podcastSeason` と `podcastEpisode` を iTunes の `season` と `episode` から分けているのは、Podcasting 2.0 の要素には名前や表示用のラベルと、小数の番号を指定できるためです。RSS が出力する `enclosure` は記事ごとに 1 つなので、動画や低ビットレート版などの別バージョンは `alternateEnclosure` に指定してください。バージョンごとに、同じファイルの入手先を `source` に 1 つ以上並べます。`uri` では `ipfs:` などのスキームもそのまま使えます。`integrity` は `{ type: 'sri' | 'pgp-signature', value }` です。`podroll` にはおすすめのポッドキャスト、`publisher` には配信元のフィードを指定します。`remoteItem` には、ほかのフィードや記事を集めたリスト用フィードの項目を並べます。リスト用フィードの `medium` は、`musicL` のように `L` で終わる値か `mixed` です。`podcast:value` (Value4Value)と `podcast:liveItem` は扱いません。必要なら `customXml` を使ってください。
 
 ## フィードの発見
 

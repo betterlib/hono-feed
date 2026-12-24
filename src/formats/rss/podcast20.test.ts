@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { PodcastSoundbite, PodcastTxt } from '../../index'
+import type { PodcastBlock, PodcastSoundbite, PodcastTxt } from '../../index'
 import type { FeedInput, ItemPodcast } from '../../types'
 import { toRSS } from './index'
 
@@ -235,6 +235,26 @@ describe('Podcasting 2.0 feed-level only elements', () => {
 
   it('emits nothing for an empty remoteItem or podroll, not even the namespace', () => {
     expect(toRSS(withFeed({ remoteItem: [], podroll: [] }))).not.toContain('podcast:')
+  })
+
+  it('emits podcast:block, one element per entry, independently of itunes:block', () => {
+    const podcastBlock: PodcastBlock[] = [
+      { blocked: true },
+      { blocked: false, id: 'google' },
+      { blocked: true, id: 'amazon' },
+    ]
+    const out = toRSS(withFeed({ podcastBlock }))
+    expect(out).toContain(NS)
+    expect(out).toContain(
+      '<podcast:block>yes</podcast:block>' +
+        '<podcast:block id="google">no</podcast:block>' +
+        '<podcast:block id="amazon">yes</podcast:block>',
+    )
+    expect(out).not.toContain('itunes:')
+  })
+
+  it('emits nothing for an empty podcastBlock, not even the namespace', () => {
+    expect(toRSS(withFeed({ podcastBlock: [] }))).not.toContain('podcast:')
   })
 
   it('emits podcast:trailer with an RFC 822 pubdate', () => {

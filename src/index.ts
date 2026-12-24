@@ -28,6 +28,7 @@ export type {
   MediaContent,
   MediaThumbnail,
   PodcastAlternateEnclosure,
+  PodcastBlock,
   PodcastChapters,
   PodcastEpisode,
   PodcastFunding,
