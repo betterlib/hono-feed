@@ -138,6 +138,7 @@
     "hono": "^5.0.3",
     "kiritan": "^0.7.1",
     "publint": "^0.3.25",
+    "recheck": "4.6.2",
     "tsup": "^9.0.0",
     "typescript": "^6.0.3",
     "vitest": "^5.1.2"
