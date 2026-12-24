@@ -549,15 +549,15 @@ import { feedLinks } from 'hono-feed/discovery'
 const FeedLinks = () => (
   <>
     {feedLinks({ title: 'My Blog', rss: '/feed.rss', atom: '/feed.atom' }).map((l) => (
-      <link rel={l.rel} type={l.type} href={l.href} title={l.title} />
+      <link rel={l.rel} type={l.type} href={l.href} title={l.title} hreflang={l.hreflang} />
     ))}
   </>
 )
 ```
 
-`feedLinks(options)` returns the same data as an array (`{ rel, type, href, title? }[]`) instead of a string, for JSX or any other template engine. Both functions accept `baseUrl` to make relative feed URLs absolute. Without it, each `href` stays as given, and the browser resolves a relative one against the current page, which is usually what you want.
+`feedLinks(options)` returns the same data as an array (`{ rel, type, href, title?, hreflang? }[]`) instead of a string, for JSX or any other template engine. Both functions accept `baseUrl` to make relative feed URLs absolute. Without it, each `href` stays as given, and the browser resolves a relative one against the current page, which is usually what you want.
 
-For the HTTP header form ([RFC 8288](https://www.rfc-editor.org/rfc/rfc8288)), the `feedLinkHeader` middleware appends one `Link` header per configured format, only to responses whose `Content-Type` is HTML, since a feed response doesn't need links to its other formats:
+For the HTTP header form ([RFC 8288](https://www.rfc-editor.org/rfc/rfc8288)), the `feedLinkHeader` middleware appends one `Link` header per configured feed, only to responses whose `Content-Type` is HTML, since a feed response doesn't need links to its other formats. A link that the response already has is not added again:
 
 ```ts
 import { feedLinkHeader } from 'hono-feed/discovery'
@@ -565,6 +565,19 @@ import { feedLinkHeader } from 'hono-feed/discovery'
 app.use('*', feedLinkHeader({ rss: '/feed.rss' }))
 // Link: </feed.rss>; rel="alternate"; type="application/rss+xml"
 ```
+
+To advertise several feeds in one format, or feeds with their own title or language, list them in `links`. All three functions accept it, alone or together with `rss`, `atom` and `json`:
+
+```ts
+feedLinksHtml({
+  links: [
+    { format: 'rss', href: '/en/feed.rss', title: 'My Blog', hreflang: 'en' },
+    { format: 'rss', href: '/ja/feed.rss', title: '私のブログ', hreflang: 'ja' },
+  ],
+})
+```
+
+An entry without a `title` uses the shared one, and an `hreflang` that is not a language tag throws. OPML subscription lists are not covered, because no link relation is [registered](https://www.iana.org/assignments/link-relations/) for them.
 
 ## OPML
 

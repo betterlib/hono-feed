@@ -4,14 +4,12 @@ import { serializeCacheControl } from './cache-control'
 import { parseHttpDate } from './date'
 import { resolveEtag } from './etag'
 import { hasControlCharacter } from './header-value'
+import { isLanguageTag } from './language-tag'
 import { extValue } from './rfc8187'
 
 const ENCODER = new TextEncoder()
 
 export const DEFAULT_CACHE_CONTROL = 'public, max-age=3600'
-
-// The shape of a BCP 47 tag, without checking its subtags against the registry.
-const LANGUAGE_TAG = /^[A-Za-z]{1,8}(?:-[A-Za-z0-9]{1,8})*$/
 
 function assertHeaderSafe(name: string, value: string): void {
   if (hasControlCharacter(value)) {
@@ -23,7 +21,7 @@ function assertHeaderSafe(name: string, value: string): void {
 function contentLanguageValue(value: string): string {
   assertHeaderSafe('contentLanguage', value)
   const tags = value.split(',').map((tag) => tag.trim())
-  if (tags.some((tag) => !LANGUAGE_TAG.test(tag))) {
+  if (tags.some((tag) => !isLanguageTag(tag))) {
     throw new TypeError('hono-feed: contentLanguage must be a language tag or a list of them')
   }
   return tags.join(', ')
@@ -33,7 +31,7 @@ function contentLanguageValue(value: string): string {
  * `Content-Language` value derived from the feed's own `language`. Unlike the `contentLanguage` option, an invalid tag such as `en_US` gives no header instead of throwing: the feed never asked for one.
  */
 export function feedContentLanguage(language: string | undefined): string | undefined {
-  return language !== undefined && LANGUAGE_TAG.test(language) ? language : undefined
+  return language !== undefined && isLanguageTag(language) ? language : undefined
 }
 
 /** `Content-Disposition` value; a non-ASCII name gets an ASCII fallback plus an RFC 8187 `filename*`. */

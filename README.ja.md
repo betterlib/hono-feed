@@ -549,15 +549,15 @@ import { feedLinks } from 'hono-feed/discovery'
 const FeedLinks = () => (
   <>
     {feedLinks({ title: 'My Blog', rss: '/feed.rss', atom: '/feed.atom' }).map((l) => (
-      <link rel={l.rel} type={l.type} href={l.href} title={l.title} />
+      <link rel={l.rel} type={l.type} href={l.href} title={l.title} hreflang={l.hreflang} />
     ))}
   </>
 )
 ```
 
-`feedLinks(options)` は、同じデータを文字列ではなく配列 (`{ rel, type, href, title? }[]`)で返します。JSX など、使っているテンプレートの仕組みに合わせて使えます。どちらの関数も `baseUrl` を受け取り、相対のフィード URL を絶対 URL にできます。指定しない場合、`href` は渡した値のままです。相対 URL はブラウザーが現在のページを基準に解決するので、多くの場合はそれで問題ありません。
+`feedLinks(options)` は、同じデータを文字列ではなく配列 (`{ rel, type, href, title?, hreflang? }[]`)で返します。JSX など、使っているテンプレートの仕組みに合わせて使えます。どちらの関数も `baseUrl` を受け取り、相対のフィード URL を絶対 URL にできます。指定しない場合、`href` は渡した値のままです。相対 URL はブラウザーが現在のページを基準に解決するので、多くの場合はそれで問題ありません。
 
-HTTP ヘッダーで同じことをするには ([RFC 8288](https://www.rfc-editor.org/rfc/rfc8288))、ミドルウェアの `feedLinkHeader` を使います。設定したフォーマットごとに `Link` ヘッダーを 1 つ追加しますが、対象は `Content-Type` が HTML のレスポンスだけです。フィードのレスポンスには、別のフォーマットへのリンクを付ける必要がないためです。
+HTTP ヘッダーで同じことをするには ([RFC 8288](https://www.rfc-editor.org/rfc/rfc8288))、ミドルウェアの `feedLinkHeader` を使います。設定したフィードごとに `Link` ヘッダーを 1 つ追加しますが、対象は `Content-Type` が HTML のレスポンスだけです。フィードのレスポンスには、別のフォーマットへのリンクを付ける必要がないためです。レスポンスに同じリンクがすでにあれば追加しません。
 
 ```ts
 import { feedLinkHeader } from 'hono-feed/discovery'
@@ -565,6 +565,19 @@ import { feedLinkHeader } from 'hono-feed/discovery'
 app.use('*', feedLinkHeader({ rss: '/feed.rss' }))
 // Link: </feed.rss>; rel="alternate"; type="application/rss+xml"
 ```
+
+同じフォーマットのフィードが複数ある場合や、フィードごとにタイトルや言語が違う場合は、`links` に並べます。3 つの関数のどれでも使え、`rss` / `atom` / `json` と一緒に指定することもできます。
+
+```ts
+feedLinksHtml({
+  links: [
+    { format: 'rss', href: '/en/feed.rss', title: 'My Blog', hreflang: 'en' },
+    { format: 'rss', href: '/ja/feed.rss', title: '私のブログ', hreflang: 'ja' },
+  ],
+})
+```
+
+`title` のない項目には共通の `title` を使います。`hreflang` が言語タグでない場合は例外を投げます。OPML の購読リストは、対応するリンク関係が[登録](https://www.iana.org/assignments/link-relations/)されていないため、対象外です。
 
 ## OPML
 
