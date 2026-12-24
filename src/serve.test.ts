@@ -51,38 +51,6 @@ describe('serveFeed', () => {
     expect(byExtension.headers.get('content-type')).toBe('application/rss+xml; charset=utf-8')
   })
 
-  describe('an empty id or link, as a CMS sends for an unset field', () => {
-    const FORMATS = ['rss', 'atom', 'json'] as const
-    const serve = async (input: FeedInput, format: FeedFormat, options: ServeFeedOptions = {}) => {
-      const a = new Hono()
-      a.get('/feed', (c) => serveFeed(c, input, { format, ...options }))
-      const res = await a.request('https://example.com/feed')
-      return { status: res.status, body: await res.text() }
-    }
-    const author = { name: 'Ada' }
-    const updated = new Date(0)
-    const item = { title: 'Post', link: '/post', content: 'x', published: updated }
-
-    it.each(FORMATS)('counts as unset in %s', async (format) => {
-      const empty = {
-        options: { title: 'Blog', author, updated, id: '', link: '', feedUrl: '' },
-        items: [{ ...item, id: '' }],
-      }
-      const unset = { options: { title: 'Blog', author, updated }, items: [item] }
-      const res = await serve(empty, format)
-      expect(res.status).toBe(200)
-      expect(res).toEqual(await serve(unset, format))
-    })
-
-    it.each(['0.90', '1.0', '1.1'] as const)('counts as unset in RSS %s', async (rssVersion) => {
-      const options = { title: 'Blog', id: '', link: '' }
-      const res = await serve({ options, items: [{ ...item, id: '' }] }, 'rss', { rssVersion })
-      expect(res.status).toBe(200)
-      expect(res.body).toContain('<link>https://example.com/feed</link>')
-      expect(res.body).toContain('<link>https://example.com/post</link>')
-    })
-  })
-
   describe('strictAccept', () => {
     it('answers 406, marked no-store, when Accept rejects every format', async () => {
       const a = new Hono()
@@ -917,6 +885,38 @@ describe('serveFeed', () => {
       })
       expect(res.status).toBe(200)
     })
+  })
+})
+
+describe('serveFeed: an empty id or link, as a CMS sends for an unset field', () => {
+  const FORMATS = ['rss', 'atom', 'json'] as const
+  const serve = async (input: FeedInput, format: FeedFormat, options: ServeFeedOptions = {}) => {
+    const a = new Hono()
+    a.get('/feed', (c) => serveFeed(c, input, { format, ...options }))
+    const res = await a.request('https://example.com/feed')
+    return { status: res.status, body: await res.text() }
+  }
+  const author = { name: 'Ada' }
+  const updated = new Date(0)
+  const item = { title: 'Post', link: '/post', content: 'x', published: updated }
+
+  it.each(FORMATS)('counts as unset in %s', async (format) => {
+    const empty = {
+      options: { title: 'Blog', author, updated, id: '', link: '', feedUrl: '' },
+      items: [{ ...item, id: '' }],
+    }
+    const unset = { options: { title: 'Blog', author, updated }, items: [item] }
+    const res = await serve(empty, format)
+    expect(res.status).toBe(200)
+    expect(res).toEqual(await serve(unset, format))
+  })
+
+  it.each(['0.90', '1.0', '1.1'] as const)('counts as unset in RSS %s', async (rssVersion) => {
+    const options = { title: 'Blog', id: '', link: '' }
+    const res = await serve({ options, items: [{ ...item, id: '' }] }, 'rss', { rssVersion })
+    expect(res.status).toBe(200)
+    expect(res.body).toContain('<link>https://example.com/feed</link>')
+    expect(res.body).toContain('<link>https://example.com/post</link>')
   })
 })
 
