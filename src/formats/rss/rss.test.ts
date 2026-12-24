@@ -1026,3 +1026,33 @@ describe('toRSS', () => {
     ).toThrow(/RSS 1.1 item requires "link" or "id"/)
   })
 })
+
+describe('toRSS invalid dates', () => {
+  const invalid = new Date(Number.NaN)
+  const base = { title: 't', link: 'https://example.com/' }
+  const cases: [string, FeedInput][] = [
+    ['feed.published', { options: { ...base, published: invalid }, items: [] }],
+    ['feed.updated', { options: { ...base, updated: invalid }, items: [] }],
+    [
+      'item.published',
+      {
+        options: base,
+        items: [{ title: 'a', link: 'https://example.com/1', published: invalid }],
+      },
+    ],
+    [
+      'podcast.trailer[].pubDate',
+      {
+        options: {
+          ...base,
+          podcast: { trailer: [{ title: 't', url: '/trailer.mp3', pubDate: invalid }] },
+        },
+        items: [],
+      },
+    ],
+  ]
+
+  it.each(cases)('throws for an invalid %s', (_field, input) => {
+    expect(() => toRSS(input)).toThrow(new RangeError('Invalid time value'))
+  })
+})

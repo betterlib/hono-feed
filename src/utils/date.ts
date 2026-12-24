@@ -8,8 +8,12 @@ export function assertValidDate(d: Date | undefined, label: string): void {
   }
 }
 
-/** RFC822 for RSS. `toUTCString()` yields GMT with a 4-digit year. */
+/**
+ * RFC822 for RSS. `toUTCString()` yields GMT with a 4-digit year.
+ * An invalid Date throws a `RangeError` like `toISOString()`.
+ */
 export function rfc822(date: Date): string {
+  if (Number.isNaN(date.getTime())) throw new RangeError('Invalid time value')
   return date.toUTCString()
 }
 
