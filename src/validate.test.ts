@@ -409,6 +409,18 @@ describe('validateInput', () => {
   })
 
   describe('numeric field validation', () => {
+    for (const field of ['podcastSeason', 'podcastEpisode'] as const) {
+      it(`requires a number when ${field} is present`, () => {
+        const input = {
+          ...valid,
+          items: [{ ...valid.items[0], podcast: { [field]: {} } }],
+        }
+        const validate = () => validateInput(input, 'rss')
+        expect(validate).toThrow(TypeError)
+        expect(validate).toThrow(`item[0].podcast.${field}.number`)
+      })
+    }
+
     const baseTrailer = {
       title: 'Trailer',
       url: 'https://example.com/trailer.mp3',
