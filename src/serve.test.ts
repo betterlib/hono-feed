@@ -754,6 +754,28 @@ describe('serveFeed', () => {
       expect(byDate.headers.get('last-modified')).toBe('Mon, 29 Jun 2026 00:00:00 GMT')
     })
 
+    it('sends the current time as Last-Modified when the latest date is in the future (RFC 9110 §8.8.2.1)', async () => {
+      vi.useFakeTimers({ now: new Date('2026-01-01T00:00:00Z'), toFake: ['Date'] })
+      try {
+        const scheduled = new Feed({ title: 't', link: 'https://example.com/' }).addItem({
+          title: 'a',
+          published: new Date('2026-02-01T00:00:00Z'),
+        })
+        const a = new Hono()
+        a.get('/feed', (c) => serveFeed(c, scheduled, { etag: false }))
+        const first = await a.request('/feed')
+        const lastModified = first.headers.get('last-modified') ?? ''
+        expect(lastModified).toBe('Thu, 01 Jan 2026 00:00:00 GMT')
+
+        // The feed may still change before that date, so the time it was fetched is not enough for a 304.
+        vi.setSystemTime(new Date('2026-01-02T00:00:00Z'))
+        const later = await a.request('/feed', { headers: { 'if-modified-since': lastModified } })
+        expect(later.status).toBe(200)
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+
     it('ignores If-Modified-Since when If-None-Match is present, even with no ETag to compare (RFC 9110 §13.1.3)', async () => {
       const a = new Hono()
       a.get('/feed', (c) => serveFeed(c, buildFeed(), { etag: false }))

@@ -146,6 +146,11 @@ export interface RespondOptions {
   extraHeaders?: Record<string, string>
 }
 
+// RFC 9110 §8.8.2.1: Last-Modified must not be later than the response itself. A scheduled item can put the feed's latest date in the future, so the current time stands in for it.
+function notInFuture(date: Date): Date {
+  return new Date(Math.min(date.getTime(), Date.now()))
+}
+
 /** Build the final 200 or 304 for a serialized body: caching headers, conditional requests and HEAD. */
 export function respond(c: Context, body: string, options: RespondOptions): Response {
   const headers: Record<string, string> = { 'Content-Type': options.contentType }
@@ -164,9 +169,10 @@ export function respond(c: Context, body: string, options: RespondOptions): Resp
       : undefined)
   if (etagValue !== undefined) headers.ETag = etagValue
 
-  if (options.updated) headers['Last-Modified'] = options.updated.toUTCString()
+  const updated = options.updated && notInFuture(options.updated)
+  if (updated) headers['Last-Modified'] = updated.toUTCString()
 
-  if (isNotModified(c, etagValue, options.updated)) return notModified(c, headers)
+  if (isNotModified(c, etagValue, updated)) return notModified(c, headers)
 
   const bytes = ENCODER.encode(body)
   headers['Content-Length'] = String(bytes.length)
