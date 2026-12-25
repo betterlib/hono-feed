@@ -26,7 +26,7 @@ describe('absolutizeHtml', () => {
 
   it('leaves absolute URLs, fragments, empty values and other schemes alone', () => {
     const html =
-      '<a href="https://a.test/">a</a><a href="#top">b</a><a href="">c</a><a href="mailto:a@b.c">d</a><img src="data:image/png;base64,AAAA"><a href="tel:1">e</a>'
+      '<a href="https://a.test/">a</a><a href="#top">b</a><a href="">c</a><a href=" #top">b</a><a href="mailto:a@b.c">d</a><img src="data:image/png;base64,AAAA"><a href="tel:1">e</a>'
     expect(absolutizeHtml(html, base)).toBe(html)
   })
 
@@ -57,13 +57,26 @@ describe('absolutizeHtml', () => {
       '/a.png, /b.png 2x',
       'https://example.com/a.png, https://example.com/b.png 2x',
     ],
+    [
+      'URLs of a single character',
+      'a 1x, b 2x',
+      'https://example.com/blog/a 1x, https://example.com/blog/b 2x',
+    ],
   ])('splits srcset the way browsers do for %s', (_case, srcset, expected) => {
     expect(absolutizeHtml(`<img srcset="${srcset}">`, base)).toBe(`<img srcset="${expected}">`)
   })
 
-  it('leaves a srcset holding only a data URL alone', () => {
-    const html = '<img srcset="data:image/png;base64,AAAA 1x">'
+  it.each([
+    ['a data URL', '<img srcset="data:image/png;base64,AAAA 1x">'],
+    ['an absolute URL, quotes and "&" included', "<img srcset='https://a.test/a.png?w=1&h=2 1x'>"],
+  ])('leaves a srcset holding only %s as written', (_case, html) => {
     expect(absolutizeHtml(html, base)).toBe(html)
+  })
+
+  it('escapes double quotes from a single-quoted value, so they cannot end the rewritten one', () => {
+    expect(absolutizeHtml(`<img srcset='/a.png 1x" onerror="x'>`, base)).toBe(
+      '<img srcset="https://example.com/a.png 1x&quot; onerror=&quot;x">',
+    )
   })
 
   it('does not touch text, comments, CDATA, script or style bodies', () => {
@@ -89,9 +102,9 @@ describe('absolutizeHtml', () => {
     expect(absolutizeHtml(html, base)).toBe(html)
   })
 
-  it('keeps "&amp;" in a query string intact', () => {
-    expect(absolutizeHtml('<a href="/s?a=1&amp;b=2">x</a>', base)).toBe(
-      '<a href="https://example.com/s?a=1&amp;b=2">x</a>',
+  it('keeps every "&amp;" in a query string intact', () => {
+    expect(absolutizeHtml('<a href="/s?a=1&amp;b=2&amp;c=3">x</a>', base)).toBe(
+      '<a href="https://example.com/s?a=1&amp;b=2&amp;c=3">x</a>',
     )
   })
 
@@ -159,6 +172,33 @@ describe('absolutizeHtml', () => {
     }
   })
 
+  it.each([
+    ['a "<" in the text', '1 < 2 '],
+    ['an end tag whose name contains a quote', '</a="b>'],
+    ['"<!--<script" inside a textarea', '<textarea><!--<script></textarea>'],
+    ['"<script" before a comment inside a script', '<script>"<script" <!-- x --></script>'],
+    ['an end tag quoted in an attribute', '<p><img alt="</p>"></p>'],
+    ['a processing instruction inside an SVG', '<svg><?x?></svg>'],
+    ['"<>" in a CDATA section inside an SVG', '<svg><desc><![CDATA[<>]]></desc></svg>'],
+    ['an attribute named "<" inside an SVG', '<svg><title <></title></svg>'],
+  ])('goes on after %s', (_case, html) => {
+    expect(absolutizeHtml(`${html}<a href="/x">x</a>`, base)).toBe(
+      `${html}<a href="https://example.com/x">x</a>`,
+    )
+  })
+
+  it.each([
+    ['a script whose comment holds "<script"', '<script> <!--<script></script>'],
+    ['a noscript whose end tag is inside an attribute', '<noscript><img alt="</noscript>">'],
+    [
+      'a noscript whose end tag is inside an attribute of a nested noscript',
+      '<noscript><noscript title="</noscript>">',
+    ],
+  ])('stops at %s, where browsers disagree with a plain reading', (_case, html) => {
+    const input = `${html}<a href="/x">x</a></noscript></script>`
+    expect(absolutizeHtml(input, base)).toBe(input)
+  })
+
   it.each(['plaintext', 'title'])('goes on after a stray </%s>', (name) => {
     expect(absolutizeHtml(`</${name}><a href="/x">x</a>`, base)).toBe(
       `</${name}><a href="https://example.com/x">x</a>`,
@@ -185,5 +225,11 @@ describe('absolutizeHtml', () => {
 
   it('returns an empty string unchanged', () => {
     expect(absolutizeHtml('', base)).toBe('')
+  })
+})
+
+describe('attributeUrls', () => {
+  it('returns URLs without the white space around them', () => {
+    expect(attributeUrls('<a href=" https://a.test/ ">a</a>')).toEqual(['https://a.test/'])
   })
 })
