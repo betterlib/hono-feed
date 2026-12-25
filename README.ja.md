@@ -827,7 +827,7 @@ const feed = new Feed({
 
 ## 低レベルのシリアライザー
 
-スナップショットテスト、キュー、Hono 以外の送信手段などでは、文字列だけが欲しい場合があります。`toRSS`、`toAtom`、`toJSONFeed` は、HTTP の処理なしで文字列を返します。
+スナップショットテスト、キュー、Hono 以外の送信手段などでは、文字列だけが欲しい場合があります。`toRSS`、`toAtom`、`toJSONFeed` は、HTTP の処理なしで文字列を返します。`serveFeed` と同じく、`Feed` でも `{ options, items }` でも渡せます。`validateInput` と `lintInput` も同じです。
 
 ```ts
 import { toRSS, toAtom, toJSONFeed } from 'hono-feed'

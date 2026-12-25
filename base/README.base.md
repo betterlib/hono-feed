@@ -1315,7 +1315,7 @@ const feed = new Feed({
 
 ## Low-level serializers
 
-For a snapshot test, a queue, or a transport other than Hono, you may want only the string. `toRSS`, `toAtom` and `toJSONFeed` return it without any HTTP handling:
+For a snapshot test, a queue, or a transport other than Hono, you may want only the string. `toRSS`, `toAtom` and `toJSONFeed` return it without any HTTP handling. Like `serveFeed`, they take a `Feed` or plain `{ options, items }`, and so do `validateInput` and `lintInput`:
 :::
 :::kiritan{locale=ja}
 `customXml` は生の文字列ではなく、要素のツリー (`{ name, attrs?, children?, text? }`)です。`text` と `attrs` は組み込みの要素と同じようにエスケープされるので、出力は整形式の XML のままです。要素は、`<channel>` / `<feed>` または `<item>` / `<entry>` の組み込みの子要素の後ろに追加されます。RSS 0.91 から 2.0、RSS 1.0 / 1.1、Atom 1.0 では、バージョンにかかわらず出力します。使うかどうかを呼び出し側が明示的に選ぶ機能だからです。RSS 0.90 と Atom 0.3 では無視します。`customNamespaces` はルート要素に `xmlns` または `xmlns:*` の宣言を追加します。キーは `xmlns` または `xmlns:<NCName>` として検証され (予約済みの `xml` / `xmlns` 接頭辞の規則を含む)、値は空でない文字列である必要があります。明示した宣言は、組み込みまたは自動の宣言より優先されます。
@@ -1324,7 +1324,7 @@ For a snapshot test, a queue, or a transport other than Hono, you may want only 
 
 ## 低レベルのシリアライザー
 
-スナップショットテスト、キュー、Hono 以外の送信手段などでは、文字列だけが欲しい場合があります。`toRSS`、`toAtom`、`toJSONFeed` は、HTTP の処理なしで文字列を返します。
+スナップショットテスト、キュー、Hono 以外の送信手段などでは、文字列だけが欲しい場合があります。`toRSS`、`toAtom`、`toJSONFeed` は、HTTP の処理なしで文字列を返します。`serveFeed` と同じく、`Feed` でも `{ options, items }` でも渡せます。`validateInput` と `lintInput` も同じです。
 :::
 
 ```ts

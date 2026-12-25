@@ -827,7 +827,7 @@ const feed = new Feed({
 
 ## Low-level serializers
 
-For a snapshot test, a queue, or a transport other than Hono, you may want only the string. `toRSS`, `toAtom` and `toJSONFeed` return it without any HTTP handling:
+For a snapshot test, a queue, or a transport other than Hono, you may want only the string. `toRSS`, `toAtom` and `toJSONFeed` return it without any HTTP handling. Like `serveFeed`, they take a `Feed` or plain `{ options, items }`, and so do `validateInput` and `lintInput`:
 
 ```ts
 import { toRSS, toAtom, toJSONFeed } from 'hono-feed'

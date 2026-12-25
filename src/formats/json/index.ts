@@ -1,6 +1,8 @@
+import type { Feed } from '../../feed'
 import type { Author, FeedInput, FeedItem, SerializeOptions } from '../../types'
 import { rfc3339 } from '../../utils/date'
 import { warnDeprecated } from '../../utils/deprecation'
+import { toFeedInput } from '../../utils/feed-input'
 import { toList } from '../../utils/list'
 import { absolutize, selfUrl } from '../../utils/url'
 import { withAbsoluteContent } from '../content'
@@ -10,8 +12,8 @@ export { JSON_FEED_VERSIONS } from '../../types'
 export { validateInput } from '../../validate'
 
 /** Serialize the neutral model to a JSON Feed 1.1 string. */
-export function toJSONFeed(rawInput: FeedInput, opts: SerializeOptions = {}): string {
-  const { options, items } = withAbsoluteContent(rawInput, opts.baseUrl)
+export function toJSONFeed(rawInput: FeedInput | Feed, opts: SerializeOptions = {}): string {
+  const { options, items } = withAbsoluteContent(toFeedInput(rawInput), opts.baseUrl)
   const base = opts.baseUrl
   // 1.0 uses the singular `author` and predates `language`.
   const v1 = opts.jsonFeedVersion === '1'
