@@ -1,7 +1,7 @@
 import type { FeedInput, FeedItem, FeedOptions } from './types'
 
 /**
- * Thin builder accepted by `serveFeed` and the low-level serializers.
+ * Thin builder accepted by `serveFeed`, the low-level serializers, `validateInput` and `lintInput`.
  *
  * @example
  * ```ts

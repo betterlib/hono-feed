@@ -1,3 +1,4 @@
+import type { Feed } from './feed'
 import type {
   FeedFormat,
   FeedInput,
@@ -12,6 +13,7 @@ import type {
   PodcastTxt,
 } from './types'
 import { assertValidDate } from './utils/date'
+import { toFeedInput } from './utils/feed-input'
 import { RESERVED_LINK_RELS } from './utils/links'
 import { toList } from './utils/list'
 import { assertNonNegativeFinite, assertNonNegativeInteger } from './utils/number'
@@ -22,7 +24,8 @@ import { hasIriScheme } from './utils/url'
  *
  * `serveFeed` calls this with a request-derived `options.feedUrl` fallback already folded in (the RSS channel `<link>` and Atom feed `id` rules accept it in place of `link`/`id`). Callers validating input for the low-level serializers directly must set `options.feedUrl` themselves first if they're relying on that fallback — same as they already must for serialization.
  */
-export function validateInput(input: FeedInput, format: FeedFormat): void {
+export function validateInput(rawInput: FeedInput | Feed, format: FeedFormat): void {
+  const input = toFeedInput(rawInput)
   assertValidFeedData(input)
   assertFormatRequirements(input, format)
 }
