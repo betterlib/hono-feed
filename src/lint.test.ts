@@ -327,8 +327,12 @@ describe('lintInput rules', () => {
   it('flags an enclosure with no type or a zero length', () => {
     const noLength = withItem({ enclosure: { url: 'https://a.test/a.mp3', type: 'audio/mpeg' } })
     expect(lintInput(noLength, 'rss')).toEqual([expect.stringMatching(/no "length"/)])
+    expect(lintInput(noLength, 'atom')).toEqual([])
+    expect(lintInput(noLength, 'json')).toEqual([])
     const noType = withItem({ enclosure: { url: 'https://a.test/a.mp3', type: '', length: 5 } })
-    expect(lintInput(noType, 'rss')).toEqual([expect.stringMatching(/no "type"/)])
+    for (const format of ['rss', 'atom', 'json'] as const) {
+      expect(lintInput(noType, format)).toEqual([expect.stringMatching(/no "type"/)])
+    }
     const ok = withItem({
       enclosure: { url: 'https://a.test/a.mp3', type: 'audio/mpeg', length: 5 },
     })

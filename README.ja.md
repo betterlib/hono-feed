@@ -848,7 +848,7 @@ const xml = toAtom({ options, items }, { baseUrl: 'https://example.com' })
 
 ## リント
 
-`validateInput` がエラーにするのは、不正なドキュメントになる入力だけです。たとえばタイトルや Atom の author がない場合です。`lintInput` は、仕様上は省略可能でも、リーダーやディレクトリが期待している項目がないことも指摘します。フィードの `description`、`language`、`image` がない、記事に `id`、`author`、日付がない、`podcast` を設定したのにポッドキャストのメタデータが足りない、などです。よくある間違いも見つけます。記事の `id` の重複、`en-US` を `en_US` と書いた場合のような言語タグではない `language`、未来の日付 (多くはタイムゾーンの取り違え)、`content` や `description` に残った相対 URL、`type` や `length` がない enclosure、本文が `contentText` だけの RSS の記事 (RSS には `contentText` が出力されません)、長すぎるタイトルや HTML を含むタイトル、`paging` なしで 100 件を超える記事などです。
+`validateInput` がエラーにするのは、不正なドキュメントになる入力だけです。たとえばタイトルや Atom の author がない場合です。`lintInput` は、仕様上は省略可能でも、リーダーやディレクトリが期待している項目がないことも指摘します。フィードの `description`、`language`、`image` がない、記事に `id`、`author`、日付がない、`podcast` を設定したのにポッドキャストのメタデータが足りない、などです。よくある間違いも見つけます。記事の `id` の重複、`en-US` を `en_US` と書いた場合のような言語タグではない `language`、未来の日付 (多くはタイムゾーンの取り違え)、`content` や `description` に残った相対 URL、`type` がない enclosure (RSS では `length` がない場合も)、本文が `contentText` だけの RSS の記事 (RSS には `contentText` が出力されません)、長すぎるタイトルや HTML を含むタイトル、`paging` なしで 100 件を超える記事などです。
 
 `lintInput` は例外を投げず、警告を `string[]` で返します。問題がなければ空の配列です。`serveFeed` はこれを呼ばないので、テストや CI で使ってください。
 
