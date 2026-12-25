@@ -354,6 +354,8 @@ export interface FeedPodcast {
   type?: 'episodic' | 'serial'
   /** `podcast:guid` — a stable identifier for the podcast itself, distinct from any episode id. */
   guid?: string
+  /** `podcast:podping` — whether this feed sends Podping notifications when it changes. */
+  usesPodping?: boolean
   /** `podcast:locked` — `true` tells other hosting platforms not to import this feed. */
   locked?: boolean
   /**

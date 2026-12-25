@@ -807,6 +807,7 @@ Beyond `guid` / `locked` / `funding` / `transcript` / `chapters`, these [Podcast
 | `podcast:socialInteract` | `socialInteract: [{ protocol, uri?, accountId?, accountUrl?, priority? }]` | same |
 | `podcast:txt` | `txt: [{ value, purpose? }]` | same |
 | `podcast:medium` | `medium: 'podcast' \| 'music' \| 'video' \| …` | — |
+| `podcast:podping` | `usesPodping: boolean` | — |
 | `podcast:updateFrequency` | `updateFrequency: { text, rrule?, dtstart?, complete? }` | — |
 | `podcast:block` | `podcastBlock: [{ blocked, id? }]` | — |
 | `podcast:trailer` | `trailer: [{ title, url, pubDate, length?, type?, season? }]` | — |
@@ -864,6 +865,7 @@ For an HTML `<head>`:
 | `podcast:socialInteract` | `socialInteract: [{ protocol, uri?, accountId?, accountUrl?, priority? }]` | 同じ |
 | `podcast:txt` | `txt: [{ value, purpose? }]` | 同じ |
 | `podcast:medium` | `medium: 'podcast' \| 'music' \| 'video' \| …` | なし |
+| `podcast:podping` | `usesPodping: boolean` | なし |
 | `podcast:updateFrequency` | `updateFrequency: { text, rrule?, dtstart?, complete? }` | なし |
 | `podcast:block` | `podcastBlock: [{ blocked, id? }]` | なし |
 | `podcast:trailer` | `trailer: [{ title, url, pubDate, length?, type?, season? }]` | なし |

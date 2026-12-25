@@ -43,6 +43,7 @@ function hasItunesFeedFields(p: NonNullable<FeedOptions['podcast']>): boolean {
 function hasPodcastNsFeedFields(p: NonNullable<FeedOptions['podcast']>): boolean {
   return (
     p.guid !== undefined ||
+    p.usesPodping !== undefined ||
     p.locked !== undefined ||
     (p.funding?.length ?? 0) > 0 ||
     (p.person?.length ?? 0) > 0 ||
@@ -240,6 +241,9 @@ export function podcastChannelNodes(p: FeedOptions['podcast'], base: string | un
   if (p.complete) nodes.push(tag('itunes:complete', 'Yes'))
   if (p.newFeedUrl) nodes.push(tag('itunes:new-feed-url', absolutize(p.newFeedUrl, base)))
   if (p.guid) nodes.push(tag('podcast:guid', p.guid))
+  if (p.usesPodping !== undefined) {
+    nodes.push(el('podcast:podping', { usesPodping: String(p.usesPodping) }))
+  }
   if (p.locked !== undefined) {
     nodes.push(el('podcast:locked', { owner: p.lockedOwner }, p.locked ? 'yes' : 'no'))
   }

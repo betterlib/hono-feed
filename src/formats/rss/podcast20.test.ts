@@ -370,6 +370,24 @@ describe('podcast:alternateEnclosure', () => {
   })
 })
 
+describe('podcast:podping', () => {
+  it.each([true, false])(
+    'declares the namespace and emits usesPodping=%s on the channel',
+    (usesPodping) => {
+      const out = toRSS(withFeed({ usesPodping }))
+      expect(out).toContain(NS)
+      expect(out.split('<item>')[0]).toContain(`<podcast:podping usesPodping="${usesPodping}"/>`)
+      expect(out.match(/<podcast:podping/g)).toHaveLength(1)
+    },
+  )
+
+  it('omits the element and namespace when unset', () => {
+    const out = toRSS(withFeed({}))
+    expect(out).not.toContain('podcast:podping')
+    expect(out).not.toContain(NS)
+  })
+})
+
 describe('podcast:txt', () => {
   const txt: PodcastTxt[] = [
     { value: 'S6l3-7890-1234', purpose: 'applepodcastsverify' },

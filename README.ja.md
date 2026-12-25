@@ -519,6 +519,7 @@ feed.addItem({
 | `podcast:socialInteract` | `socialInteract: [{ protocol, uri?, accountId?, accountUrl?, priority? }]` | 同じ |
 | `podcast:txt` | `txt: [{ value, purpose? }]` | 同じ |
 | `podcast:medium` | `medium: 'podcast' \| 'music' \| 'video' \| …` | なし |
+| `podcast:podping` | `usesPodping: boolean` | なし |
 | `podcast:updateFrequency` | `updateFrequency: { text, rrule?, dtstart?, complete? }` | なし |
 | `podcast:block` | `podcastBlock: [{ blocked, id? }]` | なし |
 | `podcast:trailer` | `trailer: [{ title, url, pubDate, length?, type?, season? }]` | なし |
