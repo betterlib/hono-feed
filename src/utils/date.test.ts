@@ -8,6 +8,12 @@ describe('date utils', () => {
     expect(rfc3339(d)).toBe('2026-06-29T00:00:00.000Z')
   })
 
+  it('throws on an invalid Date instead of formatting "Invalid Date"', () => {
+    const invalid = new Date(Number.NaN)
+    expect(() => rfc822(invalid)).toThrow(RangeError)
+    expect(() => rfc822(invalid)).toThrow('Invalid time value')
+  })
+
   it('latestDate picks the max across updated/published', () => {
     const items = [
       { title: 'a', published: new Date('2026-01-01T00:00:00Z') },
