@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { lintInput } from './lint'
-import type { FeedInput } from './types'
+import { type LintOptions, lintInput } from './lint'
+import type { FeedFormat, FeedInput, FeedItem, FeedOptions } from './types'
 
 const clean: FeedInput = {
   options: {
@@ -20,6 +20,75 @@ const clean: FeedInput = {
     },
   ],
 }
+
+describe('lintInput undeclared-prefix', () => {
+  const withXml = (options: Partial<FeedOptions>, item: Partial<FeedItem> = {}): FeedInput => ({
+    options: { ...clean.options, ...options },
+    items: clean.items.map((i) => ({ ...i, ...item })),
+  })
+  const undeclared = (owner: string, prefix: string) =>
+    `${owner}.customXml: the prefix "${prefix}" is not declared — XML parsers reject the whole feed; add "xmlns:${prefix}" to "customNamespaces"`
+
+  const DOCUMENTS: [name: string, format: FeedFormat, options: LintOptions][] = [
+    ['RSS 2.0', 'rss', {}],
+    ['RSS 1.0', 'rss', { rssVersion: '1.0' }],
+    ['Atom', 'atom', {}],
+  ]
+
+  it.each(DOCUMENTS)('reports a prefix on an element or an attribute in %s', (_, format, opts) => {
+    const input = withXml(
+      { customXml: [{ name: 'foo:a' }, { name: 'foo:b' }] },
+      { customXml: [{ name: 'plain', children: [{ name: 'b', attrs: { 'bar:c': 1 } }] }] },
+    )
+    expect(lintInput(input, format, opts)).toEqual([
+      undeclared('feed', 'foo'),
+      undeclared('item[0]', 'bar'),
+    ])
+  })
+
+  it.each(DOCUMENTS)('accepts a declared prefix in %s', (_, format, opts) => {
+    const input = withXml({
+      customNamespaces: { 'xmlns:foo': 'https://example.com/ns' },
+      customXml: [
+        { name: 'foo:a', attrs: { 'xml:lang': 'en' } },
+        {
+          name: 'bar:a',
+          attrs: { 'xmlns:bar': 'https://example.com/bar', 'bar:b': 1 },
+          children: [{ name: 'bar:c' }],
+        },
+      ],
+    })
+    expect(lintInput(input, format, opts)).toEqual([])
+  })
+
+  it('limits a declaration in "attrs" to the element and its children', () => {
+    const input = withXml({
+      customXml: [
+        { name: 'foo:a', attrs: { 'xmlns:foo': 'https://example.com/ns' } },
+        { name: 'foo:b' },
+        { name: 'bar:a', attrs: { 'xmlns:bar': undefined } },
+      ],
+    })
+    expect(lintInput(input, 'rss')).toEqual([undeclared('feed', 'foo'), undeclared('feed', 'bar')])
+  })
+
+  it('knows the prefixes hono-feed declares for the fields and the version in use', () => {
+    const itunes = { customXml: [{ name: 'itunes:new-feed-url', text: 'https://example.com/' }] }
+    const podcast = { image: 'https://example.com/a.png', category: ['Arts'], explicit: false }
+    expect(lintInput(withXml(itunes), 'rss')).toEqual([undeclared('feed', 'itunes')])
+    expect(lintInput(withXml({ ...itunes, podcast }), 'rss')).toEqual([])
+    expect(lintInput(withXml({ ...itunes, podcast }), 'rss', { rssVersion: '1.0' })).toEqual([
+      undeclared('feed', 'itunes'),
+    ])
+  })
+
+  it('says nothing where customXml is left out or the feed cannot be generated', () => {
+    const foo = [{ name: 'foo:a' }]
+    expect(lintInput(withXml({ customXml: foo }), 'json')).toEqual([])
+    expect(lintInput(withXml({ customXml: foo }), 'rss', { rssVersion: '0.90' })).toEqual([])
+    expect(lintInput(withXml({ customXml: [...foo, { name: 'not a name' }] }), 'rss')).toEqual([])
+  })
+})
 
 describe('lintInput', () => {
   it('returns no warnings for a fully-populated feed, in every format', () => {
