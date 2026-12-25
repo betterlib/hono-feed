@@ -58,5 +58,9 @@ export function toRSS10(input: FeedInput, opts: SerializeOptions): string {
     },
     nodes,
   )
-  return xmlDocument(root, { pretty: opts.pretty, version: opts.xmlVersion })
+  return xmlDocument(root, {
+    pretty: opts.pretty,
+    version: opts.xmlVersion,
+    stylesheet: absolutize(opts.stylesheet, base),
+  })
 }

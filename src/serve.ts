@@ -303,6 +303,7 @@ function finishServeFeed(
     lastModified = true,
     pretty = false,
     xmlVersion,
+    stylesheet,
     suppressDeprecationWarnings,
   } = options
 
@@ -332,6 +333,7 @@ function finishServeFeed(
     baseUrl: base,
     feedUrl,
     xmlVersion,
+    stylesheet,
     rssVersion,
     atomVersion,
     jsonFeedVersion,

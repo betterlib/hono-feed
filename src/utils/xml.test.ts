@@ -36,6 +36,18 @@ describe('xml utils', () => {
     expect(xmlDocument(doc, { version: '1.1' }).startsWith('<?xml version="1.1"')).toBe(true)
   })
 
+  it('puts an escaped stylesheet instruction between the declaration and the root', () => {
+    const stylesheet = '/a.css?x=1&y="?><b/>'
+    const instruction =
+      '<?xml-stylesheet type="text/css" href="/a.css?x=1&amp;y=&quot;?&gt;&lt;b/&gt;"?>'
+    expect(xmlDocument(el('root'), { stylesheet })).toBe(
+      `<?xml version="1.0" encoding="utf-8"?>${instruction}<root/>`,
+    )
+    expect(xmlDocument(el('root'), { stylesheet, pretty: true })).toBe(
+      `<?xml version="1.0" encoding="utf-8"?>\n${instruction}\n<root/>`,
+    )
+  })
+
   it('omits null/undefined/false attributes and renders boolean true as ="true"', () => {
     expect(xmlDocument(el('x', { a: undefined, b: false, c: true, d: null }))).toContain(
       '<x c="true"/>',

@@ -65,7 +65,11 @@ export function toAtom10(input: FeedInput, opts: SerializeOptions): string {
       : undefined,
     ...validateCustomNamespaces(options.customNamespaces),
   }
-  return xmlDocument(el('feed', attrs, feed), { pretty: opts.pretty, version: opts.xmlVersion })
+  return xmlDocument(el('feed', attrs, feed), {
+    pretty: opts.pretty,
+    version: opts.xmlVersion,
+    stylesheet: absolutize(opts.stylesheet, base),
+  })
 }
 
 function atomEntry10(item: FeedItem, options: FeedOptions, base?: string): Node {

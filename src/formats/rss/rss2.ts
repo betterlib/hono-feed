@@ -65,7 +65,11 @@ export function toRSS2(input: FeedInput, opts: SerializeOptions): string {
     },
     [tag('channel', channel)],
   )
-  return xmlDocument(root, { pretty: opts.pretty, version: opts.xmlVersion })
+  return xmlDocument(root, {
+    pretty: opts.pretty,
+    version: opts.xmlVersion,
+    stylesheet: absolutize(opts.stylesheet, base),
+  })
 }
 
 // Channel children before the items: metadata, then the `<image>`, podcast and custom elements.
