@@ -1,6 +1,13 @@
 import type { FeedInput, SerializeOptions } from '../../types'
 import { absolutize } from '../../utils/url'
-import { el, type Node, specToNode, validateCustomNamespaces, xmlDocument } from '../../utils/xml'
+import {
+  el,
+  type Node,
+  specToNode,
+  tag,
+  validateCustomNamespaces,
+  xmlDocument,
+} from '../../utils/xml'
 import { rdfChannelNodes, rdfFeedUri, rdfItem } from './rdf-item'
 
 // RSS 1.1: `<Channel>` root in the rss1.1# namespace. Items nest directly under `<items>` (no rdf:Seq). Uses Dublin Core + content modules like RSS 1.0.
@@ -10,6 +17,7 @@ export function toRSS11(input: FeedInput, opts: SerializeOptions): string {
 
   const feedUri = rdfFeedUri(options, opts, '1.1')
   const home = absolutize(options.link, base)
+  const imageUrl = absolutize(options.image, base)
 
   const itemNodes: Node[] = []
   for (const item of items) {
@@ -17,6 +25,13 @@ export function toRSS11(input: FeedInput, opts: SerializeOptions): string {
   }
 
   const channel = rdfChannelNodes(options, home, feedUri, false)
+  if (imageUrl) {
+    // Unlike in 1.0, <image> is nested in the channel and its <link> is optional (§4.7).
+    const image: Node[] = [tag('title', options.title)]
+    if (home) image.push(tag('link', home))
+    image.push(tag('url', imageUrl))
+    channel.push(el('image', { 'rdf:parseType': 'Resource' }, image))
+  }
   // The spec makes rdf:parseType="Collection" mandatory on <items> (it replaces 1.0's rdf:Seq).
   channel.push(el('items', { 'rdf:parseType': 'Collection' }, itemNodes))
   // Escape hatch: appended unconditionally — RDF has no per-element gating to opt out of.
