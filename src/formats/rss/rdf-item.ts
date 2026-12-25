@@ -18,7 +18,8 @@ export function rdfItem(
   const link = absolutize(item.link, base) ?? uri
   ch.push(tag('link', link))
   if (item.description) ch.push(tag('description', item.description))
-  if (item.published) ch.push(tag('dc:date', rfc3339(item.published)))
+  const date = item.published ?? item.updated
+  if (date) ch.push(tag('dc:date', rfc3339(date)))
   // One dc:creator per named author (the RSS Best Practices Profile allows several).
   for (const author of toList(item.author)) {
     if (author.name) ch.push(tag('dc:creator', author.name))
