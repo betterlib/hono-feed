@@ -1053,6 +1053,52 @@ describe('serveFeed: lazy input', () => {
   })
 })
 
+// Promise-like, but not an instance of the global Promise, as query builders and other realms return.
+function thenable<T>(value: T | Promise<T>): PromiseLike<T> {
+  const promise = Promise.resolve(value)
+  // biome-ignore lint/suspicious/noThenProperty: a thenable is what these tests are about
+  return { then: (onFulfilled, onRejected) => promise.then(onFulfilled, onRejected) }
+}
+
+describe('serveFeed: thenables', () => {
+  it('awaits a thenable from a lazy input', async () => {
+    let wasPromise: boolean | undefined
+    const a = new Hono()
+    a.get('/feed', (c) => {
+      const res = serveFeed(c, () => thenable(buildFeed()))
+      wasPromise = res instanceof Promise
+      return res
+    })
+    const res = await a.request('/feed')
+    expect(wasPromise).toBe(true)
+    expect(res.status).toBe(200)
+    expect(await res.text()).toContain('<rss')
+  })
+
+  it('awaits a thenable from etagFrom, on a match and on a miss', async () => {
+    const inputFn = vi.fn(() => thenable(buildFeed()))
+    const a = new Hono()
+    a.get('/feed', (c) => serveFeed(c, inputFn, { etagFrom: () => thenable('rev-1') }))
+    const match = await a.request('/feed', { headers: { 'if-none-match': 'W/"rev-1"' } })
+    expect(match.status).toBe(304)
+    expect(inputFn).not.toHaveBeenCalled()
+    const miss = await a.request('/feed', { headers: { 'if-none-match': 'W/"stale"' } })
+    expect(miss.status).toBe(200)
+    expect(miss.headers.get('etag')).toBe('W/"rev-1"')
+  })
+
+  it('passes on the error of a thenable that rejects', async () => {
+    const a = new Hono()
+    a.onError((err, c) => c.text(err.message, 500))
+    a.get('/feed', (c) =>
+      serveFeed(c, () => thenable<FeedInput>(Promise.reject(new Error('db down')))),
+    )
+    const res = await a.request('/feed')
+    expect(res.status).toBe(500)
+    expect(await res.text()).toBe('db down')
+  })
+})
+
 describe('serveFeed: etagFrom', () => {
   it('answers 304 from a matching If-None-Match without ever resolving input', async () => {
     const inputFn = vi.fn(() => buildFeed())
