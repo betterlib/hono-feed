@@ -1082,14 +1082,14 @@ app.post('/publish', async (c) => {
 ```
 
 :::kiritan{locale=en}
-`notifyHub` never rejects. A non-2xx response, a network error and an aborted request (pass `{ signal }` to set a timeout) are all reported in the results, so one unreachable hub can't fail your publishing code. Subscribers still get the update at their next poll.
+`notifyHub` never rejects. A non-2xx response, a network error and an aborted request (pass `{ signal }` to set a timeout) are all reported in the results, so one unreachable hub can't fail your publishing code. When the request itself fails, `status` is `0` and `error` holds what `fetch` threw. Subscribers still get the update at their next poll.
 
 ## Pagination
 
 `paging` on `FeedOptions` implements [RFC 5005](https://www.rfc-editor.org/rfc/rfc5005) (Feed Paging and Archiving), for a feed too large to send as one document:
 :::
 :::kiritan{locale=ja}
-`notifyHub` が返す Promise は reject されません。2xx 以外のレスポンス、ネットワークエラー、中断されたリクエスト (タイムアウトさせたいときは `{ signal }` を渡します)は、すべて戻り値の結果で知らせます。そのため、届かないハブが 1 つあっても、公開の処理全体が失敗することはありません。どの場合も、購読者は次のポーリングで更新を受け取れます。
+`notifyHub` が返す Promise は reject されません。2xx 以外のレスポンス、ネットワークエラー、中断されたリクエスト (タイムアウトさせたいときは `{ signal }` を渡します)は、すべて戻り値の結果で知らせます。そのため、届かないハブが 1 つあっても、公開の処理全体が失敗することはありません。リクエスト自体が失敗したときは `status` が `0` になり、`fetch` が投げたエラーが `error` に入ります。どの場合も、購読者は次のポーリングで更新を受け取れます。
 
 ## ページネーション
 

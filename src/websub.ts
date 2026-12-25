@@ -3,6 +3,8 @@ export interface NotifyHubResult {
   hub: string
   ok: boolean
   status: number
+  /** What `fetch` threw, such as a `TypeError` for a network error or an `AbortError`. Only set when `status` is `0`. */
+  error?: unknown
 }
 
 export interface NotifyHubOptions {
@@ -51,8 +53,8 @@ export async function notifyHub(
         // Nothing reads the hub's reply. Cancelling the body releases the connection now instead of at garbage collection; the status is already known, so a failed cancel changes nothing.
         await res.body?.cancel().catch(() => {})
         return { hub: h, ok: res.ok, status: res.status }
-      } catch {
-        return { hub: h, ok: false, status: 0 }
+      } catch (error) {
+        return { hub: h, ok: false, status: 0, error }
       }
     }),
   )

@@ -675,7 +675,7 @@ app.post('/publish', async (c) => {
 })
 ```
 
-`notifyHub` never rejects. A non-2xx response, a network error and an aborted request (pass `{ signal }` to set a timeout) are all reported in the results, so one unreachable hub can't fail your publishing code. Subscribers still get the update at their next poll.
+`notifyHub` never rejects. A non-2xx response, a network error and an aborted request (pass `{ signal }` to set a timeout) are all reported in the results, so one unreachable hub can't fail your publishing code. When the request itself fails, `status` is `0` and `error` holds what `fetch` threw. Subscribers still get the update at their next poll.
 
 ## Pagination
 
