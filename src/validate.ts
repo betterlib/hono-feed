@@ -285,7 +285,7 @@ function assertRequiredSharedFields(
   podcast: {
     person?: PodcastPerson[]
     license?: PodcastLicense
-    location?: PodcastLocation
+    location?: PodcastLocation | PodcastLocation[]
     txt?: PodcastTxt[]
     images?: { srcset: string }
   },
@@ -295,7 +295,10 @@ function assertRequiredSharedFields(
     assertRequiredFields(person, ['name'], `${label}.person[${j}]`)
   })
   if (podcast.license) assertRequiredFields(podcast.license, ['identifier'], `${label}.license`)
-  if (podcast.location) assertRequiredFields(podcast.location, ['name'], `${label}.location`)
+  toList(podcast.location).forEach((location, j) => {
+    const index = Array.isArray(podcast.location) ? `[${j}]` : ''
+    assertRequiredFields(location, ['name'], `${label}.location${index}`)
+  })
   podcast.txt?.forEach((txt, j) => {
     assertRequiredFields(txt, ['value'], `${label}.txt[${j}]`)
   })

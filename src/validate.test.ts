@@ -216,6 +216,10 @@ describe('validateInput', () => {
           build: (missing: object) => on({ location: { ...location, ...missing } }),
         },
         {
+          path: `${owner}.podcast.location[1].name`,
+          build: (missing: object) => on({ location: [location, { ...location, ...missing }] }),
+        },
+        {
           path: `${owner}.podcast.txt[1].value`,
           build: (missing: object) => on({ txt: [txt, { ...txt, ...missing }] }),
         },

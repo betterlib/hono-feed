@@ -114,14 +114,27 @@ export interface PodcastLicense {
   url?: string
 }
 
-/** `podcast:location` (Podcasting 2.0) — the subject or origin of the show or episode. */
+/**
+ * `podcast:location` (Podcasting 2.0) — the subject or origin of the show or episode.
+ *
+ * @example
+ * // An episode about a museum in Birmingham, recorded in Austin.
+ * location: [
+ *   { name: 'Birmingham Civil Rights Museum', rel: 'subject', geo: 'geo:33.5159981,-86.8146098' },
+ *   { name: 'Austin', rel: 'creator', osm: 'R113314', country: 'US' },
+ * ]
+ */
 export interface PodcastLocation {
   /** Human-readable place name (the element's text). */
   name: string
+  /** What the place is to the content: what it is about (`'subject'`, which apps assume when unset) or where it was made (`'creator'`). */
+  rel?: 'subject' | 'creator'
   /** A `geo:` URI, e.g. `'geo:30.2672,-97.7431'`. */
   geo?: string
   /** OpenStreetMap identifier, e.g. `'R113314'`. */
   osm?: string
+  /** ISO 3166-1 alpha-2 country code, e.g. `'US'`. */
+  country?: string
 }
 
 /**
@@ -382,8 +395,8 @@ export interface FeedPodcast {
   medium?: PodcastMedium
   /** `podcast:updateFrequency` — the intended release schedule (text plus optional `rrule`, `dtstart`, `complete`). */
   updateFrequency?: PodcastUpdateFrequency
-  /** `podcast:location`. */
-  location?: PodcastLocation
+  /** `podcast:location` — one element per entry. */
+  location?: PodcastLocation | PodcastLocation[]
   /** `podcast:image` — one element per entry. Named apart from `image`, which is `itunes:image`. */
   podcastImage?: PodcastImage | PodcastImage[]
   /**
@@ -434,8 +447,8 @@ export interface ItemPodcast {
   person?: PodcastPerson[]
   /** `podcast:license`. */
   license?: PodcastLicense
-  /** `podcast:location`. */
-  location?: PodcastLocation
+  /** `podcast:location` — one element per entry. */
+  location?: PodcastLocation | PodcastLocation[]
   /** `podcast:image` — one element per entry. Named apart from `image`, which is `itunes:image`. */
   podcastImage?: PodcastImage | PodcastImage[]
   /**
