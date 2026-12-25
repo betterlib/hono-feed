@@ -3,7 +3,7 @@ import type { ServeFeedOptions, XmlVersion } from './types'
 import { assertValidDate, rfc822 } from './utils/date'
 import { OPML_MIME_TYPE } from './utils/mime'
 import { DEFAULT_CACHE_CONTROL, extraHeaders, respond } from './utils/respond'
-import { absolutize } from './utils/url'
+import { absolutize, assertBaseUrl } from './utils/url'
 import { el, type Node, tag, xmlDocument } from './utils/xml'
 
 /** One `<outline>` of an OPML document: a feed subscription, or a folder holding more outlines. */
@@ -115,6 +115,7 @@ export function toOPML(input: OpmlInput, options: OpmlOptions = {}): string {
   assertValidDate(input.dateModified, 'OPML "dateModified"')
   assertOutlines(input.outlines, 'outlines')
   const base = options.baseUrl
+  assertBaseUrl(base)
 
   const head: Node[] = []
   if (input.title) head.push(tag('title', input.title))

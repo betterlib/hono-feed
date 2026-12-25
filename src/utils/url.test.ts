@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { absolutize, hasIriScheme, isUrl, selfUrl } from './url'
+import { absolutize, assertBaseUrl, hasIriScheme, isUrl, selfUrl } from './url'
 
 describe('url utils', () => {
   it('absolutizes relative URLs and leaves absolute/undefined ones alone', () => {
@@ -13,6 +13,29 @@ describe('url utils', () => {
   it('returns the original string when the base is not a valid URL', () => {
     expect(absolutize('/a', 'not a valid base')).toBe('/a')
   })
+
+  it.each(['https://example.com', 'https://example.com/blog/', 'http://localhost:3000'])(
+    'accepts %s as a base',
+    (baseUrl) => {
+      expect(() => assertBaseUrl(baseUrl)).not.toThrow()
+    },
+  )
+
+  it.each([undefined, ''])('accepts %j as an unset base', (baseUrl) => {
+    expect(() => assertBaseUrl(baseUrl)).not.toThrow()
+  })
+
+  // "localhost:3000" parses as a URL with the scheme "localhost:", but nothing resolves against it.
+  it.each(['example.com', 'localhost:3000', '/blog', '//example.com', 'mailto:a@example.com'])(
+    'rejects %j as a base',
+    (baseUrl) => {
+      expect(() => assertBaseUrl(baseUrl)).toThrow(
+        new TypeError(
+          `hono-feed: "baseUrl" must be an absolute URL, such as "https://example.com" (got ${JSON.stringify(baseUrl)})`,
+        ),
+      )
+    },
+  )
 
   it('selfUrl: a serialize-time feedUrl wins over the option', () => {
     expect(
