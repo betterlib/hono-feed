@@ -324,6 +324,33 @@ describe('podcast:soundbite', () => {
   })
 })
 
+describe('podcast:location', () => {
+  const locations: ItemPodcast['location'] = [
+    { name: 'Birmingham Civil Rights Museum', rel: 'subject', geo: 'geo:33.5159981,-86.8146098' },
+    { name: 'Austin', rel: 'creator', osm: 'R113314', country: 'US' },
+  ]
+  const expected =
+    '<podcast:location rel="subject" geo="geo:33.5159981,-86.8146098">Birmingham Civil Rights Museum</podcast:location>' +
+    '<podcast:location rel="creator" osm="R113314" country="US">Austin</podcast:location>'
+
+  it('emits one element per entry of a list, at feed and item level', () => {
+    const channel = toRSS(withFeed({ location: locations })).split('<item>')[0]
+    expect(channel).toContain(NS)
+    expect(channel).toContain(expected)
+    const [head, item] = toRSS(withItem({ location: locations })).split('<item>')
+    expect(head).toContain(NS)
+    expect(item).toContain(expected)
+  })
+
+  it('emits nothing for an empty list, not even the namespace', () => {
+    for (const input of [withFeed({ location: [] }), withItem({ location: [] })]) {
+      const out = toRSS(input)
+      expect(out).not.toContain('podcast:location')
+      expect(out).not.toContain(NS)
+    }
+  })
+})
+
 describe('podcast:alternateEnclosure', () => {
   it('emits one element per entry, with its sources and integrity', () => {
     const input = withItem({
