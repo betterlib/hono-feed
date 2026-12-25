@@ -13,7 +13,7 @@ export function absolutize(url: string | undefined, baseUrl?: string): string | 
 
 /** Throw for a `baseUrl` that nothing can be resolved against, such as `example.com`. Resolving a path finds more than parsing does: `localhost:3000` parses, with `localhost:` as its scheme. */
 export function assertBaseUrl(baseUrl: string | undefined): void {
-  if (baseUrl === undefined) return
+  if (!baseUrl) return
   try {
     new URL('/', baseUrl)
   } catch {

@@ -21,12 +21,12 @@ describe('url utils', () => {
     },
   )
 
-  it('accepts an unset base', () => {
-    expect(() => assertBaseUrl(undefined)).not.toThrow()
+  it.each([undefined, ''])('accepts %j as an unset base', (baseUrl) => {
+    expect(() => assertBaseUrl(baseUrl)).not.toThrow()
   })
 
   // "localhost:3000" parses as a URL with the scheme "localhost:", but nothing resolves against it.
-  it.each(['example.com', 'localhost:3000', '/blog', '//example.com', 'mailto:a@example.com', ''])(
+  it.each(['example.com', 'localhost:3000', '/blog', '//example.com', 'mailto:a@example.com'])(
     'rejects %j as a base',
     (baseUrl) => {
       expect(() => assertBaseUrl(baseUrl)).toThrow(
