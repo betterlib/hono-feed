@@ -27,7 +27,7 @@ pnpm install --frozen-lockfile
 | `pnpm run ci` | The same Biome checks without writing — what CI runs |
 | `pnpm build:docs` | Regenerate the localized docs from `base/*.base.md` (Kiritan) |
 | `pnpm check:docs` | Fail if a generated doc is out of sync with its base file |
-| `pnpm check:package` | Build, then check the package's exports and types and load every entry point |
+| `pnpm check:package` | Build, then check the package's exports and types, load every entry point and check its [bundle size](#bundle-size) |
 
 Before opening a pull request, make sure the full set passes:
 
@@ -54,6 +54,12 @@ Every supported version value is a typed union in `src/types.ts`, which keeps in
 4. Update the version tables in `base/README.base.md` and add a test.
 
 If you're **deprecating** a version, call `warnDeprecated(key, message, code)` from `src/utils/deprecation.ts` in that format's `index.ts`, guarded by `!opts.suppressDeprecationWarnings`. It fires once per process, tags the warning with a stable code, and respects the usual mute switches. Assign the next `HONOFEED_DEP00NN` code and add a row to [HONOFEED\_DEP.md](HONOFEED_DEP.md) (edit `base/HONOFEED_DEP.base.md`).
+
+## Bundle size
+
+`hono-feed/rss`, `hono-feed/atom` and `hono-feed/json` let an app bundle only the format it serves. The last step of `pnpm check:package` protects that: `scripts/check-size.mjs` bundles and minifies every entry point, and fails when one is over its limit or has none. The limits are in that file. To run this step alone, use `pnpm build && node scripts/check-size.mjs`.
+
+When it fails, first look for an import that pulls in code the entry point doesn't need. Raise the limit only when the entry point grew because of a feature that belongs in it. Do that in the same pull request, and say so in the description. A new entry point needs a limit of its own.
 
 ## Pull requests
 

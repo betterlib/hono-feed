@@ -114,14 +114,27 @@ export interface PodcastLicense {
   url?: string
 }
 
-/** `podcast:location` (Podcasting 2.0) — the subject or origin of the show or episode. */
+/**
+ * `podcast:location` (Podcasting 2.0) — the subject or origin of the show or episode.
+ *
+ * @example
+ * // An episode about a museum in Birmingham, recorded in Austin.
+ * location: [
+ *   { name: 'Birmingham Civil Rights Museum', rel: 'subject', geo: 'geo:33.5159981,-86.8146098' },
+ *   { name: 'Austin', rel: 'creator', osm: 'R113314', country: 'US' },
+ * ]
+ */
 export interface PodcastLocation {
   /** Human-readable place name (the element's text). */
   name: string
+  /** What the place is to the content: what it is about (`'subject'`, which apps assume when unset) or where it was made (`'creator'`). */
+  rel?: 'subject' | 'creator'
   /** A `geo:` URI, e.g. `'geo:30.2672,-97.7431'`. */
   geo?: string
   /** OpenStreetMap identifier, e.g. `'R113314'`. */
   osm?: string
+  /** ISO 3166-1 alpha-2 country code, e.g. `'US'`. */
+  country?: string
 }
 
 /**
@@ -310,6 +323,18 @@ export interface PodcastRemoteItem {
   title?: string
 }
 
+/** `podcast:chat` (Podcasting 2.0) — the official chat of the show or episode. */
+export interface PodcastChat {
+  /** Host name of the chat server, e.g. `'irc.zeronode.net'`. */
+  server: string
+  /** Protocol in use, e.g. `'irc'`, `'xmpp'`, `'nostr'` or `'matrix'`. */
+  protocol: string
+  /** Account of the podcaster on that server. */
+  accountId?: string
+  /** Room, channel or topic, in the form the protocol uses, e.g. `'#myawesomepodcast'`. */
+  space?: string
+}
+
 /** `podcast:txt` (Podcasting 2.0) — free-form text, such as a verification token (e.g. `purpose: 'applepodcastsverify'`). */
 export interface PodcastTxt {
   /** Text content of the element. */
@@ -382,8 +407,8 @@ export interface FeedPodcast {
   medium?: PodcastMedium
   /** `podcast:updateFrequency` — the intended release schedule (text plus optional `rrule`, `dtstart`, `complete`). */
   updateFrequency?: PodcastUpdateFrequency
-  /** `podcast:location`. */
-  location?: PodcastLocation
+  /** `podcast:location` — one element per entry. */
+  location?: PodcastLocation | PodcastLocation[]
   /** `podcast:image` — one element per entry. Named apart from `image`, which is `itunes:image`. */
   podcastImage?: PodcastImage | PodcastImage[]
   /**
@@ -404,6 +429,8 @@ export interface FeedPodcast {
   publisher?: Pick<PodcastRemoteItem, 'feedGuid' | 'feedUrl' | 'title'>
   /** `podcast:socialInteract` — one element per entry. */
   socialInteract?: PodcastSocialInteract[]
+  /** `podcast:chat`. */
+  chat?: PodcastChat
   /** `podcast:txt` — one element per entry. */
   txt?: PodcastTxt[]
 }
@@ -434,8 +461,8 @@ export interface ItemPodcast {
   person?: PodcastPerson[]
   /** `podcast:license`. */
   license?: PodcastLicense
-  /** `podcast:location`. */
-  location?: PodcastLocation
+  /** `podcast:location` — one element per entry. */
+  location?: PodcastLocation | PodcastLocation[]
   /** `podcast:image` — one element per entry. Named apart from `image`, which is `itunes:image`. */
   podcastImage?: PodcastImage | PodcastImage[]
   /**
@@ -446,6 +473,8 @@ export interface ItemPodcast {
   images?: PodcastImages
   /** `podcast:socialInteract` — one element per entry. */
   socialInteract?: PodcastSocialInteract[]
+  /** `podcast:chat`. */
+  chat?: PodcastChat
   /** `podcast:season` — unlike `season` (`itunes:season`), it can carry a name. */
   podcastSeason?: PodcastSeason
   /** `podcast:episode` — unlike `episode` (`itunes:episode`), it can be fractional and carry a display label. */
@@ -632,7 +661,10 @@ export interface ItemSource {
 }
 
 export interface FeedItem {
-  title: string
+  /**
+   * Optional, for short posts without one. RSS 2.0 and 0.92 to 0.94 then need a `description`, Atom gets an empty `<title>` (RFC 4287 §4.1.2 requires the element) and JSON Feed leaves it out. RSS 0.90, 0.91, 1.0 and 1.1 require a title.
+   */
+  title?: string
   link?: string
   /** Unique id (Atom id / RSS guid / JSON id). Falls back to `link`. */
   id?: string
@@ -722,6 +754,10 @@ export interface SerializeOptions {
    * XML declaration version (RSS/Atom). Default '1.0'. `'1.1'` is rejected for Atom (RFC 4287 §2 requires XML 1.0) and RSS 0.90 (its spec pins the exact declaration).
    */
   xmlVersion?: XmlVersion
+  /**
+   * URL of a CSS file that browsers apply when someone opens the feed, emitted as `<?xml-stylesheet?>` and resolved against `baseUrl`. JSON Feed and RSS 0.90 (its spec pins the start of the document) ignore it.
+   */
+  stylesheet?: string
   /** RSS version / structure. Default '2.0'. */
   rssVersion?: RssVersion
   /** Atom version. Default '1.0'. */
@@ -797,6 +833,10 @@ export interface ServeFeedOptions {
    * XML declaration version (RSS/Atom). Default '1.0'. `'1.1'` is rejected for Atom (RFC 4287 §2 requires XML 1.0) and RSS 0.90 (its spec pins the exact declaration).
    */
   xmlVersion?: XmlVersion
+  /**
+   * URL of a CSS file that browsers apply when someone opens the feed, e.g. `'/feed.css'`. Emitted as `<?xml-stylesheet?>` and resolved against `baseUrl` (default: the request origin). JSON Feed and RSS 0.90 ignore it.
+   */
+  stylesheet?: string
   /** RSS version / structure. Default '2.0'. */
   rssVersion?: RssVersion
   /** Atom version. Default '1.0'. */

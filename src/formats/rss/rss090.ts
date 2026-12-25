@@ -35,5 +35,6 @@ export function toRSS090(input: FeedInput, opts: SerializeOptions): string {
     },
     nodes,
   )
+  // No stylesheet: the spec pins how the document starts.
   return xmlDocument(root, { pretty: opts.pretty, version: opts.xmlVersion })
 }

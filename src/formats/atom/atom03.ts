@@ -27,7 +27,11 @@ export function toAtom03(input: FeedInput, opts: SerializeOptions): string {
 
   // renderAttrs drops undefined values, so xml:lang simply vanishes when language is unset.
   const attrs = { version: '0.3', xmlns: 'http://purl.org/atom/ns#', 'xml:lang': options.language }
-  return xmlDocument(el('feed', attrs, feed), { pretty: opts.pretty, version: opts.xmlVersion })
+  return xmlDocument(el('feed', attrs, feed), {
+    pretty: opts.pretty,
+    version: opts.xmlVersion,
+    stylesheet: absolutize(opts.stylesheet, base),
+  })
 }
 
 function atomEntry03(item: FeedItem, base?: string): Node {

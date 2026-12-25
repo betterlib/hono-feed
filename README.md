@@ -192,7 +192,7 @@ app.get('/feed', (c) => serveFeed(c, buildFeed(), { detectFromQuery: true }))
 // GET /feed?format=rss&version=0.91
 ```
 
-A value outside the accepted set (see [Feed versions](#feed-versions)) answers `400 Bad Request`. A valid value that the feed data can't satisfy, such as `?version=0.91` without `language` or `?format=atom` without an author, answers `422 Unprocessable Entity` instead of throwing, because the request caused the failure. The same failure with a format or version set in code still throws, because that is a bug in the route. Data that is invalid in every format, such as a missing title, always throws. Both error responses send `Cache-Control: no-store` whatever `cacheControl` says, because the same URL can succeed once the feed data changes.
+A value outside the accepted set (see [Feed versions](#feed-versions)) answers `400 Bad Request`. A valid value that the feed data can't satisfy, such as `?version=0.91` without `language` or `?format=atom` without an author, answers `422 Unprocessable Entity` instead of throwing, because the request caused the failure. The same failure with a format or version set in code still throws, because that is a bug in the route. Data that is invalid in every format, such as a missing feed title, always throws. Both error responses send `Cache-Control: no-store` whatever `cacheControl` says, because the same URL can succeed once the feed data changes.
 
 `detectFromQuery` turns on both `detectFormatFromQuery` and `detectVersionFromQuery`. Set one of them instead to detect only the format or only the version:
 
@@ -336,7 +336,7 @@ await toSSG(app, fs, { extensionMap: { ...defaultExtensionMap, ...feedExtensionM
 
 ## What goes in a feed
 
-`new Feed(options)` describes the channel, and `feed.addItem(item)` adds an entry. Only `title` is required in every format. The other fields are optional in the shared model, and each maps to the matching field of every format. Each format also checks the fields *its own spec* requires (see the table after the example).
+`new Feed(options)` describes the channel, and `feed.addItem(item)` adds an entry. Only the feed's `title` is required in every format. The other fields are optional in the shared model, and each maps to the matching field of every format. Each format also checks the fields *its own spec* requires (see the table after the example).
 
 ```ts
 import { Feed } from 'hono-feed'
@@ -351,7 +351,7 @@ const feed = new Feed({
 })
 
 feed.addItem({
-  title: 'Hello, world', // required
+  title: 'Hello, world',
   link: 'https://example.com/hello',
   description: 'A short summary',
   content: '<p>The full HTML body.</p>',
@@ -364,11 +364,13 @@ Rather than emit a document that violates its spec, `serveFeed` checks these req
 
 | Format | The feed needs | Every item needs |
 | --- | --- | --- |
-| RSS | `link` (falls back to `feedUrl`, then the request URL) | — |
+| RSS | `link` (falls back to `feedUrl`, then the request URL) | `title` or `description` |
 | Atom | an `author` (here, or on every item) · `updated` when there are no items · `id` must be an absolute IRI | `id` or `link` (ids must be absolute IRIs) · `updated` or `published` · `link`, `content` or `contentText` |
 | JSON Feed | — | `id` or `link` · `content`, `contentText` or `description` |
 
 Deprecated versions add a few more, such as `language` for RSS 0.91, with equally specific error messages.
+
+An item can go without a `title`, as short posts on a microblog do. RSS 2.0 and JSON Feed leave the title out, and Atom emits an empty `<title>`, because its spec requires the element. In RSS, such an item needs a `description`: `content` alone doesn't satisfy the spec. RSS 0.90, 0.91, 1.0 and 1.1 require a title on every item, so they throw without one.
 
 `Enclosure.length` is optional in the shared model, but RSS's `<enclosure>` requires the attribute. When it's unset, RSS emits `length="0"`, following the RSS Best Practices Profile ("If the length of an enclosure cannot be determined, a publisher SHOULD use a length of zero"). JSON Feed omits `size_in_bytes` instead, since it's optional there.
 
@@ -434,6 +436,7 @@ All options for `serveFeed(c, input, options?)`:
 | `atomVersion` | `AtomVersion` | `'1.0'` | Which Atom version to emit |
 | `jsonFeedVersion` | `JsonFeedVersion` | `'1.1'` | Which JSON Feed version to emit |
 | `xmlVersion` | `XmlVersion` | `'1.0'` | XML declaration version. `'1.1'` is rejected for Atom and RSS 0.90 (their specs require XML 1.0) |
+| `stylesheet` | `string` | – | URL of a CSS file for people who open the feed in a browser (see [Styling a feed in the browser](#styling-a-feed-in-the-browser)) |
 | `suppressDeprecationWarnings` | `boolean` | `false` | Mute warnings for deprecated versions |
 
 ## Feed versions
@@ -515,10 +518,11 @@ Beyond `guid` / `locked` / `funding` / `transcript` / `chapters`, these [Podcast
 | --- | --- | --- |
 | `podcast:person` | `person: [{ name, role?, group?, img?, href? }]` | same |
 | `podcast:license` | `license: { identifier, url? }` | same |
-| `podcast:location` | `location: { name, geo?, osm? }` | same |
+| `podcast:location` | `location: { name, rel?, geo?, osm?, country? }` | same |
 | `podcast:image` | `podcastImage: { href, alt?, aspectRatio?, width?, height?, type?, purpose? }` | same |
 | `podcast:images` (deprecated) | `images: { srcset }` | same |
 | `podcast:socialInteract` | `socialInteract: [{ protocol, uri?, accountId?, accountUrl?, priority? }]` | same |
+| `podcast:chat` | `chat: { server, protocol, accountId?, space? }` | same |
 | `podcast:txt` | `txt: [{ value, purpose? }]` | same |
 | `podcast:medium` | `medium: 'podcast' \| 'music' \| 'video' \| …` | — |
 | `podcast:podping` | `usesPodping: boolean` | — |
@@ -550,7 +554,7 @@ feed.addItem({
 })
 ```
 
-URLs (`img`, `href`, the license `url`, `uri`, `accountUrl`, the trailer `url`, `feedUrl`) are resolved against `baseUrl`. `podcastImage` takes one image or an array, and is separate from `image`, which is `itunes:image`. `podcastBlock` is likewise separate from `block`, which is `itunes:block`. It can name one platform per entry with an `id` from the [service slug list](https://github.com/Podcastindex-org/podcast-namespace/blob/main/serviceslugs.txt): `[{ blocked: true }, { blocked: false, id: 'google' }]` blocks every platform except Google. The namespace deprecated `podcast:images` in favor of `podcast:image`, so setting `images` still emits the element but logs a [`HONOFEED_DEP0004`](HONOFEED_DEP.md) warning. `podcastSeason` and `podcastEpisode` are separate from the iTunes `season` and `episode` because the Podcasting 2.0 versions can carry a name or display label and a fractional number. RSS emits one `enclosure` per item; use `alternateEnclosure` to offer other versions of it, such as a video or a lower bitrate. Each version lists one or more `source` entries for the same file, and a scheme such as `ipfs:` in `uri` is kept. `integrity` is `{ type: 'sri' | 'pgp-signature', value }`. `podroll` recommends other podcasts, `publisher` points to the publisher's feed, and `remoteItem` holds the entries of a list feed, whose `medium` ends in `L` (such as `musicL`) or is `mixed`. `podcast:value` (Value4Value) and `podcast:liveItem` are not modeled; use `customXml` if you need them.
+URLs (`img`, `href`, the license `url`, `uri`, `accountUrl`, the trailer `url`, `feedUrl`) are resolved against `baseUrl`. `location` and `podcastImage` take one entry or an array. A `location` with `rel: 'subject'` is what the content is about, and one with `rel: 'creator'` is where it was made. `podcastImage` is separate from `image`, which is `itunes:image`. `podcastBlock` is likewise separate from `block`, which is `itunes:block`. It can name one platform per entry with an `id` from the [service slug list](https://github.com/Podcastindex-org/podcast-namespace/blob/main/serviceslugs.txt): `[{ blocked: true }, { blocked: false, id: 'google' }]` blocks every platform except Google. The namespace deprecated `podcast:images` in favor of `podcast:image`, so setting `images` still emits the element but logs a [`HONOFEED_DEP0004`](HONOFEED_DEP.md) warning. `podcastSeason` and `podcastEpisode` are separate from the iTunes `season` and `episode` because the Podcasting 2.0 versions can carry a name or display label and a fractional number. RSS emits one `enclosure` per item; use `alternateEnclosure` to offer other versions of it, such as a video or a lower bitrate. Each version lists one or more `source` entries for the same file, and a scheme such as `ipfs:` in `uri` is kept. `integrity` is `{ type: 'sri' | 'pgp-signature', value }`. `podroll` recommends other podcasts, `publisher` points to the publisher's feed, and `remoteItem` holds the entries of a list feed, whose `medium` ends in `L` (such as `musicL`) or is `mixed`. `podcast:value` (Value4Value) and `podcast:liveItem` are not modeled; use `customXml` if you need them.
 
 ## Feed discovery
 
@@ -808,6 +812,33 @@ feed.addItem({
 
 Entries are `{ rel, href, type?, hreflang?, title?, length? }`, and `href` is resolved against `baseUrl`. Both `rel` and `href` are required. Relations that already have a field (`self`, `hub`, `enclosure`, `replies`, and the paging ones) throw, so a link is never emitted twice. In Atom, a `rel: 'alternate'` link must also differ in `type` or `hreflang` from every other alternate link, including the one built from `link` (which has neither) ([RFC 4287 §4.1.1](https://www.rfc-editor.org/rfc/rfc4287#section-4.1.1)).
 
+## Styling a feed in the browser
+
+Someone who opens a feed link in a browser gets raw XML or a download. With `stylesheet`, RSS and Atom documents start with an `<?xml-stylesheet?>` instruction that points to a CSS file, so the browser can show a readable page instead:
+
+```ts
+app.get('/feed.xml', (c) => {
+  const res = serveFeed(c, feed, { format: 'rss', stylesheet: '/feed.css' })
+  res.headers.set('Content-Type', 'application/xml; charset=utf-8')
+  return res
+})
+```
+
+```css
+channel { display: block; max-width: 40rem; margin: 2rem auto; font-family: sans-serif; }
+channel::before { content: 'This is a feed. Copy its address into your feed reader to subscribe.'; }
+item { display: block; margin-top: 1.5rem; }
+title, description { display: block; }
+title { font-weight: bold; }
+channel > :not(title, description, item), item > :not(title, description) { display: none; }
+```
+
+The `Content-Type` line is needed. In Chrome 159, Edge 159 and Firefox 162 on Windows, the CSS applied only to feeds served as `application/xml`. Chrome and Edge show `application/rss+xml` and `application/atom+xml` as plain text, and Firefox downloads them.
+
+The URL is resolved against `baseUrl`. HTML in a `description` shows up as source text, because CSS can't turn it into elements. The instruction is always `text/css`: [Chrome is removing XSLT](https://developer.chrome.com/docs/web-platform/deprecating-xslt). JSON Feed ignores the option, and so does RSS 0.90, whose spec fixes how the document starts.
+
+`toOPML` and `serveOpml` accept `stylesheet` too. An outline keeps its text in an attribute, so show it with `outline::before { content: attr(text); }`.
+
 ## Extending with custom fields
 
 The shared model is deliberately small. For anything outside it, such as extra Dublin Core elements, a namespaced module hono-feed doesn't model, or custom JSON Feed keys, use `customXml` and `customNamespaces` (XML formats) or `customJson` (JSON Feed). They are available on both `FeedOptions` (feed level) and `FeedItem` (item level):
@@ -827,7 +858,7 @@ const feed = new Feed({
 
 ## Low-level serializers
 
-For a snapshot test, a queue, or a transport other than Hono, you may want only the string. `toRSS`, `toAtom` and `toJSONFeed` return it without any HTTP handling:
+For a snapshot test, a queue, or a transport other than Hono, you may want only the string. `toRSS`, `toAtom` and `toJSONFeed` return it without any HTTP handling. Like `serveFeed`, they take a `Feed` or plain `{ options, items }`, and so do `validateInput` and `lintInput`:
 
 ```ts
 import { toRSS, toAtom, toJSONFeed } from 'hono-feed'

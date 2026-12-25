@@ -1,8 +1,10 @@
+import type { Feed } from './feed'
 import type {
   FeedFormat,
   FeedInput,
   FeedLink,
   PodcastAlternateEnclosure,
+  PodcastChat,
   PodcastImage,
   PodcastLicense,
   PodcastLocation,
@@ -11,6 +13,7 @@ import type {
   PodcastTxt,
 } from './types'
 import { assertValidDate } from './utils/date'
+import { toFeedInput } from './utils/feed-input'
 import { RESERVED_LINK_RELS } from './utils/links'
 import { toList } from './utils/list'
 import { assertNonNegativeFinite, assertNonNegativeInteger } from './utils/number'
@@ -21,7 +24,8 @@ import { hasIriScheme } from './utils/url'
  *
  * `serveFeed` calls this with a request-derived `options.feedUrl` fallback already folded in (the RSS channel `<link>` and Atom feed `id` rules accept it in place of `link`/`id`). Callers validating input for the low-level serializers directly must set `options.feedUrl` themselves first if they're relying on that fallback — same as they already must for serialization.
  */
-export function validateInput(input: FeedInput, format: FeedFormat): void {
+export function validateInput(rawInput: FeedInput | Feed, format: FeedFormat): void {
+  const input = toFeedInput(rawInput)
   assertValidFeedData(input)
   assertFormatRequirements(input, format)
 }
@@ -102,8 +106,8 @@ export function assertValidFeedData(input: FeedInput): void {
   }
 
   items.forEach((item, i) => {
-    if (typeof item.title !== 'string' || item.title.length === 0) {
-      throw new TypeError(`hono-feed: item[${i}] "title" is required`)
+    if (item.title !== undefined && typeof item.title !== 'string') {
+      throw new TypeError(`hono-feed: item[${i}] "title" must be a string`)
     }
     item.media?.thumbnails?.forEach((thumb, j) => {
       if (!thumb.url) {
@@ -223,6 +227,12 @@ export function assertFormatRequirements(input: FeedInput, format: FeedFormat): 
   }
 
   items.forEach((item, i) => {
+    // RSS 2.0: "at least one of title or description must be present". content:encoded isn't part of the spec, so it doesn't count.
+    if (format === 'rss' && !item.title && !item.description) {
+      throw new TypeError(
+        `hono-feed: RSS item[${i}] requires "title" or "description" ("content" is not enough)`,
+      )
+    }
     if (format === 'atom') {
       if (!item.id && !item.link) {
         throw new TypeError(`hono-feed: Atom item[${i}] requires "id" (or "link")`)
@@ -285,9 +295,10 @@ function assertRequiredSharedFields(
   podcast: {
     person?: PodcastPerson[]
     license?: PodcastLicense
-    location?: PodcastLocation
+    location?: PodcastLocation | PodcastLocation[]
     txt?: PodcastTxt[]
     images?: { srcset: string }
+    chat?: PodcastChat
   },
   label: string,
 ): void {
@@ -295,10 +306,14 @@ function assertRequiredSharedFields(
     assertRequiredFields(person, ['name'], `${label}.person[${j}]`)
   })
   if (podcast.license) assertRequiredFields(podcast.license, ['identifier'], `${label}.license`)
-  if (podcast.location) assertRequiredFields(podcast.location, ['name'], `${label}.location`)
+  toList(podcast.location).forEach((location, j) => {
+    const index = Array.isArray(podcast.location) ? `[${j}]` : ''
+    assertRequiredFields(location, ['name'], `${label}.location${index}`)
+  })
   podcast.txt?.forEach((txt, j) => {
     assertRequiredFields(txt, ['value'], `${label}.txt[${j}]`)
   })
+  if (podcast.chat) assertRequiredFields(podcast.chat, ['server', 'protocol'], `${label}.chat`)
   if (podcast.images) assertRequiredFields(podcast.images, ['srcset'], `${label}.images`)
 }
 

@@ -1,3 +1,4 @@
+import type { Feed } from './feed'
 import { toAtom, toRSS } from './formats'
 import type {
   FeedFormat,
@@ -9,6 +10,7 @@ import type {
   RssVersion,
   XmlElementSpec,
 } from './types'
+import { toFeedInput } from './utils/feed-input'
 import { absolutizeHtml, attributeUrls } from './utils/html'
 import { isLanguageTag } from './utils/language-tag'
 import { toList } from './utils/list'
@@ -74,11 +76,11 @@ const PODCAST_TEXT_LIMITS: ReadonlyArray<
  * Returns a list of human-readable warnings (empty = clean); it never throws and `serveFeed` never calls it, so it can't slow the serve path. Meant for tests/CI — `expect(lintInput(input, 'rss')).toEqual([])` — and for tightening a feed before shipping. Pass `{ ignore: [...] }` to silence individual rules by id.
  */
 export function lintInput(
-  input: FeedInput,
+  input: FeedInput | Feed,
   format: FeedFormat,
   lintOptions: LintOptions = {},
 ): string[] {
-  const { options, items } = input
+  const { options, items } = toFeedInput(input)
   const warnings: string[] = []
   const ignored = new Set(lintOptions.ignore)
   const report: Report = (rule, message) => {

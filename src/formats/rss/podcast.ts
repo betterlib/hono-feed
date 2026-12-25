@@ -5,6 +5,7 @@ import type {
   FeedOptions,
   ItemPodcast,
   PodcastAlternateEnclosure,
+  PodcastChat,
   PodcastImage,
   // biome-ignore lint/suspicious/noDeprecatedImports: the deprecated `podcast.images` option still has to work
   PodcastImages,
@@ -50,7 +51,7 @@ function hasPodcastNsFeedFields(p: NonNullable<FeedOptions['podcast']>): boolean
     p.license !== undefined ||
     p.medium !== undefined ||
     p.updateFrequency !== undefined ||
-    p.location !== undefined ||
+    toList(p.location).length > 0 ||
     toList(p.podcastImage).length > 0 ||
     p.images !== undefined ||
     (p.podcastBlock?.length ?? 0) > 0 ||
@@ -59,6 +60,7 @@ function hasPodcastNsFeedFields(p: NonNullable<FeedOptions['podcast']>): boolean
     (p.podroll?.length ?? 0) > 0 ||
     p.publisher !== undefined ||
     (p.socialInteract?.length ?? 0) > 0 ||
+    p.chat !== undefined ||
     (p.txt?.length ?? 0) > 0
   )
 }
@@ -83,10 +85,11 @@ function hasPodcastNsItemFields(p: ItemPodcast): boolean {
     p.chapters !== undefined ||
     (p.person?.length ?? 0) > 0 ||
     p.license !== undefined ||
-    p.location !== undefined ||
+    toList(p.location).length > 0 ||
     toList(p.podcastImage).length > 0 ||
     p.images !== undefined ||
     (p.socialInteract?.length ?? 0) > 0 ||
+    p.chat !== undefined ||
     p.podcastSeason !== undefined ||
     p.podcastEpisode !== undefined ||
     (p.soundbite?.length ?? 0) > 0 ||
@@ -100,10 +103,11 @@ function sharedPodcastNodes(
   p: {
     person?: PodcastPerson[]
     license?: PodcastLicense
-    location?: PodcastLocation
+    location?: PodcastLocation | PodcastLocation[]
     podcastImage?: PodcastImage | PodcastImage[]
     images?: PodcastImages
     socialInteract?: PodcastSocialInteract[]
+    chat?: PodcastChat
     txt?: PodcastTxt[]
   },
   base: string | undefined,
@@ -128,10 +132,8 @@ function sharedPodcastNodes(
       el('podcast:license', { url: absolutize(p.license.url, base) }, p.license.identifier),
     )
   }
-  if (p.location) {
-    nodes.push(
-      el('podcast:location', { geo: p.location.geo, osm: p.location.osm }, p.location.name),
-    )
+  for (const { name, rel, geo, osm, country } of toList(p.location)) {
+    nodes.push(el('podcast:location', { rel, geo, osm, country }, name))
   }
   for (const image of toList(p.podcastImage)) {
     nodes.push(
@@ -157,6 +159,10 @@ function sharedPodcastNodes(
         priority: social.priority,
       }),
     )
+  }
+  if (p.chat) {
+    const { server, protocol, accountId, space } = p.chat
+    nodes.push(el('podcast:chat', { server, protocol, accountId, space }))
   }
   for (const entry of p.txt ?? []) {
     nodes.push(el('podcast:txt', { purpose: entry.purpose }, entry.value))

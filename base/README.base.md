@@ -288,12 +288,12 @@ app.get('/feed', (c) => serveFeed(c, buildFeed(), { detectFromQuery: true }))
 ```
 
 :::kiritan{locale=en}
-A value outside the accepted set (see [Feed versions](#feed-versions)) answers `400 Bad Request`. A valid value that the feed data can't satisfy, such as `?version=0.91` without `language` or `?format=atom` without an author, answers `422 Unprocessable Entity` instead of throwing, because the request caused the failure. The same failure with a format or version set in code still throws, because that is a bug in the route. Data that is invalid in every format, such as a missing title, always throws. Both error responses send `Cache-Control: no-store` whatever `cacheControl` says, because the same URL can succeed once the feed data changes.
+A value outside the accepted set (see [Feed versions](#feed-versions)) answers `400 Bad Request`. A valid value that the feed data can't satisfy, such as `?version=0.91` without `language` or `?format=atom` without an author, answers `422 Unprocessable Entity` instead of throwing, because the request caused the failure. The same failure with a format or version set in code still throws, because that is a bug in the route. Data that is invalid in every format, such as a missing feed title, always throws. Both error responses send `Cache-Control: no-store` whatever `cacheControl` says, because the same URL can succeed once the feed data changes.
 
 `detectFromQuery` turns on both `detectFormatFromQuery` and `detectVersionFromQuery`. Set one of them instead to detect only the format or only the version:
 :::
 :::kiritan{locale=ja}
-受け付ける値 ([フィードのバージョン](#フィードのバージョン)を参照)以外には `400 Bad Request` を返します。値は有効でもフィードのデータが条件を満たさない場合、たとえば `language` がないのに `?version=0.91` を指定した場合や、`author` がないのに `?format=atom` を指定した場合は、例外を投げずに `422 Unprocessable Entity` を返します。原因がリクエストにあるためです。コードで指定したフォーマットやバージョンが同じ理由で失敗したときは、ルートの不具合なので例外を投げます。タイトルがないなど、どのフォーマットでも不正なデータの場合は常に例外を投げます。どちらのエラーレスポンスも、`cacheControl` の設定にかかわらず `Cache-Control: no-store` を付けます。フィードのデータが変われば、同じ URL でも成功するようになるためです。
+受け付ける値 ([フィードのバージョン](#フィードのバージョン)を参照)以外には `400 Bad Request` を返します。値は有効でもフィードのデータが条件を満たさない場合、たとえば `language` がないのに `?version=0.91` を指定した場合や、`author` がないのに `?format=atom` を指定した場合は、例外を投げずに `422 Unprocessable Entity` を返します。原因がリクエストにあるためです。コードで指定したフォーマットやバージョンが同じ理由で失敗したときは、ルートの不具合なので例外を投げます。フィードのタイトルがないなど、どのフォーマットでも不正なデータの場合は常に例外を投げます。どちらのエラーレスポンスも、`cacheControl` の設定にかかわらず `Cache-Control: no-store` を付けます。フィードのデータが変われば、同じ URL でも成功するようになるためです。
 
 `detectFromQuery` は `detectFormatFromQuery` と `detectVersionFromQuery` の両方を有効にします。フォーマットだけ、またはバージョンだけを検出したい場合は、どちらか一方を指定します。
 :::
@@ -516,12 +516,12 @@ await toSSG(app, fs, { extensionMap: { ...defaultExtensionMap, ...feedExtensionM
 :::kiritan{locale=en}
 ## What goes in a feed
 
-`new Feed(options)` describes the channel, and `feed.addItem(item)` adds an entry. Only `title` is required in every format. The other fields are optional in the shared model, and each maps to the matching field of every format. Each format also checks the fields *its own spec* requires (see the table after the example).
+`new Feed(options)` describes the channel, and `feed.addItem(item)` adds an entry. Only the feed's `title` is required in every format. The other fields are optional in the shared model, and each maps to the matching field of every format. Each format also checks the fields *its own spec* requires (see the table after the example).
 :::
 :::kiritan{locale=ja}
 ## フィードに含める内容
 
-`new Feed(options)` でチャンネルの情報を指定し、`feed.addItem(item)` で記事を追加します。どのフォーマットでも必須なのは `title` だけです。ほかの項目は共通モデルでは省略可能で、各フォーマットの対応する項目に変換されます。さらに各フォーマットは、*その仕様*が必須とする項目があるかを確認します (例の後の表を参照)。
+`new Feed(options)` でチャンネルの情報を指定し、`feed.addItem(item)` で記事を追加します。どのフォーマットでも必須なのは、フィードの `title` だけです。ほかの項目は共通モデルでは省略可能で、各フォーマットの対応する項目に変換されます。さらに各フォーマットは、*その仕様*が必須とする項目があるかを確認します (例の後の表を参照)。
 :::
 
 ```ts
@@ -537,7 +537,7 @@ const feed = new Feed({
 })
 
 feed.addItem({
-  title: 'Hello, world', // required
+  title: 'Hello, world',
   link: 'https://example.com/hello',
   description: 'A short summary',
   content: '<p>The full HTML body.</p>',
@@ -551,11 +551,13 @@ Rather than emit a document that violates its spec, `serveFeed` checks these req
 
 | Format | The feed needs | Every item needs |
 | --- | --- | --- |
-| RSS | `link` (falls back to `feedUrl`, then the request URL) | — |
+| RSS | `link` (falls back to `feedUrl`, then the request URL) | `title` or `description` |
 | Atom | an `author` (here, or on every item) · `updated` when there are no items · `id` must be an absolute IRI | `id` or `link` (ids must be absolute IRIs) · `updated` or `published` · `link`, `content` or `contentText` |
 | JSON Feed | — | `id` or `link` · `content`, `contentText` or `description` |
 
 Deprecated versions add a few more, such as `language` for RSS 0.91, with equally specific error messages.
+
+An item can go without a `title`, as short posts on a microblog do. RSS 2.0 and JSON Feed leave the title out, and Atom emits an empty `<title>`, because its spec requires the element. In RSS, such an item needs a `description`: `content` alone doesn't satisfy the spec. RSS 0.90, 0.91, 1.0 and 1.1 require a title on every item, so they throw without one.
 
 `Enclosure.length` is optional in the shared model, but RSS's `<enclosure>` requires the attribute. When it's unset, RSS emits `length="0"`, following the RSS Best Practices Profile ("If the length of an enclosure cannot be determined, a publisher SHOULD use a length of zero"). JSON Feed omits `size_in_bytes` instead, since it's optional there.
 
@@ -577,11 +579,13 @@ Set `commentCount` to also say how many comments an item has. It becomes `<slash
 
 | フォーマット | フィードに必要なもの | 各記事に必要なもの |
 | --- | --- | --- |
-| RSS | `link` (なければ `feedUrl`、さらにリクエスト URL で代替) | なし |
+| RSS | `link` (なければ `feedUrl`、さらにリクエスト URL で代替) | `title` または `description` |
 | Atom | `author` (フィードか、すべての記事のどちらかに) · 記事がないときは `updated` · `id` は絶対 IRI | `id` または `link` (id は絶対 IRI) · `updated` または `published` · `link`、`content`、`contentText` のいずれか |
 | JSON Feed | なし | `id` または `link` · `content`、`contentText`、`description` のいずれか |
 
 非推奨のバージョンでは、要件がいくつか増えます。たとえば RSS 0.91 では `language` が必須です。これらも同じように具体的なエラーメッセージで知らせます。
+
+マイクロブログの短い投稿のように、記事の `title` は省略できます。省略すると、RSS 2.0 と JSON Feed ではタイトルを出力しません。Atom では仕様上 `<title>` が必須なので、空の `<title>` を出力します。RSS でタイトルを省略した記事には `description` が必要です。`content` だけでは仕様を満たしません。RSS 0.90、0.91、1.0、1.1 ではすべての記事にタイトルが必須なので、省略すると例外を投げます。
 
 `Enclosure.length` は共通モデルでは省略可能ですが、RSS の `<enclosure>` ではこの属性が必須です。未設定の場合、RSS Best Practices Profile ("If the length of an enclosure cannot be determined, a publisher SHOULD use a length of zero")に従い、RSS は `length="0"` を出力します。JSON Feed では省略可能なので、代わりに `size_in_bytes` を出力しません。
 
@@ -649,6 +653,7 @@ All options for `serveFeed(c, input, options?)`:
 | `atomVersion` | `AtomVersion` | `'1.0'` | Which Atom version to emit |
 | `jsonFeedVersion` | `JsonFeedVersion` | `'1.1'` | Which JSON Feed version to emit |
 | `xmlVersion` | `XmlVersion` | `'1.0'` | XML declaration version. `'1.1'` is rejected for Atom and RSS 0.90 (their specs require XML 1.0) |
+| `stylesheet` | `string` | – | URL of a CSS file for people who open the feed in a browser (see [Styling a feed in the browser](#styling-a-feed-in-the-browser)) |
 | `suppressDeprecationWarnings` | `boolean` | `false` | Mute warnings for deprecated versions |
 :::
 :::kiritan{locale=ja}
@@ -701,6 +706,7 @@ hono-feed は、どの値も出力先のフォーマットに合わせてエス�
 | `atomVersion` | `AtomVersion` | `'1.0'` | 出力する Atom のバージョン |
 | `jsonFeedVersion` | `JsonFeedVersion` | `'1.1'` | 出力する JSON Feed のバージョン |
 | `xmlVersion` | `XmlVersion` | `'1.0'` | XML 宣言のバージョン。Atom と RSS 0.90 では `'1.1'` を拒否する (仕様が XML 1.0 を要求するため) |
+| `stylesheet` | `string` | – | フィードをブラウザで開いた人向けの CSS ファイルの URL ([ブラウザでの表示を整える](#ブラウザでの表示を整える)を参照) |
 | `suppressDeprecationWarnings` | `boolean` | `false` | 非推奨バージョンの警告を出さない |
 :::
 
@@ -805,10 +811,11 @@ Beyond `guid` / `locked` / `funding` / `transcript` / `chapters`, these [Podcast
 | --- | --- | --- |
 | `podcast:person` | `person: [{ name, role?, group?, img?, href? }]` | same |
 | `podcast:license` | `license: { identifier, url? }` | same |
-| `podcast:location` | `location: { name, geo?, osm? }` | same |
+| `podcast:location` | `location: { name, rel?, geo?, osm?, country? }` | same |
 | `podcast:image` | `podcastImage: { href, alt?, aspectRatio?, width?, height?, type?, purpose? }` | same |
 | `podcast:images` (deprecated) | `images: { srcset }` | same |
 | `podcast:socialInteract` | `socialInteract: [{ protocol, uri?, accountId?, accountUrl?, priority? }]` | same |
+| `podcast:chat` | `chat: { server, protocol, accountId?, space? }` | same |
 | `podcast:txt` | `txt: [{ value, purpose? }]` | same |
 | `podcast:medium` | `medium: 'podcast' \| 'music' \| 'video' \| …` | — |
 | `podcast:podping` | `usesPodping: boolean` | — |
@@ -840,7 +847,7 @@ feed.addItem({
 })
 ```
 
-URLs (`img`, `href`, the license `url`, `uri`, `accountUrl`, the trailer `url`, `feedUrl`) are resolved against `baseUrl`. `podcastImage` takes one image or an array, and is separate from `image`, which is `itunes:image`. `podcastBlock` is likewise separate from `block`, which is `itunes:block`. It can name one platform per entry with an `id` from the [service slug list](https://github.com/Podcastindex-org/podcast-namespace/blob/main/serviceslugs.txt): `[{ blocked: true }, { blocked: false, id: 'google' }]` blocks every platform except Google. The namespace deprecated `podcast:images` in favor of `podcast:image`, so setting `images` still emits the element but logs a [`HONOFEED_DEP0004`](HONOFEED_DEP.md) warning. `podcastSeason` and `podcastEpisode` are separate from the iTunes `season` and `episode` because the Podcasting 2.0 versions can carry a name or display label and a fractional number. RSS emits one `enclosure` per item; use `alternateEnclosure` to offer other versions of it, such as a video or a lower bitrate. Each version lists one or more `source` entries for the same file, and a scheme such as `ipfs:` in `uri` is kept. `integrity` is `{ type: 'sri' | 'pgp-signature', value }`. `podroll` recommends other podcasts, `publisher` points to the publisher's feed, and `remoteItem` holds the entries of a list feed, whose `medium` ends in `L` (such as `musicL`) or is `mixed`. `podcast:value` (Value4Value) and `podcast:liveItem` are not modeled; use `customXml` if you need them.
+URLs (`img`, `href`, the license `url`, `uri`, `accountUrl`, the trailer `url`, `feedUrl`) are resolved against `baseUrl`. `location` and `podcastImage` take one entry or an array. A `location` with `rel: 'subject'` is what the content is about, and one with `rel: 'creator'` is where it was made. `podcastImage` is separate from `image`, which is `itunes:image`. `podcastBlock` is likewise separate from `block`, which is `itunes:block`. It can name one platform per entry with an `id` from the [service slug list](https://github.com/Podcastindex-org/podcast-namespace/blob/main/serviceslugs.txt): `[{ blocked: true }, { blocked: false, id: 'google' }]` blocks every platform except Google. The namespace deprecated `podcast:images` in favor of `podcast:image`, so setting `images` still emits the element but logs a [`HONOFEED_DEP0004`](HONOFEED_DEP.md) warning. `podcastSeason` and `podcastEpisode` are separate from the iTunes `season` and `episode` because the Podcasting 2.0 versions can carry a name or display label and a fractional number. RSS emits one `enclosure` per item; use `alternateEnclosure` to offer other versions of it, such as a video or a lower bitrate. Each version lists one or more `source` entries for the same file, and a scheme such as `ipfs:` in `uri` is kept. `integrity` is `{ type: 'sri' | 'pgp-signature', value }`. `podroll` recommends other podcasts, `publisher` points to the publisher's feed, and `remoteItem` holds the entries of a list feed, whose `medium` ends in `L` (such as `musicL`) or is `mixed`. `podcast:value` (Value4Value) and `podcast:liveItem` are not modeled; use `customXml` if you need them.
 
 ## Feed discovery
 
@@ -863,10 +870,11 @@ For an HTML `<head>`:
 | --- | --- | --- |
 | `podcast:person` | `person: [{ name, role?, group?, img?, href? }]` | 同じ |
 | `podcast:license` | `license: { identifier, url? }` | 同じ |
-| `podcast:location` | `location: { name, geo?, osm? }` | 同じ |
+| `podcast:location` | `location: { name, rel?, geo?, osm?, country? }` | 同じ |
 | `podcast:image` | `podcastImage: { href, alt?, aspectRatio?, width?, height?, type?, purpose? }` | 同じ |
 | `podcast:images` (非推奨) | `images: { srcset }` | 同じ |
 | `podcast:socialInteract` | `socialInteract: [{ protocol, uri?, accountId?, accountUrl?, priority? }]` | 同じ |
+| `podcast:chat` | `chat: { server, protocol, accountId?, space? }` | 同じ |
 | `podcast:txt` | `txt: [{ value, purpose? }]` | 同じ |
 | `podcast:medium` | `medium: 'podcast' \| 'music' \| 'video' \| …` | なし |
 | `podcast:podping` | `usesPodping: boolean` | なし |
@@ -898,7 +906,7 @@ feed.addItem({
 })
 ```
 
-URL (`img`、`href`、ライセンスの `url`、`uri`、`accountUrl`、トレーラーの `url`、`feedUrl`)は `baseUrl` を基準に絶対 URL になります。`podcastImage` には画像を 1 つ、または配列で渡します。`itunes:image` を表す `image` とは別のフィールドです。`podcastBlock` も、`itunes:block` を表す `block` とは別のフィールドです。`id` に[サービスの一覧](https://github.com/Podcastindex-org/podcast-namespace/blob/main/serviceslugs.txt)の値を指定すると、サービスごとに設定できます。たとえば `[{ blocked: true }, { blocked: false, id: 'google' }]` は、Google 以外のすべてのサービスでの公開を拒否します。`podcast:images` は Podcasting 2.0 の仕様で非推奨になり、`podcast:image` に置き換えられました。`images` を指定しても要素は引き続き出力しますが、[`HONOFEED_DEP0004`](HONOFEED_DEP.ja.md) の警告を出します。`podcastSeason` と `podcastEpisode` を iTunes の `season` と `episode` から分けているのは、Podcasting 2.0 の要素には名前や表示用のラベルと、小数の番号を指定できるためです。RSS が出力する `enclosure` は記事ごとに 1 つなので、動画や低ビットレート版などの別バージョンは `alternateEnclosure` に指定してください。バージョンごとに、同じファイルの入手先を `source` に 1 つ以上並べます。`uri` では `ipfs:` などのスキームもそのまま使えます。`integrity` は `{ type: 'sri' | 'pgp-signature', value }` です。`podroll` にはおすすめのポッドキャスト、`publisher` には配信元のフィードを指定します。`remoteItem` には、ほかのフィードや記事を集めたリスト用フィードの項目を並べます。リスト用フィードの `medium` は、`musicL` のように `L` で終わる値か `mixed` です。`podcast:value` (Value4Value)と `podcast:liveItem` は扱いません。必要なら `customXml` を使ってください。
+URL (`img`、`href`、ライセンスの `url`、`uri`、`accountUrl`、トレーラーの `url`、`feedUrl`)は `baseUrl` を基準に絶対 URL になります。`location` と `podcastImage` には、1 つだけ、または配列で渡します。`location` の `rel` は、内容が扱っている場所なら `'subject'`、制作した場所なら `'creator'` です。`podcastImage` は、`itunes:image` を表す `image` とは別のフィールドです。`podcastBlock` も、`itunes:block` を表す `block` とは別のフィールドです。`id` に[サービスの一覧](https://github.com/Podcastindex-org/podcast-namespace/blob/main/serviceslugs.txt)の値を指定すると、サービスごとに設定できます。たとえば `[{ blocked: true }, { blocked: false, id: 'google' }]` は、Google 以外のすべてのサービスでの公開を拒否します。`podcast:images` は Podcasting 2.0 の仕様で非推奨になり、`podcast:image` に置き換えられました。`images` を指定しても要素は引き続き出力しますが、[`HONOFEED_DEP0004`](HONOFEED_DEP.ja.md) の警告を出します。`podcastSeason` と `podcastEpisode` を iTunes の `season` と `episode` から分けているのは、Podcasting 2.0 の要素には名前や表示用のラベルと、小数の番号を指定できるためです。RSS が出力する `enclosure` は記事ごとに 1 つなので、動画や低ビットレート版などの別バージョンは `alternateEnclosure` に指定してください。バージョンごとに、同じファイルの入手先を `source` に 1 つ以上並べます。`uri` では `ipfs:` などのスキームもそのまま使えます。`integrity` は `{ type: 'sri' | 'pgp-signature', value }` です。`podroll` にはおすすめのポッドキャスト、`publisher` には配信元のフィードを指定します。`remoteItem` には、ほかのフィードや記事を集めたリスト用フィードの項目を並べます。リスト用フィードの `medium` は、`musicL` のように `L` で終わる値か `mixed` です。`podcast:value` (Value4Value)と `podcast:liveItem` は扱いません。必要なら `customXml` を使ってください。
 
 ## フィードの発見
 
@@ -1268,9 +1276,9 @@ feed.addItem({
 
 Entries are `{ rel, href, type?, hreflang?, title?, length? }`, and `href` is resolved against `baseUrl`. Both `rel` and `href` are required. Relations that already have a field (`self`, `hub`, `enclosure`, `replies`, and the paging ones) throw, so a link is never emitted twice. In Atom, a `rel: 'alternate'` link must also differ in `type` or `hreflang` from every other alternate link, including the one built from `link` (which has neither) ([RFC 4287 §4.1.1](https://www.rfc-editor.org/rfc/rfc4287#section-4.1.1)).
 
-## Extending with custom fields
+## Styling a feed in the browser
 
-The shared model is deliberately small. For anything outside it, such as extra Dublin Core elements, a namespaced module hono-feed doesn't model, or custom JSON Feed keys, use `customXml` and `customNamespaces` (XML formats) or `customJson` (JSON Feed). They are available on both `FeedOptions` (feed level) and `FeedItem` (item level):
+Someone who opens a feed link in a browser gets raw XML or a download. With `stylesheet`, RSS and Atom documents start with an `<?xml-stylesheet?>` instruction that points to a CSS file, so the browser can show a readable page instead:
 :::
 :::kiritan{locale=ja}
 URL は、ほかの URL フィールドと同様に `baseUrl` を基準に絶対 URL になります。どのエントリにも `url` が必要です。出力されるのは RSS 2.0 と Atom 1.0 だけで、JSON Feed には対応するものがありません (JSON Feed では記事の `image` を使ってください)。
@@ -1294,6 +1302,46 @@ feed.addItem({
 
 エントリーは `{ rel, href, type?, hreflang?, title?, length? }` の形で、`href` は `baseUrl` を基準に絶対 URL になります。`rel` と `href` は必須です。すでに専用のフィールドがある関係 (`self`、`hub`、`enclosure`、`replies`、ページングのもの)を指定すると例外を投げるので、同じリンクが二重に出力されることはありません。Atom では、`rel: 'alternate'` のリンクは、ほかの alternate リンクと `type` か `hreflang` が異なっている必要があります。`link` から作る alternate リンク (どちらも持たない)も比較の対象です ([RFC 4287 §4.1.1](https://www.rfc-editor.org/rfc/rfc4287#section-4.1.1))。
 
+## ブラウザでの表示を整える
+
+フィードのリンクをブラウザで開くと、XML がそのまま表示されるか、ファイルとしてダウンロードされます。`stylesheet` を指定すると、RSS と Atom のドキュメントの先頭に CSS ファイルを示す `<?xml-stylesheet?>` が入り、ブラウザで読みやすく表示できます。
+:::
+
+```ts
+app.get('/feed.xml', (c) => {
+  const res = serveFeed(c, feed, { format: 'rss', stylesheet: '/feed.css' })
+  res.headers.set('Content-Type', 'application/xml; charset=utf-8')
+  return res
+})
+```
+
+```css
+channel { display: block; max-width: 40rem; margin: 2rem auto; font-family: sans-serif; }
+channel::before { content: 'This is a feed. Copy its address into your feed reader to subscribe.'; }
+item { display: block; margin-top: 1.5rem; }
+title, description { display: block; }
+title { font-weight: bold; }
+channel > :not(title, description, item), item > :not(title, description) { display: none; }
+```
+
+:::kiritan{locale=en}
+The `Content-Type` line is needed. In Chrome 159, Edge 159 and Firefox 162 on Windows, the CSS applied only to feeds served as `application/xml`. Chrome and Edge show `application/rss+xml` and `application/atom+xml` as plain text, and Firefox downloads them.
+
+The URL is resolved against `baseUrl`. HTML in a `description` shows up as source text, because CSS can't turn it into elements. The instruction is always `text/css`: [Chrome is removing XSLT](https://developer.chrome.com/docs/web-platform/deprecating-xslt). JSON Feed ignores the option, and so does RSS 0.90, whose spec fixes how the document starts.
+
+`toOPML` and `serveOpml` accept `stylesheet` too. An outline keeps its text in an attribute, so show it with `outline::before { content: attr(text); }`.
+
+## Extending with custom fields
+
+The shared model is deliberately small. For anything outside it, such as extra Dublin Core elements, a namespaced module hono-feed doesn't model, or custom JSON Feed keys, use `customXml` and `customNamespaces` (XML formats) or `customJson` (JSON Feed). They are available on both `FeedOptions` (feed level) and `FeedItem` (item level):
+:::
+:::kiritan{locale=ja}
+`Content-Type` の行は必要です。Windows の Chrome 159、Edge 159、Firefox 162 で試したところ、CSS が適用されたのは `application/xml` で配信したフィードだけでした。`application/rss+xml` や `application/atom+xml` の場合、Chrome と Edge ではプレーンテキストとして表示され、Firefox ではダウンロードになります。
+
+URL は `baseUrl` を基準に絶対 URL になります。`description` に HTML を入れている場合は、タグもそのまま文字として表示されます。CSS では HTML の要素に変換できないためです。出力する形式は常に `text/css` です。XSLT には、[Chrome が廃止を進めている](https://developer.chrome.com/docs/web-platform/deprecating-xslt)ため対応していません。JSON Feed と RSS 0.90 では、このオプションは無視されます。RSS 0.90 は、ドキュメントの先頭の書き方が仕様で決まっているためです。
+
+`toOPML` と `serveOpml` でも `stylesheet` を指定できます。OPML の項目のテキストは属性に入っているので、`outline::before { content: attr(text); }` のように書くと表示できます。
+
 ## カスタムフィールドで拡張する
 
 共通モデルは意図的に小さくしてあります。Dublin Core の追加要素、hono-feed が扱っていない名前空間付きのモジュール、JSON Feed の独自のキーなど、その範囲外のものには、`customXml` と `customNamespaces` (XML 形式向け)、`customJson` (JSON Feed 向け)を使います。どれも `FeedOptions` (フィード単位)と `FeedItem` (記事単位)の両方に指定できます。
@@ -1315,7 +1363,7 @@ const feed = new Feed({
 
 ## Low-level serializers
 
-For a snapshot test, a queue, or a transport other than Hono, you may want only the string. `toRSS`, `toAtom` and `toJSONFeed` return it without any HTTP handling:
+For a snapshot test, a queue, or a transport other than Hono, you may want only the string. `toRSS`, `toAtom` and `toJSONFeed` return it without any HTTP handling. Like `serveFeed`, they take a `Feed` or plain `{ options, items }`, and so do `validateInput` and `lintInput`:
 :::
 :::kiritan{locale=ja}
 `customXml` は生の文字列ではなく、要素のツリー (`{ name, attrs?, children?, text? }`)です。`text` と `attrs` は組み込みの要素と同じようにエスケープされるので、出力は整形式の XML のままです。要素は、`<channel>` / `<feed>` または `<item>` / `<entry>` の組み込みの子要素の後ろに追加されます。RSS 0.91 から 2.0、RSS 1.0 / 1.1、Atom 1.0 では、バージョンにかかわらず出力します。使うかどうかを呼び出し側が明示的に選ぶ機能だからです。RSS 0.90 と Atom 0.3 では無視します。`customNamespaces` はルート要素に `xmlns` または `xmlns:*` の宣言を追加します。キーは `xmlns` または `xmlns:<NCName>` として検証され (予約済みの `xml` / `xmlns` 接頭辞の規則を含む)、値は空でない文字列である必要があります。明示した宣言は、組み込みまたは自動の宣言より優先されます。
@@ -1324,7 +1372,7 @@ For a snapshot test, a queue, or a transport other than Hono, you may want only 
 
 ## 低レベルのシリアライザー
 
-スナップショットテスト、キュー、Hono 以外の送信手段などでは、文字列だけが欲しい場合があります。`toRSS`、`toAtom`、`toJSONFeed` は、HTTP の処理なしで文字列を返します。
+スナップショットテスト、キュー、Hono 以外の送信手段などでは、文字列だけが欲しい場合があります。`toRSS`、`toAtom`、`toJSONFeed` は、HTTP の処理なしで文字列を返します。`serveFeed` と同じく、`Feed` でも `{ options, items }` でも渡せます。`validateInput` と `lintInput` も同じです。
 :::
 
 ```ts

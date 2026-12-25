@@ -51,5 +51,9 @@ export function toRSS11(input: FeedInput, opts: SerializeOptions): string {
     },
     channel,
   )
-  return xmlDocument(root, { pretty: opts.pretty, version: opts.xmlVersion })
+  return xmlDocument(root, {
+    pretty: opts.pretty,
+    version: opts.xmlVersion,
+    stylesheet: absolutize(opts.stylesheet, base),
+  })
 }

@@ -65,7 +65,11 @@ export function toRSS2(input: FeedInput, opts: SerializeOptions): string {
     },
     [tag('channel', channel)],
   )
-  return xmlDocument(root, { pretty: opts.pretty, version: opts.xmlVersion })
+  return xmlDocument(root, {
+    pretty: opts.pretty,
+    version: opts.xmlVersion,
+    stylesheet: absolutize(opts.stylesheet, base),
+  })
 }
 
 // Channel children before the items: metadata, then the `<image>`, podcast and custom elements.
@@ -209,7 +213,7 @@ function emailLine(email: string, name: string | undefined): string {
 
 function rssItem(item: FeedItem, options: FeedOptions, caps: Caps, base?: string): Node {
   const ch: Node[] = []
-  ch.push(tag('title', item.title))
+  if (item.title) ch.push(tag('title', item.title))
 
   const link = absolutize(item.link, base)
   if (!link && caps.itemLinkRequired) {
