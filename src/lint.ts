@@ -1,3 +1,4 @@
+import { toAtom, toRSS } from './formats'
 import type {
   FeedFormat,
   FeedInput,
@@ -5,6 +6,8 @@ import type {
   FeedOptions,
   FeedPodcast,
   ItemPodcast,
+  RssVersion,
+  XmlElementSpec,
 } from './types'
 import { absolutizeHtml, attributeUrls } from './utils/html'
 import { isLanguageTag } from './utils/language-tag'
@@ -31,12 +34,15 @@ export type LintRuleId =
   | 'item-body'
   | 'title'
   | 'item-count'
+  | 'undeclared-prefix'
 
 export interface LintOptions {
   /** Rules to skip, by id. */
   ignore?: LintRuleId[]
   /** The "current time" for the `future-date` rule. Defaults to `new Date()`; set it for deterministic tests. */
   now?: Date
+  /** The RSS version you serve, for the `undeclared-prefix` rule: each version declares its own namespaces. Default '2.0'. */
+  rssVersion?: RssVersion
 }
 
 type Report = (rule: LintRuleId, message: string) => void
@@ -84,6 +90,9 @@ export function lintInput(
     lintItem(item, i, options, format, lintOptions.now ?? new Date(), report)
   })
   lintDuplicateIds(items, report)
+  if (format !== 'json') {
+    lintCustomXmlPrefixes({ options, items }, format, lintOptions.rssVersion, report)
+  }
 
   return warnings
 }
@@ -300,6 +309,78 @@ function lintDuplicateIds(items: FeedItem[], warn: Report): void {
         `item[${i}]: same id/link as item[${first}] ("${key}") — readers will merge or drop one of them`,
       )
   })
+}
+
+function lintCustomXmlPrefixes(
+  input: FeedInput,
+  format: 'rss' | 'atom',
+  rssVersion: RssVersion | undefined,
+  warn: Report,
+): void {
+  const { options, items } = input
+  // RSS 0.90 leaves customXml out.
+  if (format === 'rss' && rssVersion === '0.90') return
+  if (!options.customXml && !items.some((item) => item.customXml)) return
+  const declared = declaredPrefixes(input, format, rssVersion)
+  if (!declared) return
+
+  const lintSpecs = (specs: XmlElementSpec[] | undefined, owner: string): void => {
+    for (const prefix of new Set(specs?.flatMap((spec) => undeclaredPrefixes(spec, declared)))) {
+      warn(
+        'undeclared-prefix',
+        `${owner}.customXml: the prefix "${prefix}" is not declared — XML parsers reject the whole feed; add "xmlns:${prefix}" to "customNamespaces"`,
+      )
+    }
+  }
+  lintSpecs(options.customXml, 'feed')
+  items.forEach((item, i) => {
+    lintSpecs(item.customXml, `item[${i}]`)
+  })
+}
+
+/** The namespace prefixes usable in the whole document, or `undefined` when it can't be generated. */
+function declaredPrefixes(
+  input: FeedInput,
+  format: 'rss' | 'atom',
+  rssVersion: RssVersion | undefined,
+): Set<string> | undefined {
+  // Read from the generated document, because the serializers declare a namespace only when a field needs it.
+  const opts = {
+    rssVersion,
+    baseUrl: PLACEHOLDER_BASE,
+    feedUrl: PLACEHOLDER_BASE,
+    suppressDeprecationWarnings: true,
+  }
+  let xml: string
+  try {
+    xml = format === 'rss' ? toRSS(input, opts) : toAtom(input, opts)
+  } catch {
+    return undefined
+  }
+  // ">" is escaped in attribute values, so the first one after the name closes the root tag.
+  const rootStart = xml.search(/<[a-z]/i)
+  const rootTag = xml.slice(rootStart, xml.indexOf('>', rootStart))
+  const prefixes = Array.from(rootTag.matchAll(/ xmlns:([^\s=]+)="[^"]*"/g), ([, prefix]) => prefix)
+  return new Set(['xml', ...prefixes])
+}
+
+function undeclaredPrefixes(spec: XmlElementSpec, inherited: ReadonlySet<string>): string[] {
+  const names = Object.entries(spec.attrs ?? {})
+    .filter(([, value]) => value !== undefined && value !== null && value !== false)
+    .map(([name]) => name)
+  const declaredHere = names
+    .filter((name) => name.startsWith('xmlns:'))
+    .map((name) => name.slice(6))
+  const declared = new Set([...inherited, ...declaredHere])
+
+  const undeclared = [spec.name, ...names]
+    .filter((name) => name.includes(':') && !name.startsWith('xmlns:'))
+    .map((name) => name.slice(0, name.indexOf(':')))
+    .filter((prefix) => !declared.has(prefix))
+  return [
+    ...undeclared,
+    ...(spec.children ?? []).flatMap((child) => undeclaredPrefixes(child, declared)),
+  ]
 }
 
 // Neither absolute (`scheme:`), protocol-relative, nor a fragment.
