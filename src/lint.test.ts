@@ -361,6 +361,79 @@ describe('lintInput rules', () => {
     expect(lintInput(input, 'rss', { ignore: ['enclosure'] })).toEqual([])
   })
 
+  it('flags feed-level podcast text over its limit, with its path, length and limit', () => {
+    const over = 'x'.repeat(129)
+    const input: FeedInput = {
+      ...clean,
+      options: {
+        ...clean.options,
+        podcast: {
+          image: 'https://example.com/cover.png',
+          category: ['Tech'],
+          explicit: false,
+          txt: [{ value: 'ok' }, { value: 'x'.repeat(4001) }],
+          funding: [{ url: 'https://example.com/fund', text: over }],
+          person: [{ name: over }],
+          location: { name: over },
+          trailer: [{ title: over, url: '/t.mp3', pubDate: new Date('2026-01-01T00:00:00Z') }],
+          updateFrequency: { text: over },
+        },
+      },
+    }
+    const warning = (path: string, length: number, max: number) =>
+      `feed.podcast.${path} is ${length} characters — the Podcasting 2.0 docs ask for at most ${max}, and apps may truncate it`
+    expect(lintInput(input, 'rss')).toEqual([
+      warning('txt[1].value', 4001, 4000),
+      warning('funding[0].text', 129, 128),
+      warning('person[0].name', 129, 128),
+      warning('location.name', 129, 128),
+      warning('trailer[0].title', 129, 128),
+      warning('updateFrequency.text', 129, 128),
+    ])
+    expect(lintInput(input, 'rss', { ignore: ['podcast-text-length'] })).toEqual([])
+    expect(lintInput(input, 'atom')).toEqual([])
+    expect(lintInput(input, 'json')).toEqual([])
+  })
+
+  // Every text is `extra` characters over its limit; `emoji` replaces the first one.
+  const itemPodcast = (extra: number, emoji = ''): FeedInput => {
+    const text = (max: number) => emoji + 'x'.repeat(max + extra - (emoji ? 1 : 0))
+    return withItem({
+      podcast: {
+        txt: [{ value: text(4000) }],
+        person: [{ name: text(128) }],
+        location: { name: text(128) },
+        soundbite: [{ startTime: 0, duration: 1, title: text(128) }],
+        podcastSeason: { number: 1, name: text(128) },
+        podcastEpisode: { number: 1, display: text(32) },
+        alternateEnclosure: [
+          { type: 'audio/mpeg', source: [{ uri: '/a.mp3' }] },
+          { type: 'audio/mpeg', source: [{ uri: '/b.mp3' }], title: text(32) },
+        ],
+      },
+    })
+  }
+
+  it('flags item-level podcast text over its limit', () => {
+    const paths = [
+      'txt[0].value is 4001',
+      'person[0].name is 129',
+      'location.name is 129',
+      'soundbite[0].title is 129',
+      'podcastSeason.name is 129',
+      'podcastEpisode.display is 33',
+      'alternateEnclosure[1].title is 33',
+    ]
+    expect(lintInput(itemPodcast(1), 'rss')).toEqual(
+      paths.map((path) => expect.stringContaining(`item[0].podcast.${path} characters`)),
+    )
+  })
+
+  it('accepts podcast text exactly at its limit, counting an emoji as one character', () => {
+    expect(lintInput(itemPodcast(0), 'rss')).toEqual([])
+    expect(lintInput(itemPodcast(0, '🎙'), 'rss')).toEqual([])
+  })
+
   it('flags an overlong title and a title containing HTML', () => {
     expect(lintInput(withItem({ title: 'x'.repeat(151) }), 'rss')).toEqual([
       expect.stringMatching(/151 characters/),

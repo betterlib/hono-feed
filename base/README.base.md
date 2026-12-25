@@ -1372,10 +1372,10 @@ const warnings = lintInput({ options, items }, 'rss')
 ```
 
 :::kiritan{locale=en}
-Every rule has an id (`LintRuleId`), so you can turn off the ones you accept: `lintInput(input, 'rss', { ignore: ['feed-language', 'item-count'] })`. The `future-date` rule compares against the current time; pass `now` to make a test deterministic. With `absolutizeContent` set, `relative-url` reports only the URLs that option leaves relative; this assumes a base URL, which `serveFeed` always has and the serializers need as `baseUrl`. `item-author` accepts a feed-level `author` for Atom and JSON Feed, where items inherit it, but not for RSS.
+Every rule has an id (`LintRuleId`), so you can turn off the ones you accept: `lintInput(input, 'rss', { ignore: ['feed-language', 'item-count'] })`. The `future-date` rule compares against the current time; pass `now` to make a test deterministic. With `absolutizeContent` set, `relative-url` reports only the URLs that option leaves relative; this assumes a base URL, which `serveFeed` always has and the serializers need as `baseUrl`. `item-author` accepts a feed-level `author` for Atom and JSON Feed, where items inherit it, but not for RSS. For RSS, `podcast-text-length` reports podcast text that is longer than the Podcasting 2.0 docs recommend, such as a `person` name over 128 characters, because apps may truncate it.
 :::
 :::kiritan{locale=ja}
-すべてのルールに ID (`LintRuleId`) があり、許容するルールを無効にできます。たとえば `lintInput(input, 'rss', { ignore: ['feed-language', 'item-count'] })` のように指定します。`future-date` ルールは現在時刻と比べるので、テストで結果を固定したい場合は `now` を渡してください。`absolutizeContent` を設定していると、`relative-url` はこのオプションで書き換えられずに残る相対 URL だけを報告します。これはベース URL がある前提の動作です。`serveFeed` では常にありますが、シリアライザーを直接呼ぶ場合は `baseUrl` を渡してください。`item-author` は、記事がフィードの著者を引き継ぐ Atom と JSON Feed ではフィードの `author` があれば警告しません。RSS では警告します。
+すべてのルールに ID (`LintRuleId`) があり、許容するルールを無効にできます。たとえば `lintInput(input, 'rss', { ignore: ['feed-language', 'item-count'] })` のように指定します。`future-date` ルールは現在時刻と比べるので、テストで結果を固定したい場合は `now` を渡してください。`absolutizeContent` を設定していると、`relative-url` はこのオプションで書き換えられずに残る相対 URL だけを報告します。これはベース URL がある前提の動作です。`serveFeed` では常にありますが、シリアライザーを直接呼ぶ場合は `baseUrl` を渡してください。`item-author` は、記事がフィードの著者を引き継ぐ Atom と JSON Feed ではフィードの `author` があれば警告しません。RSS では警告します。`podcast-text-length` は RSS だけのルールで、128 文字を超える `person` の `name` のように、Podcasting 2.0 のドキュメントが推奨する長さを超えたポッドキャストのテキストを報告します。アプリで途中までしか表示されないことがあるためです。
 :::
 
 :::kiritan{locale=en}

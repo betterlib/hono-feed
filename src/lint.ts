@@ -1,4 +1,11 @@
-import type { FeedFormat, FeedInput, FeedItem, FeedOptions } from './types'
+import type {
+  FeedFormat,
+  FeedInput,
+  FeedItem,
+  FeedOptions,
+  FeedPodcast,
+  ItemPodcast,
+} from './types'
 import { absolutizeHtml, attributeUrls } from './utils/html'
 import { isLanguageTag } from './utils/language-tag'
 import { toList } from './utils/list'
@@ -13,6 +20,7 @@ export type LintRuleId =
   | 'atom-feed-link'
   | 'paging-archive-current'
   | 'podcast-incomplete'
+  | 'podcast-text-length'
   | 'item-id'
   | 'item-date'
   | 'item-author'
@@ -37,6 +45,22 @@ type Report = (rule: LintRuleId, message: string) => void
 const FUTURE_TOLERANCE_MS = 24 * 60 * 60 * 1000
 const LONG_TITLE_LENGTH = 150
 const PAGING_SUGGESTION_ITEM_COUNT = 100
+
+// The longest text the Podcasting 2.0 tag docs ask for: [podcast field, property that holds the text, characters].
+const PODCAST_TEXT_LIMITS: ReadonlyArray<
+  [field: keyof FeedPodcast | keyof ItemPodcast, property: string, max: number]
+> = [
+  ['txt', 'value', 4000],
+  ['funding', 'text', 128],
+  ['person', 'name', 128],
+  ['location', 'name', 128],
+  ['trailer', 'title', 128],
+  ['updateFrequency', 'text', 128],
+  ['soundbite', 'title', 128],
+  ['podcastSeason', 'name', 128],
+  ['podcastEpisode', 'display', 32],
+  ['alternateEnclosure', 'title', 32],
+]
 
 /**
  * Report recommended-but-missing fields — the "valid, but…" tier that `validateInput` doesn't cover. `validateInput` enforces hard spec requirements (missing → broken document); `lintInput` surfaces what feed validators warn about and directories/readers penalize.
@@ -123,6 +147,7 @@ function lintFeed(options: FeedOptions, itemCount: number, format: FeedFormat, w
       )
     }
   }
+  if (format === 'rss') lintPodcastTextLength(options.podcast, 'feed.podcast', warn)
   if (itemCount > PAGING_SUGGESTION_ITEM_COUNT && !options.paging) {
     warn(
       'item-count',
@@ -192,6 +217,7 @@ function lintItem(
       `item[${i}]: "contentText" is not emitted in RSS, so the item has no body — set "content" or "description"`,
     )
   }
+  if (format === 'rss') lintPodcastTextLength(item.podcast, `item[${i}].podcast`, warn)
   const enclosures = toList(item.enclosure)
   if (format === 'rss' && enclosures.length > 1) {
     warn(
@@ -231,6 +257,31 @@ function lintLanguageTag(language: string | undefined, owner: string, warn: Repo
     'language-tag',
     `${owner}: "language" is ${JSON.stringify(language)}, not a language tag such as "en" or "pt-BR" — readers ignore a value they can't parse`,
   )
+}
+
+function lintPodcastTextLength(
+  podcast: FeedPodcast | ItemPodcast | undefined,
+  owner: string,
+  warn: Report,
+): void {
+  const fields = (podcast ?? {}) as Record<string, unknown>
+  for (const [field, property, max] of PODCAST_TEXT_LIMITS) {
+    const value = fields[field]
+    toList(value as Record<string, unknown> | Record<string, unknown>[] | undefined).forEach(
+      (entry, j) => {
+        const text = entry?.[property]
+        if (typeof text !== 'string') return
+        // Code points, so that an emoji outside the BMP counts as one character.
+        const { length } = Array.from(text)
+        if (length <= max) return
+        const path = `${owner}.${field}${Array.isArray(value) ? `[${j}]` : ''}.${property}`
+        warn(
+          'podcast-text-length',
+          `${path} is ${length} characters — the Podcasting 2.0 docs ask for at most ${max}, and apps may truncate it`,
+        )
+      },
+    )
+  }
 }
 
 function lintDuplicateIds(items: FeedItem[], warn: Report): void {
