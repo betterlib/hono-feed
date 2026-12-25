@@ -33,6 +33,14 @@ export function mediaItemNodes(
         height: content.height,
         duration: content.duration,
         fileSize: content.fileSize,
+        bitrate: content.bitrate,
+        framerate: content.framerate,
+        samplingrate: content.samplingrate,
+        channels: content.channels,
+        lang: content.lang,
+        // A string, because a `false` attribute value would be left out.
+        isDefault: content.isDefault?.toString(),
+        expression: content.expression,
       }),
     )
   }
@@ -42,6 +50,7 @@ export function mediaItemNodes(
         url: absolutize(thumbnail.url, base),
         width: thumbnail.width,
         height: thumbnail.height,
+        time: thumbnail.time,
       }),
     )
   }

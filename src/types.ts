@@ -579,6 +579,8 @@ export interface MediaThumbnail {
   url: string
   width?: number
   height?: number
+  /** Time offset of the frame in the media object, as an RTSP Normal Play Time, e.g. `'12:05:01.123'`. */
+  time?: string
 }
 
 /** `media:content` (Media RSS) — a media object for an item, e.g. a video or a full-size image. */
@@ -593,6 +595,20 @@ export interface MediaContent {
   duration?: number
   /** Size in bytes. */
   fileSize?: number
+  /** Kilobits per second; may be fractional. */
+  bitrate?: number
+  /** Frames per second; may be fractional, e.g. `29.97`. */
+  framerate?: number
+  /** Thousands of samples per second (kHz), e.g. `44.1`. */
+  samplingrate?: number
+  /** Number of audio channels. */
+  channels?: number
+  /** Main language of the media object, e.g. `'en'`. */
+  lang?: string
+  /** Whether this is the default among several versions of the same media object. */
+  isDefault?: boolean
+  /** Whether this is a sample, the full version (what readers assume when unset) or a continuous stream. */
+  expression?: 'sample' | 'full' | 'nonstop'
 }
 
 /** [Media RSS](https://www.rssboard.org/media-rss) elements for a single item (RSS 2.0 and Atom 1.0 only). */

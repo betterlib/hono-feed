@@ -105,6 +105,11 @@ export function assertValidFeedData(input: FeedInput): void {
       // Media RSS only defines it as a number of seconds, so fractions are fine.
       assertNonNegativeFinite(content.duration, `item[${i}].media.contents[${j}].duration`)
       assertNonNegativeInteger(content.fileSize, `item[${i}].media.contents[${j}].fileSize`)
+      assertNonNegativeInteger(content.channels, `item[${i}].media.contents[${j}].channels`)
+      // Rates such as 29.97 frames per second or 44.1 kHz are fractional.
+      for (const field of ['bitrate', 'framerate', 'samplingrate'] as const) {
+        assertNonNegativeFinite(content[field], `item[${i}].media.contents[${j}].${field}`)
+      }
     })
     toList(item.enclosure).forEach((enclosure, j) => {
       if (!enclosure.url) {

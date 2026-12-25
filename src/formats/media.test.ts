@@ -89,6 +89,57 @@ describe('Media RSS', () => {
     expect(out).not.toContain(MEDIA_NS)
   })
 
+  it('emits the remaining media:content attributes and the thumbnail time', () => {
+    const input: FeedInput = {
+      ...plain,
+      items: [
+        {
+          ...plain.items[0],
+          media: {
+            contents: [
+              {
+                url: '/a.mp4',
+                bitrate: 128.5,
+                framerate: 29.97,
+                samplingrate: 44.1,
+                channels: 2,
+                lang: 'en',
+                isDefault: true,
+                expression: 'full',
+              },
+              { url: '/b.mp4', isDefault: false, expression: 'sample' },
+            ],
+            thumbnails: [{ url: '/t.jpg', width: 320, time: '12:05:01.123' }],
+          },
+        },
+      ],
+    }
+    expect(() => validateInput(input, 'rss')).not.toThrow()
+    for (const out of [toRSS(input, opts), toAtom(input, opts)]) {
+      expect(out).toContain(
+        '<media:content url="https://example.com/a.mp4" bitrate="128.5" framerate="29.97" samplingrate="44.1" channels="2" lang="en" isDefault="true" expression="full"/>',
+      )
+      expect(out).toContain(
+        '<media:content url="https://example.com/b.mp4" isDefault="false" expression="sample"/>',
+      )
+      expect(out).toContain(
+        '<media:thumbnail url="https://example.com/t.jpg" width="320" time="12:05:01.123"/>',
+      )
+    }
+  })
+
+  it('rejects a negative or non-finite rate or channel count', () => {
+    for (const field of ['bitrate', 'framerate', 'samplingrate', 'channels'] as const) {
+      for (const value of [-1, Number.NaN, Number.POSITIVE_INFINITY]) {
+        const contents = [{ url: '/a.mp4' }, { url: '/b.mp4', [field]: value }]
+        const input: FeedInput = { ...plain, items: [{ ...plain.items[0], media: { contents } }] }
+        expect(() => validateInput(input, 'rss')).toThrow(
+          `item[0].media.contents[1].${field} must be a non-negative`,
+        )
+      }
+    }
+  })
+
   it('requires a url on every thumbnail and content entry', () => {
     const missing = (media: NonNullable<FeedInput['items'][number]['media']>): FeedInput => ({
       ...plain,
