@@ -193,7 +193,7 @@ function lintItem(
 
   for (const field of ['published', 'updated'] as const) {
     const date = item[field]
-    if (date && date.getTime() > now.getTime() + FUTURE_TOLERANCE_MS) {
+    if (date instanceof Date && date.getTime() > now.getTime() + FUTURE_TOLERANCE_MS) {
       warn(
         'future-date',
         `item[${i}]: "${field}" is in the future (${date.toISOString()}) — usually a timezone mix-up`,
@@ -237,17 +237,19 @@ function lintItem(
     }
   }
 
-  if (item.title.length > LONG_TITLE_LENGTH) {
-    warn(
-      'title',
-      `item[${i}]: "title" is ${item.title.length} characters — readers truncate long titles`,
-    )
-  }
-  if (/<\/?[a-z][^<>]*>/i.test(item.title)) {
-    warn(
-      'title',
-      `item[${i}]: "title" contains HTML markup — titles are plain text and the tags would be escaped`,
-    )
+  if (typeof item.title === 'string') {
+    if (item.title.length > LONG_TITLE_LENGTH) {
+      warn(
+        'title',
+        `item[${i}]: "title" is ${item.title.length} characters — readers truncate long titles`,
+      )
+    }
+    if (/<\/?[a-z][^<>]*>/i.test(item.title)) {
+      warn(
+        'title',
+        `item[${i}]: "title" contains HTML markup — titles are plain text and the tags would be escaped`,
+      )
+    }
   }
 }
 
