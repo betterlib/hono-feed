@@ -631,7 +631,7 @@ app.get('/subscriptions.opml', (c) =>
 )
 ```
 
-相対の `xmlUrl` / `htmlUrl` / `ownerId` は `baseUrl` (既定はリクエストの origin)を基準に絶対 URL になります。すべてのアウトラインに `text` が必要です。`feedExtensionMap` は `text/x-opml` を `.opml` に対応づけるので、このルートは[静的サイト生成](#静的サイト生成)でも使えます。
+相対の `xmlUrl` / `htmlUrl` / `url` / `ownerId` は `baseUrl` (既定はリクエストの origin)を基準に絶対 URL になります。すべてのアウトラインに `text` が必要です。`feedExtensionMap` は `text/x-opml` を `.opml` に対応づけるので、このルートは[静的サイト生成](#静的サイト生成)でも使えます。
 
 `serveOpml` でも `robots` と `contentDisposition` を指定できます ([追加のレスポンスヘッダー](#追加のレスポンスヘッダー) を参照)。たとえば `contentDisposition: { filename: 'subscriptions.opml', type: 'attachment' }` を指定すると、ブラウザーはその名前でリストをダウンロードします。
 

@@ -631,7 +631,7 @@ app.get('/subscriptions.opml', (c) =>
 )
 ```
 
-Relative `xmlUrl`, `htmlUrl` and `ownerId` values are resolved against `baseUrl` (by default the request origin), and every outline needs `text`. `feedExtensionMap` maps `text/x-opml` to `.opml`, so the route also works with [static site generation](#static-site-generation).
+Relative `xmlUrl`, `htmlUrl`, `url` and `ownerId` values are resolved against `baseUrl` (by default the request origin), and every outline needs `text`. `feedExtensionMap` maps `text/x-opml` to `.opml`, so the route also works with [static site generation](#static-site-generation).
 
 `serveOpml` also accepts `robots` and `contentDisposition` (see [Extra response headers](#extra-response-headers)). For example, `contentDisposition: { filename: 'subscriptions.opml', type: 'attachment' }` makes browsers download the list under that name.
 
