@@ -91,9 +91,15 @@ function channelNodes(
   if (options.published) channel.push(tag('pubDate', rfc822(options.published)))
   if (options.updated) channel.push(tag('lastBuildDate', rfc822(options.updated)))
   // managingEditor/webMaster/docs/skipHours/skipDays are all part of the format since Netscape 0.91; ungated here like language/copyright above.
-  const feedAuthor = toList(options.author).at(0)
+  const feedAuthors = toList(options.author)
+  const feedAuthor = feedAuthors.at(0)
   if (feedAuthor?.email) {
     channel.push(tag('managingEditor', emailLine(feedAuthor.email, feedAuthor.name)))
+  } else if (caps.rss20) {
+    // managingEditor requires an email, so name-only authors get the same fallback as item authors (see rssItem).
+    for (const author of feedAuthors) {
+      if (author.name) channel.push(tag('dc:creator', author.name))
+    }
   }
   if (options.webmaster?.email) {
     channel.push(tag('webMaster', emailLine(options.webmaster.email, options.webmaster.name)))
@@ -169,11 +175,11 @@ function rootNamespaces(
   caps: Caps,
 ): Record<string, string | undefined> {
   const hasContent = caps.rss20 && items.some((item) => item.content)
-  // <dc:creator> is emitted for each named item author when the first one has no email (see rssItem).
+  // <dc:creator> is emitted for each named feed or item author when the first one has no email (see channelNodes and rssItem).
   const hasDcCreator =
     caps.rss20 &&
-    items.some((item) => {
-      const authors = toList(item.author)
+    [options, ...items].some((source) => {
+      const authors = toList(source.author)
       return !authors[0]?.email && authors.some((author) => author.name)
     })
   const podcastNs = caps.rss20

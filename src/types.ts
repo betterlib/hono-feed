@@ -487,7 +487,7 @@ export interface FeedOptions {
   /** RSS channel `<pubDate>` (0.91+). No Atom/JSON feed-level equivalent (Atom has no feed-level published). */
   published?: Date
   /**
-   * RSS managingEditor (email required, collapses to the first author) / Atom author (RFC 4287 §4.1.1 allows more than one) / JSON Feed authors.
+   * RSS managingEditor (first author, when it has an email), else one `dc:creator` per named author in RSS 2.0 / RSS 1.0 and 1.1 `dc:creator` per named author / Atom author (RFC 4287 §4.1.1 allows more than one) / JSON Feed authors.
    */
   author?: Author | Author[]
   /** Atom `<contributor>` (RFC 4287 §4.2.3). No RSS/JSON equivalent. */

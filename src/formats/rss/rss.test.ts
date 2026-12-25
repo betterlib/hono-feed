@@ -300,6 +300,62 @@ describe('toRSS', () => {
     expect(out).not.toContain('<managingEditor>')
   })
 
+  it('emits one channel <dc:creator> per named author when the first has no email, declaring xmlns:dc', () => {
+    const out = toRSS({
+      options: {
+        title: 't',
+        link: 'https://example.com/',
+        author: [{ name: 'Ann' }, { name: '' }, { name: 'Bob', email: 'bob@example.com' }],
+      },
+      items: [{ title: 'a', link: 'https://example.com/1' }],
+    })
+    const channel = out.slice(0, out.indexOf('<item>'))
+    expect(channel).toContain('xmlns:dc="http://purl.org/dc/elements/1.1/"')
+    expect(channel).toContain('<dc:creator>Ann</dc:creator><dc:creator>Bob</dc:creator>')
+    expect(out.match(/<dc:creator>/g)).toHaveLength(2)
+  })
+
+  it('keeps only managingEditor when the first of several feed authors has an email', () => {
+    const out = toRSS({
+      options: {
+        title: 't',
+        link: 'https://example.com/',
+        author: [{ name: 'Ann', email: 'ann@example.com' }, { name: 'Bob' }],
+      },
+      items: [],
+    })
+    expect(out).toContain('<managingEditor>ann@example.com (Ann)</managingEditor>')
+    expect(out).not.toContain('dc:creator')
+    expect(out).not.toContain('xmlns:dc')
+  })
+
+  it('does not emit a channel <dc:creator> in RSS 0.9x, which has no namespaces', () => {
+    const out = toRSS(
+      { options: { title: 't', link: 'https://example.com/', author: { name: 'Ann' } }, items: [] },
+      { rssVersion: '0.92' },
+    )
+    expect(out).not.toContain('dc:creator')
+    expect(out).not.toContain('xmlns:dc')
+  })
+
+  it('emits one channel dc:creator per named author in RSS 1.0 and 1.1, with or without an email', () => {
+    for (const rssVersion of ['1.0', '1.1'] as const) {
+      const out = toRSS(
+        {
+          options: {
+            title: 't',
+            link: 'https://example.com/',
+            author: [{ name: 'Ann', email: 'ann@example.com' }, { name: '' }, { name: 'Bob' }],
+          },
+          items: [],
+        },
+        { rssVersion },
+      )
+      expect(out).toContain('<dc:creator>Ann</dc:creator><dc:creator>Bob</dc:creator>')
+      expect(out.match(/<dc:creator>/g)).toHaveLength(2)
+    }
+  })
+
   it('emits channel managingEditor with just the email when the feed author has no name', () => {
     const out = toRSS({
       options: {
