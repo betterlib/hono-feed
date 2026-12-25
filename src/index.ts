@@ -30,6 +30,7 @@ export type {
   PodcastAlternateEnclosure,
   PodcastBlock,
   PodcastChapters,
+  PodcastChat,
   PodcastEpisode,
   PodcastFunding,
   PodcastImage,

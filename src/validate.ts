@@ -3,6 +3,7 @@ import type {
   FeedInput,
   FeedLink,
   PodcastAlternateEnclosure,
+  PodcastChat,
   PodcastImage,
   PodcastLicense,
   PodcastLocation,
@@ -288,6 +289,7 @@ function assertRequiredSharedFields(
     location?: PodcastLocation
     txt?: PodcastTxt[]
     images?: { srcset: string }
+    chat?: PodcastChat
   },
   label: string,
 ): void {
@@ -299,6 +301,7 @@ function assertRequiredSharedFields(
   podcast.txt?.forEach((txt, j) => {
     assertRequiredFields(txt, ['value'], `${label}.txt[${j}]`)
   })
+  if (podcast.chat) assertRequiredFields(podcast.chat, ['server', 'protocol'], `${label}.chat`)
   if (podcast.images) assertRequiredFields(podcast.images, ['srcset'], `${label}.images`)
 }
 

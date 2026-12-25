@@ -809,6 +809,7 @@ Beyond `guid` / `locked` / `funding` / `transcript` / `chapters`, these [Podcast
 | `podcast:image` | `podcastImage: { href, alt?, aspectRatio?, width?, height?, type?, purpose? }` | same |
 | `podcast:images` (deprecated) | `images: { srcset }` | same |
 | `podcast:socialInteract` | `socialInteract: [{ protocol, uri?, accountId?, accountUrl?, priority? }]` | same |
+| `podcast:chat` | `chat: { server, protocol, accountId?, space? }` | same |
 | `podcast:txt` | `txt: [{ value, purpose? }]` | same |
 | `podcast:medium` | `medium: 'podcast' \| 'music' \| 'video' \| …` | — |
 | `podcast:podping` | `usesPodping: boolean` | — |
@@ -867,6 +868,7 @@ For an HTML `<head>`:
 | `podcast:image` | `podcastImage: { href, alt?, aspectRatio?, width?, height?, type?, purpose? }` | 同じ |
 | `podcast:images` (非推奨) | `images: { srcset }` | 同じ |
 | `podcast:socialInteract` | `socialInteract: [{ protocol, uri?, accountId?, accountUrl?, priority? }]` | 同じ |
+| `podcast:chat` | `chat: { server, protocol, accountId?, space? }` | 同じ |
 | `podcast:txt` | `txt: [{ value, purpose? }]` | 同じ |
 | `podcast:medium` | `medium: 'podcast' \| 'music' \| 'video' \| …` | なし |
 | `podcast:podping` | `usesPodping: boolean` | なし |

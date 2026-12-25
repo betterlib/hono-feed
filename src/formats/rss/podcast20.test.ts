@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { PodcastBlock, PodcastSoundbite, PodcastTxt } from '../../index'
+import type { PodcastBlock, PodcastChat, PodcastSoundbite, PodcastTxt } from '../../index'
 import type { FeedInput, ItemPodcast } from '../../types'
 import { toRSS } from './index'
 
@@ -385,6 +385,37 @@ describe('podcast:podping', () => {
     const out = toRSS(withFeed({}))
     expect(out).not.toContain('podcast:podping')
     expect(out).not.toContain(NS)
+  })
+})
+
+describe('podcast:chat', () => {
+  const chat: PodcastChat = {
+    server: 'irc.zeronode.net',
+    protocol: 'irc',
+    accountId: '@jsmith',
+    space: '#myawesomepodcast',
+  }
+  const expected =
+    '<podcast:chat server="irc.zeronode.net" protocol="irc" accountId="@jsmith" space="#myawesomepodcast"/>'
+
+  it('is emitted on the channel, declaring the namespace', () => {
+    const out = toRSS(withFeed({ chat }))
+    expect(out).toContain(NS)
+    expect(out.split('<item>')[0]).toContain(expected)
+    expect(out.match(/<podcast:chat/g)).toHaveLength(1)
+  })
+
+  it('is emitted on an item, declaring the namespace', () => {
+    const out = toRSS(withItem({ chat }))
+    expect(out).toContain(NS)
+    expect(out.split('<item>')[1]).toContain(expected)
+    expect(out.match(/<podcast:chat/g)).toHaveLength(1)
+  })
+
+  it('leaves out the optional attributes when unset', () => {
+    expect(toRSS(withFeed({ chat: { server: 'chat.example', protocol: 'xmpp' } }))).toContain(
+      '<podcast:chat server="chat.example" protocol="xmpp"/>',
+    )
   })
 })
 

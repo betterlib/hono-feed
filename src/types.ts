@@ -310,6 +310,18 @@ export interface PodcastRemoteItem {
   title?: string
 }
 
+/** `podcast:chat` (Podcasting 2.0) — the official chat of the show or episode. */
+export interface PodcastChat {
+  /** Host name of the chat server, e.g. `'irc.zeronode.net'`. */
+  server: string
+  /** Protocol in use, e.g. `'irc'`, `'xmpp'`, `'nostr'` or `'matrix'`. */
+  protocol: string
+  /** Account of the podcaster on that server. */
+  accountId?: string
+  /** Room, channel or topic, in the form the protocol uses, e.g. `'#myawesomepodcast'`. */
+  space?: string
+}
+
 /** `podcast:txt` (Podcasting 2.0) — free-form text, such as a verification token (e.g. `purpose: 'applepodcastsverify'`). */
 export interface PodcastTxt {
   /** Text content of the element. */
@@ -404,6 +416,8 @@ export interface FeedPodcast {
   publisher?: Pick<PodcastRemoteItem, 'feedGuid' | 'feedUrl' | 'title'>
   /** `podcast:socialInteract` — one element per entry. */
   socialInteract?: PodcastSocialInteract[]
+  /** `podcast:chat`. */
+  chat?: PodcastChat
   /** `podcast:txt` — one element per entry. */
   txt?: PodcastTxt[]
 }
@@ -446,6 +460,8 @@ export interface ItemPodcast {
   images?: PodcastImages
   /** `podcast:socialInteract` — one element per entry. */
   socialInteract?: PodcastSocialInteract[]
+  /** `podcast:chat`. */
+  chat?: PodcastChat
   /** `podcast:season` — unlike `season` (`itunes:season`), it can carry a name. */
   podcastSeason?: PodcastSeason
   /** `podcast:episode` — unlike `episode` (`itunes:episode`), it can be fractional and carry a display label. */

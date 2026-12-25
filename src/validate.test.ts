@@ -153,6 +153,7 @@ describe('validateInput', () => {
     const txt = { value: 'S6lpp', purpose: 'verify' }
     const social = { protocol: 'activitypub', uri: 'https://example.com/@pod/1' }
     const chapters = { url: 'https://example.com/chapters.json' }
+    const chat = { server: 'irc.zeronode.net', protocol: 'irc' }
     const updateFrequency = { text: 'Daily', complete: true }
     const podcastOwner = { name: 'Alice', email: 'alice@example.com' }
     const category = { text: 'Society & Culture', subcategory: 'Documentary' }
@@ -215,6 +216,10 @@ describe('validateInput', () => {
           path: `${owner}.podcast.location.name`,
           build: (missing: object) => on({ location: { ...location, ...missing } }),
         },
+        ...['server', 'protocol'].map((field) => ({
+          path: `${owner}.podcast.chat.${field}`,
+          build: (missing: object) => on({ chat: { ...chat, ...missing } }),
+        })),
         {
           path: `${owner}.podcast.txt[1].value`,
           build: (missing: object) => on({ txt: [txt, { ...txt, ...missing }] }),
