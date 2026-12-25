@@ -1114,6 +1114,35 @@ describe('toRSS', () => {
   })
 })
 
+describe('toRSS items without a title', () => {
+  const input: FeedInput = {
+    options: { title: 't', link: 'https://example.com/', language: 'en' },
+    items: [
+      { title: 'a', link: 'https://example.com/1' },
+      { link: 'https://example.com/2', description: 'd' },
+    ],
+  }
+
+  it.each(['2.0', '0.94', '0.93', '0.92'] as const)(
+    'leaves out <title> in RSS %s',
+    (rssVersion) => {
+      const [, titled, untitled] = toRSS(input, { rssVersion }).split('<item>')
+      expect(titled).toContain('<title>a</title>')
+      expect(untitled).not.toContain('<title')
+      expect(untitled).toContain('<description><![CDATA[d]]></description>')
+    },
+  )
+
+  it.each(['0.90', '0.91', '1.0', '1.1'] as const)(
+    'throws in RSS %s, which requires a title, naming the item',
+    (rssVersion) => {
+      expect(() => toRSS(input, { rssVersion })).toThrow(
+        new TypeError(`hono-feed: RSS ${rssVersion} item[1] requires "title"`),
+      )
+    },
+  )
+})
+
 describe('toRSS invalid dates', () => {
   const invalid = new Date(Number.NaN)
   const base = { title: 't', link: 'https://example.com/' }

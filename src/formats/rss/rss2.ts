@@ -209,7 +209,7 @@ function emailLine(email: string, name: string | undefined): string {
 
 function rssItem(item: FeedItem, options: FeedOptions, caps: Caps, base?: string): Node {
   const ch: Node[] = []
-  ch.push(tag('title', item.title))
+  if (item.title) ch.push(tag('title', item.title))
 
   const link = absolutize(item.link, base)
   if (!link && caps.itemLinkRequired) {

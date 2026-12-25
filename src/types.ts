@@ -661,7 +661,10 @@ export interface ItemSource {
 }
 
 export interface FeedItem {
-  title: string
+  /**
+   * Optional, for short posts without one. RSS 2.0 and 0.92 to 0.94 then need a `description`, Atom gets an empty `<title>` (RFC 4287 §4.1.2 requires the element) and JSON Feed leaves it out. RSS 0.90, 0.91, 1.0 and 1.1 require a title.
+   */
+  title?: string
   link?: string
   /** Unique id (Atom id / RSS guid / JSON id). Falls back to `link`. */
   id?: string
