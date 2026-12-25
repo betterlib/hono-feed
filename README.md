@@ -436,6 +436,7 @@ All options for `serveFeed(c, input, options?)`:
 | `atomVersion` | `AtomVersion` | `'1.0'` | Which Atom version to emit |
 | `jsonFeedVersion` | `JsonFeedVersion` | `'1.1'` | Which JSON Feed version to emit |
 | `xmlVersion` | `XmlVersion` | `'1.0'` | XML declaration version. `'1.1'` is rejected for Atom and RSS 0.90 (their specs require XML 1.0) |
+| `stylesheet` | `string` | – | URL of a CSS file for people who open the feed in a browser (see [Styling a feed in the browser](#styling-a-feed-in-the-browser)) |
 | `suppressDeprecationWarnings` | `boolean` | `false` | Mute warnings for deprecated versions |
 
 ## Feed versions
@@ -810,6 +811,33 @@ feed.addItem({
 ```
 
 Entries are `{ rel, href, type?, hreflang?, title?, length? }`, and `href` is resolved against `baseUrl`. Both `rel` and `href` are required. Relations that already have a field (`self`, `hub`, `enclosure`, `replies`, and the paging ones) throw, so a link is never emitted twice. In Atom, a `rel: 'alternate'` link must also differ in `type` or `hreflang` from every other alternate link, including the one built from `link` (which has neither) ([RFC 4287 §4.1.1](https://www.rfc-editor.org/rfc/rfc4287#section-4.1.1)).
+
+## Styling a feed in the browser
+
+Someone who opens a feed link in a browser gets raw XML or a download. With `stylesheet`, RSS and Atom documents start with an `<?xml-stylesheet?>` instruction that points to a CSS file, so the browser can show a readable page instead:
+
+```ts
+app.get('/feed.xml', (c) => {
+  const res = serveFeed(c, feed, { format: 'rss', stylesheet: '/feed.css' })
+  res.headers.set('Content-Type', 'application/xml; charset=utf-8')
+  return res
+})
+```
+
+```css
+channel { display: block; max-width: 40rem; margin: 2rem auto; font-family: sans-serif; }
+channel::before { content: 'This is a feed. Copy its address into your feed reader to subscribe.'; }
+item { display: block; margin-top: 1.5rem; }
+title, description { display: block; }
+title { font-weight: bold; }
+channel > :not(title, description, item), item > :not(title, description) { display: none; }
+```
+
+The `Content-Type` line is needed. In Chrome 159, Edge 159 and Firefox 162 on Windows, the CSS applied only to feeds served as `application/xml`. Chrome and Edge show `application/rss+xml` and `application/atom+xml` as plain text, and Firefox downloads them.
+
+The URL is resolved against `baseUrl`. HTML in a `description` shows up as source text, because CSS can't turn it into elements. The instruction is always `text/css`: [Chrome is removing XSLT](https://developer.chrome.com/docs/web-platform/deprecating-xslt). JSON Feed ignores the option, and so does RSS 0.90, whose spec fixes how the document starts.
+
+`toOPML` and `serveOpml` accept `stylesheet` too. An outline keeps its text in an attribute, so show it with `outline::before { content: attr(text); }`.
 
 ## Extending with custom fields
 

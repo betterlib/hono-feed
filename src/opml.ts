@@ -55,6 +55,8 @@ export interface OpmlOptions {
   baseUrl?: string
   /** XML declaration version. Default '1.0'. */
   xmlVersion?: XmlVersion
+  /** URL of a CSS file that browsers apply when someone opens the document, emitted as `<?xml-stylesheet?>` and resolved against `baseUrl`. */
+  stylesheet?: string
 }
 
 function assertOutlines(outlines: OpmlOutline[], path: string): void {
@@ -130,7 +132,11 @@ export function toOPML(input: OpmlInput, options: OpmlOptions = {}): string {
       input.outlines.map((outline) => outlineNode(outline, base)),
     ),
   ])
-  return xmlDocument(root, { pretty: options.pretty, version: options.xmlVersion })
+  return xmlDocument(root, {
+    pretty: options.pretty,
+    version: options.xmlVersion,
+    stylesheet: absolutize(options.stylesheet, base),
+  })
 }
 
 export type ServeOpmlOptions = OpmlOptions &

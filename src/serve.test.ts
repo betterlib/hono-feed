@@ -1134,6 +1134,39 @@ describe('serveFeed: thenables', () => {
   })
 })
 
+describe('serveFeed: stylesheet', () => {
+  const serve = async (options: ServeFeedOptions) => {
+    const a = new Hono()
+    a.get('/feed', (c) => serveFeed(c, buildFeed(), options))
+    return (await a.request('https://example.com/feed')).text()
+  }
+  const instruction = '<?xml-stylesheet type="text/css" href="https://example.com/feed.css"?>'
+
+  it.each<ServeFeedOptions>([
+    { format: 'rss' },
+    { format: 'rss', rssVersion: '0.92' },
+    { format: 'rss', rssVersion: '1.0' },
+    { format: 'rss', rssVersion: '1.1' },
+    { format: 'atom' },
+    { format: 'atom', atomVersion: '0.3' },
+  ])('adds only the instruction, with an absolute URL, for %o', async (version) => {
+    const options = { ...version, suppressDeprecationWarnings: true }
+    const plain = await serve(options)
+    const styled = await serve({ ...options, stylesheet: '/feed.css' })
+    expect(plain).not.toContain('xml-stylesheet')
+    expect(styled).toMatch(/^<\?xml version="1\.0" encoding="utf-8"\?><\?xml-stylesheet /)
+    expect(styled.replace(instruction, '')).toBe(plain)
+  })
+
+  it.each<ServeFeedOptions>([{ format: 'json' }, { format: 'rss', rssVersion: '0.90' }])(
+    'is ignored for %o',
+    async (version) => {
+      const options = { ...version, suppressDeprecationWarnings: true }
+      expect(await serve({ ...options, stylesheet: '/feed.css' })).toBe(await serve(options))
+    },
+  )
+})
+
 describe('serveFeed: etagFrom', () => {
   it('answers 304 from a matching If-None-Match without ever resolving input', async () => {
     const inputFn = vi.fn(() => buildFeed())

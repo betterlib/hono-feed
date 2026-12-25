@@ -144,6 +144,19 @@ describe('toOPML', () => {
   })
 })
 
+describe('stylesheet', () => {
+  const instruction = '<?xml-stylesheet type="text/css" href="https://example.com/opml.css"?>'
+
+  it('is emitted before the root, resolved against baseUrl', async () => {
+    const opml = toOPML(input, { stylesheet: '/opml.css', baseUrl: 'https://example.com' })
+    expect(opml).toContain(`?>${instruction}<opml `)
+
+    const app = new Hono()
+    app.get('/subs.opml', (c) => serveOpml(c, input, { stylesheet: '/opml.css' }))
+    expect(await (await app.request('https://example.com/subs.opml')).text()).toBe(opml)
+  })
+})
+
 describe('serveOpml', () => {
   const build = (options?: Parameters<typeof serveOpml>[2]) => {
     const app = new Hono()

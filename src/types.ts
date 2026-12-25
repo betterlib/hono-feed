@@ -754,6 +754,10 @@ export interface SerializeOptions {
    * XML declaration version (RSS/Atom). Default '1.0'. `'1.1'` is rejected for Atom (RFC 4287 §2 requires XML 1.0) and RSS 0.90 (its spec pins the exact declaration).
    */
   xmlVersion?: XmlVersion
+  /**
+   * URL of a CSS file that browsers apply when someone opens the feed, emitted as `<?xml-stylesheet?>` and resolved against `baseUrl`. JSON Feed and RSS 0.90 (its spec pins the start of the document) ignore it.
+   */
+  stylesheet?: string
   /** RSS version / structure. Default '2.0'. */
   rssVersion?: RssVersion
   /** Atom version. Default '1.0'. */
@@ -829,6 +833,10 @@ export interface ServeFeedOptions {
    * XML declaration version (RSS/Atom). Default '1.0'. `'1.1'` is rejected for Atom (RFC 4287 §2 requires XML 1.0) and RSS 0.90 (its spec pins the exact declaration).
    */
   xmlVersion?: XmlVersion
+  /**
+   * URL of a CSS file that browsers apply when someone opens the feed, e.g. `'/feed.css'`. Emitted as `<?xml-stylesheet?>` and resolved against `baseUrl` (default: the request origin). JSON Feed and RSS 0.90 ignore it.
+   */
+  stylesheet?: string
   /** RSS version / structure. Default '2.0'. */
   rssVersion?: RssVersion
   /** Atom version. Default '1.0'. */

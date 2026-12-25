@@ -195,11 +195,19 @@ export interface DocumentOptions {
   pretty?: boolean
   /** XML declaration version. Default '1.0'. */
   version?: string
+  /** URL of a CSS file for browsers. */
+  stylesheet?: string
 }
 
 /** Serialize a root node into a full document with the XML declaration. */
 export function xmlDocument(root: Node, opts: DocumentOptions = {}): string {
-  const decl = `<?xml version="${opts.version ?? '1.0'}" encoding="utf-8"?>`
-  const body = render(root, opts.pretty ? 0 : -1, opts.version === '1.1')
-  return opts.pretty ? `${decl}\n${body}` : `${decl}${body}`
+  const xml11 = opts.version === '1.1'
+  const parts = [`<?xml version="${opts.version ?? '1.0'}" encoding="utf-8"?>`]
+  if (opts.stylesheet) {
+    // Escaping ">" also keeps a "?>" in the URL from ending the instruction.
+    const attrs = renderAttrs({ type: 'text/css', href: opts.stylesheet }, xml11)
+    parts.push(`<?xml-stylesheet${attrs}?>`)
+  }
+  parts.push(render(root, opts.pretty ? 0 : -1, xml11))
+  return parts.join(opts.pretty ? '\n' : '')
 }

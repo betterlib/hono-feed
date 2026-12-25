@@ -653,6 +653,7 @@ All options for `serveFeed(c, input, options?)`:
 | `atomVersion` | `AtomVersion` | `'1.0'` | Which Atom version to emit |
 | `jsonFeedVersion` | `JsonFeedVersion` | `'1.1'` | Which JSON Feed version to emit |
 | `xmlVersion` | `XmlVersion` | `'1.0'` | XML declaration version. `'1.1'` is rejected for Atom and RSS 0.90 (their specs require XML 1.0) |
+| `stylesheet` | `string` | – | URL of a CSS file for people who open the feed in a browser (see [Styling a feed in the browser](#styling-a-feed-in-the-browser)) |
 | `suppressDeprecationWarnings` | `boolean` | `false` | Mute warnings for deprecated versions |
 :::
 :::kiritan{locale=ja}
@@ -705,6 +706,7 @@ hono-feed は、どの値も出力先のフォーマットに合わせてエス�
 | `atomVersion` | `AtomVersion` | `'1.0'` | 出力する Atom のバージョン |
 | `jsonFeedVersion` | `JsonFeedVersion` | `'1.1'` | 出力する JSON Feed のバージョン |
 | `xmlVersion` | `XmlVersion` | `'1.0'` | XML 宣言のバージョン。Atom と RSS 0.90 では `'1.1'` を拒否する (仕様が XML 1.0 を要求するため) |
+| `stylesheet` | `string` | – | フィードをブラウザで開いた人向けの CSS ファイルの URL ([ブラウザでの表示を整える](#ブラウザでの表示を整える)を参照) |
 | `suppressDeprecationWarnings` | `boolean` | `false` | 非推奨バージョンの警告を出さない |
 :::
 
@@ -1274,9 +1276,9 @@ feed.addItem({
 
 Entries are `{ rel, href, type?, hreflang?, title?, length? }`, and `href` is resolved against `baseUrl`. Both `rel` and `href` are required. Relations that already have a field (`self`, `hub`, `enclosure`, `replies`, and the paging ones) throw, so a link is never emitted twice. In Atom, a `rel: 'alternate'` link must also differ in `type` or `hreflang` from every other alternate link, including the one built from `link` (which has neither) ([RFC 4287 §4.1.1](https://www.rfc-editor.org/rfc/rfc4287#section-4.1.1)).
 
-## Extending with custom fields
+## Styling a feed in the browser
 
-The shared model is deliberately small. For anything outside it, such as extra Dublin Core elements, a namespaced module hono-feed doesn't model, or custom JSON Feed keys, use `customXml` and `customNamespaces` (XML formats) or `customJson` (JSON Feed). They are available on both `FeedOptions` (feed level) and `FeedItem` (item level):
+Someone who opens a feed link in a browser gets raw XML or a download. With `stylesheet`, RSS and Atom documents start with an `<?xml-stylesheet?>` instruction that points to a CSS file, so the browser can show a readable page instead:
 :::
 :::kiritan{locale=ja}
 URL は、ほかの URL フィールドと同様に `baseUrl` を基準に絶対 URL になります。どのエントリにも `url` が必要です。出力されるのは RSS 2.0 と Atom 1.0 だけで、JSON Feed には対応するものがありません (JSON Feed では記事の `image` を使ってください)。
@@ -1299,6 +1301,46 @@ feed.addItem({
 ```
 
 エントリーは `{ rel, href, type?, hreflang?, title?, length? }` の形で、`href` は `baseUrl` を基準に絶対 URL になります。`rel` と `href` は必須です。すでに専用のフィールドがある関係 (`self`、`hub`、`enclosure`、`replies`、ページングのもの)を指定すると例外を投げるので、同じリンクが二重に出力されることはありません。Atom では、`rel: 'alternate'` のリンクは、ほかの alternate リンクと `type` か `hreflang` が異なっている必要があります。`link` から作る alternate リンク (どちらも持たない)も比較の対象です ([RFC 4287 §4.1.1](https://www.rfc-editor.org/rfc/rfc4287#section-4.1.1))。
+
+## ブラウザでの表示を整える
+
+フィードのリンクをブラウザで開くと、XML がそのまま表示されるか、ファイルとしてダウンロードされます。`stylesheet` を指定すると、RSS と Atom のドキュメントの先頭に CSS ファイルを示す `<?xml-stylesheet?>` が入り、ブラウザで読みやすく表示できます。
+:::
+
+```ts
+app.get('/feed.xml', (c) => {
+  const res = serveFeed(c, feed, { format: 'rss', stylesheet: '/feed.css' })
+  res.headers.set('Content-Type', 'application/xml; charset=utf-8')
+  return res
+})
+```
+
+```css
+channel { display: block; max-width: 40rem; margin: 2rem auto; font-family: sans-serif; }
+channel::before { content: 'This is a feed. Copy its address into your feed reader to subscribe.'; }
+item { display: block; margin-top: 1.5rem; }
+title, description { display: block; }
+title { font-weight: bold; }
+channel > :not(title, description, item), item > :not(title, description) { display: none; }
+```
+
+:::kiritan{locale=en}
+The `Content-Type` line is needed. In Chrome 159, Edge 159 and Firefox 162 on Windows, the CSS applied only to feeds served as `application/xml`. Chrome and Edge show `application/rss+xml` and `application/atom+xml` as plain text, and Firefox downloads them.
+
+The URL is resolved against `baseUrl`. HTML in a `description` shows up as source text, because CSS can't turn it into elements. The instruction is always `text/css`: [Chrome is removing XSLT](https://developer.chrome.com/docs/web-platform/deprecating-xslt). JSON Feed ignores the option, and so does RSS 0.90, whose spec fixes how the document starts.
+
+`toOPML` and `serveOpml` accept `stylesheet` too. An outline keeps its text in an attribute, so show it with `outline::before { content: attr(text); }`.
+
+## Extending with custom fields
+
+The shared model is deliberately small. For anything outside it, such as extra Dublin Core elements, a namespaced module hono-feed doesn't model, or custom JSON Feed keys, use `customXml` and `customNamespaces` (XML formats) or `customJson` (JSON Feed). They are available on both `FeedOptions` (feed level) and `FeedItem` (item level):
+:::
+:::kiritan{locale=ja}
+`Content-Type` の行は必要です。Windows の Chrome 159、Edge 159、Firefox 162 で試したところ、CSS が適用されたのは `application/xml` で配信したフィードだけでした。`application/rss+xml` や `application/atom+xml` の場合、Chrome と Edge ではプレーンテキストとして表示され、Firefox ではダウンロードになります。
+
+URL は `baseUrl` を基準に絶対 URL になります。`description` に HTML を入れている場合は、タグもそのまま文字として表示されます。CSS では HTML の要素に変換できないためです。出力する形式は常に `text/css` です。XSLT には、[Chrome が廃止を進めている](https://developer.chrome.com/docs/web-platform/deprecating-xslt)ため対応していません。JSON Feed と RSS 0.90 では、このオプションは無視されます。RSS 0.90 は、ドキュメントの先頭の書き方が仕様で決まっているためです。
+
+`toOPML` と `serveOpml` でも `stylesheet` を指定できます。OPML の項目のテキストは属性に入っているので、`outline::before { content: attr(text); }` のように書くと表示できます。
 
 ## カスタムフィールドで拡張する
 
