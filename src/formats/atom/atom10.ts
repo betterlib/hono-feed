@@ -60,6 +60,9 @@ export function toAtom10(input: FeedInput, opts: SerializeOptions): string {
     'xml:lang': options.language,
     'xmlns:fh': hasFh ? 'http://purl.org/syndication/history/1.0' : undefined,
     'xmlns:media': items.some((item) => hasMedia(item, options)) ? MEDIA_NS : undefined,
+    'xmlns:thr': items.some((item) => item.commentCount !== undefined)
+      ? 'http://purl.org/syndication/thread/1.0'
+      : undefined,
     ...validateCustomNamespaces(options.customNamespaces),
   }
   return xmlDocument(el('feed', attrs, feed), { pretty: opts.pretty, version: opts.xmlVersion })
@@ -81,6 +84,8 @@ function atomEntry10(item: FeedItem, options: FeedOptions, base?: string): Node 
       el('link', { rel: 'replies', type: 'text/html', href: absolutize(item.comments, base) }),
     )
   }
+  // RFC 4685 §5: the total number of responses, independent of the replies link.
+  if (item.commentCount !== undefined) ch.push(tag('thr:total', String(item.commentCount)))
   ch.push(...atomSummary(item.description, { type: 'html' }))
   // content type="html" body is escaped as a text node.
   if (item.content) ch.push(el('content', { type: 'html' }, item.content))

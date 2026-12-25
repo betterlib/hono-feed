@@ -380,6 +380,8 @@ Set `contentText` to give an item a plain-text body besides its `description` (t
 
 An item's `comments` URL becomes `<comments>` in RSS 2.0 and `<link rel="replies">` (RFC 4685) in Atom 1.0; JSON Feed has no equivalent.
 
+Set `commentCount` to also say how many comments an item has. It becomes `<slash:comments>` in RSS 2.0 and `<thr:total>` (RFC 4685) in Atom 1.0, with the namespace declared automatically; JSON Feed has no equivalent. A new count changes the feed's body and so its `ETag`, so readers download the whole feed again whenever a count changes.
+
 > [!TIP]
 > hono-feed escapes XML for you but doesn't encode HTML entities. To turn arbitrary text into safe HTML for `content` or `description`, use [`he`](https://www.npmjs.com/package/he) (`he.encode(text)`) with [`@types/he`](https://www.npmjs.com/package/@types/he) for its TypeScript types.
 

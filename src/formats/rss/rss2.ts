@@ -195,6 +195,10 @@ function rootNamespaces(
     'xmlns:fh': hasFh ? 'http://purl.org/syndication/history/1.0' : undefined,
     'xmlns:media':
       caps.rss20 && items.some((item) => hasMedia(item, options)) ? MEDIA_NS : undefined,
+    'xmlns:slash':
+      caps.rss20 && items.some((item) => item.commentCount !== undefined)
+        ? 'http://purl.org/rss/1.0/modules/slash/'
+        : undefined,
   }
 }
 
@@ -227,6 +231,9 @@ function rssItem(item: FeedItem, options: FeedOptions, caps: Caps, base?: string
   // <comments> was introduced in RSS 2.0 (not 0.92, unlike category/enclosure below).
   if (caps.rss20 && item.comments) {
     ch.push(tag('comments', absolutize(item.comments, base)))
+  }
+  if (caps.rss20 && item.commentCount !== undefined) {
+    ch.push(tag('slash:comments', String(item.commentCount)))
   }
 
   // <source> is RSS 2.0-only; the spec requires its url attribute (validateInput checks both fields).

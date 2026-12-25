@@ -380,6 +380,8 @@ feed.addItem({
 
 記事の `comments` の URL は、RSS 2.0 では `<comments>`、Atom 1.0 では `<link rel="replies">` (RFC 4685)になります。JSON Feed には対応するものがありません。
 
+`commentCount` を設定すると、記事のコメント数も出力できます。RSS 2.0 では `<slash:comments>`、Atom 1.0 では `<thr:total>` (RFC 4685)になり、名前空間は自動で宣言されます。JSON Feed には対応するものがありません。コメント数が変わるとフィードの本文が変わり、`ETag` も変わります。そのため、数が変わるたびにリーダーはフィード全体をダウンロードし直します。
+
 > [!TIP]
 > hono-feed は XML エスケープを行いますが、HTML エンティティのエンコードは行いません。任意のテキストを `content` や `description` に入れる安全な HTML に変換したいときは、[`he`](https://www.npmjs.com/package/he) (`he.encode(text)`)と、型定義の [`@types/he`](https://www.npmjs.com/package/@types/he) を使ってください。
 

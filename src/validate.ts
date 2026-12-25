@@ -162,6 +162,7 @@ export function assertValidFeedData(input: FeedInput): void {
     if (item.source && (!item.source.title || !item.source.url)) {
       throw new TypeError(`hono-feed: item[${i}] "source" requires both "title" and "url"`)
     }
+    assertNonNegativeInteger(item.commentCount, `item[${i}].commentCount`)
     assertValidLinks(item.links, `item[${i}].links`)
     assertValidDate(item.published, `item[${i}].published`)
     assertValidDate(item.updated, `item[${i}].updated`)
