@@ -192,7 +192,7 @@ app.get('/feed', (c) => serveFeed(c, buildFeed(), { detectFromQuery: true }))
 // GET /feed?format=rss&version=0.91
 ```
 
-受け付ける値 ([フィードのバージョン](#フィードのバージョン)を参照)以外には `400 Bad Request` を返します。値は有効でもフィードのデータが条件を満たさない場合、たとえば `language` がないのに `?version=0.91` を指定した場合や、`author` がないのに `?format=atom` を指定した場合は、例外を投げずに `422 Unprocessable Entity` を返します。原因がリクエストにあるためです。コードで指定したフォーマットやバージョンが同じ理由で失敗したときは、ルートの不具合なので例外を投げます。タイトルがないなど、どのフォーマットでも不正なデータの場合は常に例外を投げます。どちらのエラーレスポンスも、`cacheControl` の設定にかかわらず `Cache-Control: no-store` を付けます。フィードのデータが変われば、同じ URL でも成功するようになるためです。
+受け付ける値 ([フィードのバージョン](#フィードのバージョン)を参照)以外には `400 Bad Request` を返します。値は有効でもフィードのデータが条件を満たさない場合、たとえば `language` がないのに `?version=0.91` を指定した場合や、`author` がないのに `?format=atom` を指定した場合は、例外を投げずに `422 Unprocessable Entity` を返します。原因がリクエストにあるためです。コードで指定したフォーマットやバージョンが同じ理由で失敗したときは、ルートの不具合なので例外を投げます。フィードのタイトルがないなど、どのフォーマットでも不正なデータの場合は常に例外を投げます。どちらのエラーレスポンスも、`cacheControl` の設定にかかわらず `Cache-Control: no-store` を付けます。フィードのデータが変われば、同じ URL でも成功するようになるためです。
 
 `detectFromQuery` は `detectFormatFromQuery` と `detectVersionFromQuery` の両方を有効にします。フォーマットだけ、またはバージョンだけを検出したい場合は、どちらか一方を指定します。
 
@@ -336,7 +336,7 @@ await toSSG(app, fs, { extensionMap: { ...defaultExtensionMap, ...feedExtensionM
 
 ## フィードに含める内容
 
-`new Feed(options)` でチャンネルの情報を指定し、`feed.addItem(item)` で記事を追加します。どのフォーマットでも必須なのは `title` だけです。ほかの項目は共通モデルでは省略可能で、各フォーマットの対応する項目に変換されます。さらに各フォーマットは、*その仕様*が必須とする項目があるかを確認します (例の後の表を参照)。
+`new Feed(options)` でチャンネルの情報を指定し、`feed.addItem(item)` で記事を追加します。どのフォーマットでも必須なのは、フィードの `title` だけです。ほかの項目は共通モデルでは省略可能で、各フォーマットの対応する項目に変換されます。さらに各フォーマットは、*その仕様*が必須とする項目があるかを確認します (例の後の表を参照)。
 
 ```ts
 import { Feed } from 'hono-feed'
@@ -351,7 +351,7 @@ const feed = new Feed({
 })
 
 feed.addItem({
-  title: 'Hello, world', // required
+  title: 'Hello, world',
   link: 'https://example.com/hello',
   description: 'A short summary',
   content: '<p>The full HTML body.</p>',
@@ -364,11 +364,13 @@ feed.addItem({
 
 | フォーマット | フィードに必要なもの | 各記事に必要なもの |
 | --- | --- | --- |
-| RSS | `link` (なければ `feedUrl`、さらにリクエスト URL で代替) | なし |
+| RSS | `link` (なければ `feedUrl`、さらにリクエスト URL で代替) | `title` または `description` |
 | Atom | `author` (フィードか、すべての記事のどちらかに) · 記事がないときは `updated` · `id` は絶対 IRI | `id` または `link` (id は絶対 IRI) · `updated` または `published` · `link`、`content`、`contentText` のいずれか |
 | JSON Feed | なし | `id` または `link` · `content`、`contentText`、`description` のいずれか |
 
 非推奨のバージョンでは、要件がいくつか増えます。たとえば RSS 0.91 では `language` が必須です。これらも同じように具体的なエラーメッセージで知らせます。
+
+マイクロブログの短い投稿のように、記事の `title` は省略できます。省略すると、RSS 2.0 と JSON Feed ではタイトルを出力しません。Atom では仕様上 `<title>` が必須なので、空の `<title>` を出力します。RSS でタイトルを省略した記事には `description` が必要です。`content` だけでは仕様を満たしません。RSS 0.90、0.91、1.0、1.1 ではすべての記事にタイトルが必須なので、省略すると例外を投げます。
 
 `Enclosure.length` は共通モデルでは省略可能ですが、RSS の `<enclosure>` ではこの属性が必須です。未設定の場合、RSS Best Practices Profile ("If the length of an enclosure cannot be determined, a publisher SHOULD use a length of zero")に従い、RSS は `length="0"` を出力します。JSON Feed では省略可能なので、代わりに `size_in_bytes` を出力しません。
 

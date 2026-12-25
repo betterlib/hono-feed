@@ -21,14 +21,34 @@ describe('validateInput', () => {
     expect(() => validateInput(valid, 'json')).not.toThrow()
   })
 
-  it('requires a feed title and an item title', () => {
+  it('accepts an item without a title when RSS gets a description instead', () => {
+    const item = { link: 'https://example.com/1', published: new Date('2026-01-01T00:00:00Z') }
+    const withItem = (fields: object): FeedInput => ({ ...valid, items: [{ ...item, ...fields }] })
+    for (const title of [undefined, '']) {
+      for (const format of ['rss', 'atom', 'json'] as const) {
+        expect(() => validateInput(withItem({ title, description: 'd' }), format)).not.toThrow()
+      }
+      expect(() => validateInput(withItem({ title, content: '<p>c</p>' }), 'rss')).toThrow(
+        new TypeError(
+          'hono-feed: RSS item[0] requires "title" or "description" ("content" is not enough)',
+        ),
+      )
+      expect(() => validateInput(withItem({ title, content: '<p>c</p>' }), 'atom')).not.toThrow()
+      expect(() => validateInput(withItem({ title, content: '<p>c</p>' }), 'json')).not.toThrow()
+    }
+  })
+
+  it('requires a feed title, and a string for an item title', () => {
     expect(() => validateInput({ options: { title: '' }, items: [] }, 'rss')).toThrow(TypeError)
     expect(() =>
       validateInput(
-        { options: { title: 't', link: 'https://example.com/' }, items: [{ title: '' }] },
+        {
+          options: { title: 't', link: 'https://example.com/' },
+          items: [{ title: null as never, description: 'd' }],
+        },
         'rss',
       ),
-    ).toThrow(/item\[0\]/)
+    ).toThrow(new TypeError('hono-feed: item[0] "title" must be a string'))
   })
 
   it('rejects invalid dates', () => {

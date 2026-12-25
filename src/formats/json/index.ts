@@ -82,7 +82,7 @@ function jsonItem(item: FeedItem, v1: boolean, base?: string): Record<string, un
   const url = absolutize(item.link, base)
   if (url) o.url = url
   if (item.externalUrl) o.external_url = absolutize(item.externalUrl, base)
-  o.title = item.title
+  if (item.title) o.title = item.title
   if (item.description) o.summary = item.description
   if (item.content) o.content_html = item.content
   // At least one of content_html / content_text must be present; fall back to the summary text.

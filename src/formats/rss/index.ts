@@ -14,6 +14,9 @@ export { validateInput } from '../../validate'
 // RSS versions superseded by RSS 2.0; selecting one logs a deprecation warning.
 const OBSOLETE_RSS = new Set(['0.90', '0.91', '0.92', '0.93', '0.94'])
 
+// These specs make the <title> of an item mandatory. The others accept a <description> instead.
+const ITEM_TITLE_REQUIRED: ReadonlySet<string> = new Set(['0.90', '0.91', '1.0', '1.1'])
+
 /**
  * Serialize the neutral model to RSS. `rssVersion` '0.90' / '1.0' / '1.1' emit RDF; '2.0' / '0.94' / '0.93' / '0.92' / '0.91' emit the `<rss version="…">` structure.
  */
@@ -30,6 +33,12 @@ export function toRSS(rawInput: FeedInput, opts: SerializeOptions = {}): string 
       `RSS ${version} is an obsolete format; prefer RSS 2.0 (rssVersion: '2.0').`,
       'HONOFEED_DEP0001',
     )
+  }
+  if (version && ITEM_TITLE_REQUIRED.has(version)) {
+    const untitled = input.items.findIndex((item) => !item.title)
+    if (untitled !== -1) {
+      throw new TypeError(`hono-feed: RSS ${version} item[${untitled}] requires "title"`)
+    }
   }
   switch (version) {
     case '0.90':

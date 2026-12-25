@@ -684,7 +684,9 @@ describe('serveFeed', () => {
         expect(serve({ options: { ...options, title: '' }, items: [] })).toThrow(
           /feed "title" is required/,
         )
-        expect(serve({ options, items: [{ title: '' }] })).toThrow(/item\[0\] "title" is required/)
+        expect(serve({ options, items: [{ title: 5 as never }] })).toThrow(
+          /item\[0\] "title" must be a string/,
+        )
         expect(serve({ options, items: [{ title: 'p', published: new Date('nope') }] })).toThrow(
           /valid Date/,
         )
@@ -1059,6 +1061,39 @@ function thenable<T>(value: T | Promise<T>): PromiseLike<T> {
   // biome-ignore lint/suspicious/noThenProperty: a thenable is what these tests are about
   return { then: (onFulfilled, onRejected) => promise.then(onFulfilled, onRejected) }
 }
+
+describe('serveFeed: items without a title', () => {
+  const app = (item: FeedInput['items'][number]) => {
+    const a = new Hono()
+    a.get('/feed', (c) =>
+      serveFeed(
+        c,
+        {
+          options: { title: 't', link: 'https://example.com/', author: { name: 'Ann' } },
+          items: [{ link: 'https://example.com/1', published: new Date(0), ...item }],
+        },
+        { detectFromQuery: true },
+      ),
+    )
+    return a
+  }
+
+  it('serves them as RSS 2.0, Atom 1.0 and JSON Feed', async () => {
+    const a = app({ description: 'Just a note' })
+    const rss = await (await a.request('/feed?format=rss')).text()
+    expect(rss).toContain('<item><link>https://example.com/1</link>')
+    const atom = await (await a.request('/feed?format=atom')).text()
+    expect(atom).toContain('<entry><id>https://example.com/1</id><title/>')
+    const json = (await (await a.request('/feed?format=json')).json()) as { items: object[] }
+    expect(json.items[0]).not.toHaveProperty('title')
+  })
+
+  it('answers 422 for a queried version that requires a title', async () => {
+    const res = await app({ description: 'Just a note' }).request('/feed?format=rss&version=1.0')
+    expect(res.status).toBe(422)
+    expect(await res.text()).toBe('hono-feed: RSS 1.0 item[0] requires "title"')
+  })
+})
 
 describe('serveFeed: thenables', () => {
   it('awaits a thenable from a lazy input', async () => {

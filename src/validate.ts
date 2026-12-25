@@ -102,8 +102,8 @@ export function assertValidFeedData(input: FeedInput): void {
   }
 
   items.forEach((item, i) => {
-    if (typeof item.title !== 'string' || item.title.length === 0) {
-      throw new TypeError(`hono-feed: item[${i}] "title" is required`)
+    if (item.title !== undefined && typeof item.title !== 'string') {
+      throw new TypeError(`hono-feed: item[${i}] "title" must be a string`)
     }
     item.media?.thumbnails?.forEach((thumb, j) => {
       if (!thumb.url) {
@@ -223,6 +223,12 @@ export function assertFormatRequirements(input: FeedInput, format: FeedFormat): 
   }
 
   items.forEach((item, i) => {
+    // RSS 2.0: "at least one of title or description must be present". content:encoded isn't part of the spec, so it doesn't count.
+    if (format === 'rss' && !item.title && !item.description) {
+      throw new TypeError(
+        `hono-feed: RSS item[${i}] requires "title" or "description" ("content" is not enough)`,
+      )
+    }
     if (format === 'atom') {
       if (!item.id && !item.link) {
         throw new TypeError(`hono-feed: Atom item[${i}] requires "id" (or "link")`)

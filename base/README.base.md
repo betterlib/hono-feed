@@ -288,12 +288,12 @@ app.get('/feed', (c) => serveFeed(c, buildFeed(), { detectFromQuery: true }))
 ```
 
 :::kiritan{locale=en}
-A value outside the accepted set (see [Feed versions](#feed-versions)) answers `400 Bad Request`. A valid value that the feed data can't satisfy, such as `?version=0.91` without `language` or `?format=atom` without an author, answers `422 Unprocessable Entity` instead of throwing, because the request caused the failure. The same failure with a format or version set in code still throws, because that is a bug in the route. Data that is invalid in every format, such as a missing title, always throws. Both error responses send `Cache-Control: no-store` whatever `cacheControl` says, because the same URL can succeed once the feed data changes.
+A value outside the accepted set (see [Feed versions](#feed-versions)) answers `400 Bad Request`. A valid value that the feed data can't satisfy, such as `?version=0.91` without `language` or `?format=atom` without an author, answers `422 Unprocessable Entity` instead of throwing, because the request caused the failure. The same failure with a format or version set in code still throws, because that is a bug in the route. Data that is invalid in every format, such as a missing feed title, always throws. Both error responses send `Cache-Control: no-store` whatever `cacheControl` says, because the same URL can succeed once the feed data changes.
 
 `detectFromQuery` turns on both `detectFormatFromQuery` and `detectVersionFromQuery`. Set one of them instead to detect only the format or only the version:
 :::
 :::kiritan{locale=ja}
-受け付ける値 ([フィードのバージョン](#フィードのバージョン)を参照)以外には `400 Bad Request` を返します。値は有効でもフィードのデータが条件を満たさない場合、たとえば `language` がないのに `?version=0.91` を指定した場合や、`author` がないのに `?format=atom` を指定した場合は、例外を投げずに `422 Unprocessable Entity` を返します。原因がリクエストにあるためです。コードで指定したフォーマットやバージョンが同じ理由で失敗したときは、ルートの不具合なので例外を投げます。タイトルがないなど、どのフォーマットでも不正なデータの場合は常に例外を投げます。どちらのエラーレスポンスも、`cacheControl` の設定にかかわらず `Cache-Control: no-store` を付けます。フィードのデータが変われば、同じ URL でも成功するようになるためです。
+受け付ける値 ([フィードのバージョン](#フィードのバージョン)を参照)以外には `400 Bad Request` を返します。値は有効でもフィードのデータが条件を満たさない場合、たとえば `language` がないのに `?version=0.91` を指定した場合や、`author` がないのに `?format=atom` を指定した場合は、例外を投げずに `422 Unprocessable Entity` を返します。原因がリクエストにあるためです。コードで指定したフォーマットやバージョンが同じ理由で失敗したときは、ルートの不具合なので例外を投げます。フィードのタイトルがないなど、どのフォーマットでも不正なデータの場合は常に例外を投げます。どちらのエラーレスポンスも、`cacheControl` の設定にかかわらず `Cache-Control: no-store` を付けます。フィードのデータが変われば、同じ URL でも成功するようになるためです。
 
 `detectFromQuery` は `detectFormatFromQuery` と `detectVersionFromQuery` の両方を有効にします。フォーマットだけ、またはバージョンだけを検出したい場合は、どちらか一方を指定します。
 :::
@@ -516,12 +516,12 @@ await toSSG(app, fs, { extensionMap: { ...defaultExtensionMap, ...feedExtensionM
 :::kiritan{locale=en}
 ## What goes in a feed
 
-`new Feed(options)` describes the channel, and `feed.addItem(item)` adds an entry. Only `title` is required in every format. The other fields are optional in the shared model, and each maps to the matching field of every format. Each format also checks the fields *its own spec* requires (see the table after the example).
+`new Feed(options)` describes the channel, and `feed.addItem(item)` adds an entry. Only the feed's `title` is required in every format. The other fields are optional in the shared model, and each maps to the matching field of every format. Each format also checks the fields *its own spec* requires (see the table after the example).
 :::
 :::kiritan{locale=ja}
 ## フィードに含める内容
 
-`new Feed(options)` でチャンネルの情報を指定し、`feed.addItem(item)` で記事を追加します。どのフォーマットでも必須なのは `title` だけです。ほかの項目は共通モデルでは省略可能で、各フォーマットの対応する項目に変換されます。さらに各フォーマットは、*その仕様*が必須とする項目があるかを確認します (例の後の表を参照)。
+`new Feed(options)` でチャンネルの情報を指定し、`feed.addItem(item)` で記事を追加します。どのフォーマットでも必須なのは、フィードの `title` だけです。ほかの項目は共通モデルでは省略可能で、各フォーマットの対応する項目に変換されます。さらに各フォーマットは、*その仕様*が必須とする項目があるかを確認します (例の後の表を参照)。
 :::
 
 ```ts
@@ -537,7 +537,7 @@ const feed = new Feed({
 })
 
 feed.addItem({
-  title: 'Hello, world', // required
+  title: 'Hello, world',
   link: 'https://example.com/hello',
   description: 'A short summary',
   content: '<p>The full HTML body.</p>',
@@ -551,11 +551,13 @@ Rather than emit a document that violates its spec, `serveFeed` checks these req
 
 | Format | The feed needs | Every item needs |
 | --- | --- | --- |
-| RSS | `link` (falls back to `feedUrl`, then the request URL) | — |
+| RSS | `link` (falls back to `feedUrl`, then the request URL) | `title` or `description` |
 | Atom | an `author` (here, or on every item) · `updated` when there are no items · `id` must be an absolute IRI | `id` or `link` (ids must be absolute IRIs) · `updated` or `published` · `link`, `content` or `contentText` |
 | JSON Feed | — | `id` or `link` · `content`, `contentText` or `description` |
 
 Deprecated versions add a few more, such as `language` for RSS 0.91, with equally specific error messages.
+
+An item can go without a `title`, as short posts on a microblog do. RSS 2.0 and JSON Feed leave the title out, and Atom emits an empty `<title>`, because its spec requires the element. In RSS, such an item needs a `description`: `content` alone doesn't satisfy the spec. RSS 0.90, 0.91, 1.0 and 1.1 require a title on every item, so they throw without one.
 
 `Enclosure.length` is optional in the shared model, but RSS's `<enclosure>` requires the attribute. When it's unset, RSS emits `length="0"`, following the RSS Best Practices Profile ("If the length of an enclosure cannot be determined, a publisher SHOULD use a length of zero"). JSON Feed omits `size_in_bytes` instead, since it's optional there.
 
@@ -577,11 +579,13 @@ Set `commentCount` to also say how many comments an item has. It becomes `<slash
 
 | フォーマット | フィードに必要なもの | 各記事に必要なもの |
 | --- | --- | --- |
-| RSS | `link` (なければ `feedUrl`、さらにリクエスト URL で代替) | なし |
+| RSS | `link` (なければ `feedUrl`、さらにリクエスト URL で代替) | `title` または `description` |
 | Atom | `author` (フィードか、すべての記事のどちらかに) · 記事がないときは `updated` · `id` は絶対 IRI | `id` または `link` (id は絶対 IRI) · `updated` または `published` · `link`、`content`、`contentText` のいずれか |
 | JSON Feed | なし | `id` または `link` · `content`、`contentText`、`description` のいずれか |
 
 非推奨のバージョンでは、要件がいくつか増えます。たとえば RSS 0.91 では `language` が必須です。これらも同じように具体的なエラーメッセージで知らせます。
+
+マイクロブログの短い投稿のように、記事の `title` は省略できます。省略すると、RSS 2.0 と JSON Feed ではタイトルを出力しません。Atom では仕様上 `<title>` が必須なので、空の `<title>` を出力します。RSS でタイトルを省略した記事には `description` が必要です。`content` だけでは仕様を満たしません。RSS 0.90、0.91、1.0、1.1 ではすべての記事にタイトルが必須なので、省略すると例外を投げます。
 
 `Enclosure.length` は共通モデルでは省略可能ですが、RSS の `<enclosure>` ではこの属性が必須です。未設定の場合、RSS Best Practices Profile ("If the length of an enclosure cannot be determined, a publisher SHOULD use a length of zero")に従い、RSS は `length="0"` を出力します。JSON Feed では省略可能なので、代わりに `size_in_bytes` を出力しません。
 
