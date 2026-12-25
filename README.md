@@ -709,7 +709,24 @@ app.get('/feed', (c) => {
 })
 ```
 
-`next` and `prev` are set only when that page exists, and `first` and `last` whenever there is more than one page. `paginate()` also returns `page` and `totalPages`, in case you'd rather answer an out-of-range page with a 404.
+`paginate()` needs the whole list. When a database fetches one page at a time, pass the total number of items to `paginateTotal()` instead. It takes the same options and returns the same `paging`, with an `offset` for the query in place of `items`:
+
+```ts
+import { paginateTotal, serveFeed } from 'hono-feed'
+
+app.get('/feed', async (c) => {
+  const perPage = 20
+  const { offset, paging } = paginateTotal(await db.posts.count(), {
+    page: c.req.query('page'),
+    perPage,
+    url: (page) => `/feed?page=${page}`,
+  })
+  const items = await db.posts.findMany({ skip: offset, take: perPage })
+  return serveFeed(c, { options: { title: 'My Blog', link: 'https://example.com/', paging }, items })
+})
+```
+
+`next` and `prev` are set only when that page exists, and `first` and `last` whenever there is more than one page. Both functions also return `page` and `totalPages`, in case you'd rather answer an out-of-range page with a 404.
 
 Two more fields cover RFC 5005 §2 and §4. `complete` (§2) marks a document that contains the *entire* feed, and `archive` (§4) marks an archive page whose content never changes, which suits `cacheControl: { immutable: true }`. They emit `<fh:complete/>` and `<fh:archive/>`, with `xmlns:fh` declared automatically when one is set. They are mutually exclusive, and setting both throws:
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { paginate } from './utils/paging'
+import { paginate, paginateTotal } from './utils/paging'
 
 const items = Array.from({ length: 25 }, (_, i) => i + 1)
 const url = (page: number) => `/feed?page=${page}`
@@ -61,6 +61,76 @@ describe('paginate', () => {
   it('rejects a perPage that is not a positive integer', () => {
     for (const perPage of [0, -1, 1.5, Number.NaN]) {
       expect(() => paginate(items, { perPage, url })).toThrow(RangeError)
+    }
+  })
+})
+
+describe('paginateTotal', () => {
+  it('returns the offset and links of the requested page', () => {
+    expect(paginateTotal(25, { page: '2', perPage: 10, url })).toEqual({
+      offset: 10,
+      page: 2,
+      totalPages: 3,
+      paging: {
+        next: '/feed?page=3',
+        prev: '/feed?page=1',
+        first: '/feed?page=1',
+        last: '/feed?page=3',
+      },
+    })
+  })
+
+  it('selects the same page, links and items as paginate', () => {
+    for (const count of [0, 1, 9, 10, 11, 20, 25]) {
+      const all = items.slice(0, count)
+      for (const page of [
+        undefined,
+        null,
+        1,
+        2,
+        3,
+        99,
+        0,
+        -3,
+        '2',
+        '3abc',
+        'abc',
+        '',
+        Number.NaN,
+      ]) {
+        const options = { page, perPage: 10, url }
+        const { offset, ...rest } = paginateTotal(count, options)
+        expect({ items: all.slice(offset, offset + 10), ...rest }).toEqual(paginate(all, options))
+      }
+    }
+  })
+
+  it('stays on page 1 with offset 0 and no links when there are no items', () => {
+    expect(paginateTotal(0, { page: 5, perPage: 10, url })).toEqual({
+      offset: 0,
+      page: 1,
+      totalPages: 1,
+      paging: {},
+    })
+  })
+
+  it('rejects a total that is not a non-negative integer', () => {
+    for (const total of [
+      -1,
+      1.5,
+      Number.NaN,
+      Number.POSITIVE_INFINITY,
+      '25' as unknown as number,
+    ]) {
+      expect(() => paginateTotal(total, { perPage: 10, url })).toThrow(
+        new RangeError('hono-feed: paginateTotal "total" must be a non-negative integer'),
+      )
+    }
+  })
+
+  it('rejects a perPage that is not a positive integer', () => {
+    for (const perPage of [0, -1, 1.5, Number.NaN]) {
+      expect(() => paginateTotal(25, { perPage, url })).toThrow(RangeError)
     }
   })
 })

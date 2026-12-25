@@ -18,6 +18,7 @@ describe('package root', () => {
       'lintInput',
       'notifyHub',
       'paginate',
+      'paginateTotal',
       'serveFeed',
       'serveOpml',
       'toAtom',

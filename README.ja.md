@@ -709,7 +709,24 @@ app.get('/feed', (c) => {
 })
 ```
 
-`next` と `prev` は、そのページがあるときだけ設定されます。`first` と `last` は、ページが複数あるときに設定されます。範囲外のページに 404 を返したい場合のために、`page` と `totalPages` も返します。
+`paginate()` には記事の全件が必要です。データベースから 1 ページ分ずつ取得する場合は、代わりに記事の総数を `paginateTotal()` に渡してください。オプションと返される `paging` は `paginate()` と同じで、`items` の代わりにクエリで使う `offset` を返します。
+
+```ts
+import { paginateTotal, serveFeed } from 'hono-feed'
+
+app.get('/feed', async (c) => {
+  const perPage = 20
+  const { offset, paging } = paginateTotal(await db.posts.count(), {
+    page: c.req.query('page'),
+    perPage,
+    url: (page) => `/feed?page=${page}`,
+  })
+  const items = await db.posts.findMany({ skip: offset, take: perPage })
+  return serveFeed(c, { options: { title: 'My Blog', link: 'https://example.com/', paging }, items })
+})
+```
+
+`next` と `prev` は、そのページがあるときだけ設定されます。`first` と `last` は、ページが複数あるときに設定されます。範囲外のページに 404 を返したい場合のために、どちらの関数も `page` と `totalPages` を返します。
 
 RFC 5005 の §2 と §4 に対応する項目が、ほかに 2 つあります。`complete` (§2)は、このドキュメントが*フィード全体*を含むことを示します。`archive` (§4)は、内容が変わらないアーカイブページであることを示します。`cacheControl: { immutable: true }` と組み合わせるのに向いています。それぞれ `<fh:complete/>` と `<fh:archive/>` を出力し、どちらかを設定したときだけ `xmlns:fh` を自動で宣言します。両方を同時に設定すると例外を投げます。
 
