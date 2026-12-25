@@ -1,14 +1,19 @@
+import type { Feed } from './feed'
 import type {
   FeedFormat,
   FeedInput,
   FeedLink,
   PodcastAlternateEnclosure,
+  PodcastChat,
   PodcastImage,
   PodcastLicense,
+  PodcastLocation,
   PodcastPerson,
   PodcastSocialInteract,
+  PodcastTxt,
 } from './types'
 import { assertValidDate } from './utils/date'
+import { toFeedInput } from './utils/feed-input'
 import { RESERVED_LINK_RELS } from './utils/links'
 import { toList } from './utils/list'
 import { assertNonNegativeFinite, assertNonNegativeInteger } from './utils/number'
@@ -19,7 +24,8 @@ import { hasIriScheme } from './utils/url'
  *
  * `serveFeed` calls this with a request-derived `options.feedUrl` fallback already folded in (the RSS channel `<link>` and Atom feed `id` rules accept it in place of `link`/`id`). Callers validating input for the low-level serializers directly must set `options.feedUrl` themselves first if they're relying on that fallback — same as they already must for serialization.
  */
-export function validateInput(input: FeedInput, format: FeedFormat): void {
+export function validateInput(rawInput: FeedInput | Feed, format: FeedFormat): void {
+  const input = toFeedInput(rawInput)
   assertValidFeedData(input)
   assertFormatRequirements(input, format)
 }
@@ -82,12 +88,26 @@ export function assertValidFeedData(input: FeedInput): void {
         }
       })
     }
-    assertValidPersonAndLicense(options.podcast, 'feed.podcast')
+    if (options.podcast.updateFrequency) {
+      assertRequiredFields(
+        options.podcast.updateFrequency,
+        ['text'],
+        'feed.podcast.updateFrequency',
+      )
+    }
+    if (options.podcast.owner) {
+      assertRequiredFields(options.podcast.owner, ['name', 'email'], 'feed.podcast.owner')
+    }
+    options.podcast.category?.forEach((category, j) => {
+      if (typeof category === 'string') return
+      assertRequiredFields(category, ['text'], `feed.podcast.category[${j}]`)
+    })
+    assertRequiredSharedFields(options.podcast, 'feed.podcast')
   }
 
   items.forEach((item, i) => {
-    if (typeof item.title !== 'string' || item.title.length === 0) {
-      throw new TypeError(`hono-feed: item[${i}] "title" is required`)
+    if (item.title !== undefined && typeof item.title !== 'string') {
+      throw new TypeError(`hono-feed: item[${i}] "title" must be a string`)
     }
     item.media?.thumbnails?.forEach((thumb, j) => {
       if (!thumb.url) {
@@ -105,6 +125,11 @@ export function assertValidFeedData(input: FeedInput): void {
       // Media RSS only defines it as a number of seconds, so fractions are fine.
       assertNonNegativeFinite(content.duration, `item[${i}].media.contents[${j}].duration`)
       assertNonNegativeInteger(content.fileSize, `item[${i}].media.contents[${j}].fileSize`)
+      assertNonNegativeInteger(content.channels, `item[${i}].media.contents[${j}].channels`)
+      // Rates such as 29.97 frames per second or 44.1 kHz are fractional.
+      for (const field of ['bitrate', 'framerate', 'samplingrate'] as const) {
+        assertNonNegativeFinite(content[field], `item[${i}].media.contents[${j}].${field}`)
+      }
     })
     toList(item.enclosure).forEach((enclosure, j) => {
       if (!enclosure.url) {
@@ -149,7 +174,10 @@ export function assertValidFeedData(input: FeedInput): void {
         item.podcast.alternateEnclosure,
         `item[${i}].podcast.alternateEnclosure`,
       )
-      assertValidPersonAndLicense(item.podcast, `item[${i}].podcast`)
+      if (item.podcast.chapters) {
+        assertRequiredFields(item.podcast.chapters, ['url'], `item[${i}].podcast.chapters`)
+      }
+      assertRequiredSharedFields(item.podcast, `item[${i}].podcast`)
       item.podcast.transcript?.forEach((transcript, j) => {
         assertRequiredFields(transcript, ['url', 'type'], `item[${i}].podcast.transcript[${j}]`)
       })
@@ -157,6 +185,7 @@ export function assertValidFeedData(input: FeedInput): void {
     if (item.source && (!item.source.title || !item.source.url)) {
       throw new TypeError(`hono-feed: item[${i}] "source" requires both "title" and "url"`)
     }
+    assertNonNegativeInteger(item.commentCount, `item[${i}].commentCount`)
     assertValidLinks(item.links, `item[${i}].links`)
     assertValidDate(item.published, `item[${i}].published`)
     assertValidDate(item.updated, `item[${i}].updated`)
@@ -198,6 +227,12 @@ export function assertFormatRequirements(input: FeedInput, format: FeedFormat): 
   }
 
   items.forEach((item, i) => {
+    // RSS 2.0: "at least one of title or description must be present". content:encoded isn't part of the spec, so it doesn't count.
+    if (format === 'rss' && !item.title && !item.description) {
+      throw new TypeError(
+        `hono-feed: RSS item[${i}] requires "title" or "description" ("content" is not enough)`,
+      )
+    }
     if (format === 'atom') {
       if (!item.id && !item.link) {
         throw new TypeError(`hono-feed: Atom item[${i}] requires "id" (or "link")`)
@@ -255,14 +290,31 @@ function assertValidLinks(links: FeedLink[] | undefined, label: string): void {
   })
 }
 
-function assertValidPersonAndLicense(
-  podcast: { person?: PodcastPerson[]; license?: PodcastLicense },
+// The podcast fields that exist on both the feed and the item.
+function assertRequiredSharedFields(
+  podcast: {
+    person?: PodcastPerson[]
+    license?: PodcastLicense
+    location?: PodcastLocation | PodcastLocation[]
+    txt?: PodcastTxt[]
+    images?: { srcset: string }
+    chat?: PodcastChat
+  },
   label: string,
 ): void {
   podcast.person?.forEach((person, j) => {
     assertRequiredFields(person, ['name'], `${label}.person[${j}]`)
   })
   if (podcast.license) assertRequiredFields(podcast.license, ['identifier'], `${label}.license`)
+  toList(podcast.location).forEach((location, j) => {
+    const index = Array.isArray(podcast.location) ? `[${j}]` : ''
+    assertRequiredFields(location, ['name'], `${label}.location${index}`)
+  })
+  podcast.txt?.forEach((txt, j) => {
+    assertRequiredFields(txt, ['value'], `${label}.txt[${j}]`)
+  })
+  if (podcast.chat) assertRequiredFields(podcast.chat, ['server', 'protocol'], `${label}.chat`)
+  if (podcast.images) assertRequiredFields(podcast.images, ['srcset'], `${label}.images`)
 }
 
 // The types already require these, but data from a CMS or plain JavaScript can leave them out or empty.
@@ -281,6 +333,7 @@ function assertValidPodcastImages(
   label: string,
 ): void {
   toList(images).forEach((image, j) => {
+    assertRequiredFields(image, ['href'], `${label}[${j}]`)
     assertNonNegativeInteger(image.width, `${label}[${j}].width`)
     assertNonNegativeInteger(image.height, `${label}[${j}].height`)
   })
@@ -309,6 +362,12 @@ function assertValidAlternateEnclosures(
 
 function assertValidSocialInteract(list: PodcastSocialInteract[] | undefined, label: string): void {
   list?.forEach((social, j) => {
+    // "disabled" says that comments are off, so there is nothing to link to.
+    assertRequiredFields(
+      social,
+      social.protocol === 'disabled' ? ['protocol'] : ['protocol', 'uri'],
+      `${label}[${j}]`,
+    )
     assertNonNegativeInteger(social.priority, `${label}[${j}].priority`)
   })
 }

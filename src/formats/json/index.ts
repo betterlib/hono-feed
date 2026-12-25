@@ -1,6 +1,8 @@
+import type { Feed } from '../../feed'
 import type { Author, FeedInput, FeedItem, SerializeOptions } from '../../types'
 import { rfc3339 } from '../../utils/date'
 import { warnDeprecated } from '../../utils/deprecation'
+import { toFeedInput } from '../../utils/feed-input'
 import { toList } from '../../utils/list'
 import { absolutize, assertBaseUrl, selfUrl } from '../../utils/url'
 import { withAbsoluteContent } from '../content'
@@ -10,9 +12,9 @@ export { JSON_FEED_VERSIONS } from '../../types'
 export { validateInput } from '../../validate'
 
 /** Serialize the neutral model to a JSON Feed 1.1 string. */
-export function toJSONFeed(rawInput: FeedInput, opts: SerializeOptions = {}): string {
+export function toJSONFeed(rawInput: FeedInput | Feed, opts: SerializeOptions = {}): string {
   assertBaseUrl(opts.baseUrl)
-  const { options, items } = withAbsoluteContent(rawInput, opts.baseUrl)
+  const { options, items } = withAbsoluteContent(toFeedInput(rawInput), opts.baseUrl)
   const base = opts.baseUrl
   // 1.0 uses the singular `author` and predates `language`.
   const v1 = opts.jsonFeedVersion === '1'
@@ -83,7 +85,7 @@ function jsonItem(item: FeedItem, v1: boolean, base?: string): Record<string, un
   const url = absolutize(item.link, base)
   if (url) o.url = url
   if (item.externalUrl) o.external_url = absolutize(item.externalUrl, base)
-  o.title = item.title
+  if (item.title) o.title = item.title
   if (item.description) o.summary = item.description
   if (item.content) o.content_html = item.content
   // At least one of content_html / content_text must be present; fall back to the summary text.

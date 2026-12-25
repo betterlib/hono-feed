@@ -684,7 +684,9 @@ describe('serveFeed', () => {
         expect(serve({ options: { ...options, title: '' }, items: [] })).toThrow(
           /feed "title" is required/,
         )
-        expect(serve({ options, items: [{ title: '' }] })).toThrow(/item\[0\] "title" is required/)
+        expect(serve({ options, items: [{ title: 5 as never }] })).toThrow(
+          /item\[0\] "title" must be a string/,
+        )
         expect(serve({ options, items: [{ title: 'p', published: new Date('nope') }] })).toThrow(
           /valid Date/,
         )
@@ -1051,6 +1053,118 @@ describe('serveFeed: lazy input', () => {
     expect(second.status).toBe(304)
     expect(inputFn).toHaveBeenCalledTimes(2) // once per request — no etagFrom short-circuit here
   })
+})
+
+// Promise-like, but not an instance of the global Promise, as query builders and other realms return.
+function thenable<T>(value: T | Promise<T>): PromiseLike<T> {
+  const promise = Promise.resolve(value)
+  // biome-ignore lint/suspicious/noThenProperty: a thenable is what these tests are about
+  return { then: (onFulfilled, onRejected) => promise.then(onFulfilled, onRejected) }
+}
+
+describe('serveFeed: items without a title', () => {
+  const app = (item: FeedInput['items'][number]) => {
+    const a = new Hono()
+    a.get('/feed', (c) =>
+      serveFeed(
+        c,
+        {
+          options: { title: 't', link: 'https://example.com/', author: { name: 'Ann' } },
+          items: [{ link: 'https://example.com/1', published: new Date(0), ...item }],
+        },
+        { detectFromQuery: true },
+      ),
+    )
+    return a
+  }
+
+  it('serves them as RSS 2.0, Atom 1.0 and JSON Feed', async () => {
+    const a = app({ description: 'Just a note' })
+    const rss = await (await a.request('/feed?format=rss')).text()
+    expect(rss).toContain('<item><link>https://example.com/1</link>')
+    const atom = await (await a.request('/feed?format=atom')).text()
+    expect(atom).toContain('<entry><id>https://example.com/1</id><title/>')
+    const json = (await (await a.request('/feed?format=json')).json()) as { items: object[] }
+    expect(json.items[0]).not.toHaveProperty('title')
+  })
+
+  it('answers 422 for a queried version that requires a title', async () => {
+    const res = await app({ description: 'Just a note' }).request('/feed?format=rss&version=1.0')
+    expect(res.status).toBe(422)
+    expect(await res.text()).toBe('hono-feed: RSS 1.0 item[0] requires "title"')
+  })
+})
+
+describe('serveFeed: thenables', () => {
+  it('awaits a thenable from a lazy input', async () => {
+    let wasPromise: boolean | undefined
+    const a = new Hono()
+    a.get('/feed', (c) => {
+      const res = serveFeed(c, () => thenable(buildFeed()))
+      wasPromise = res instanceof Promise
+      return res
+    })
+    const res = await a.request('/feed')
+    expect(wasPromise).toBe(true)
+    expect(res.status).toBe(200)
+    expect(await res.text()).toContain('<rss')
+  })
+
+  it('awaits a thenable from etagFrom, on a match and on a miss', async () => {
+    const inputFn = vi.fn(() => thenable(buildFeed()))
+    const a = new Hono()
+    a.get('/feed', (c) => serveFeed(c, inputFn, { etagFrom: () => thenable('rev-1') }))
+    const match = await a.request('/feed', { headers: { 'if-none-match': 'W/"rev-1"' } })
+    expect(match.status).toBe(304)
+    expect(inputFn).not.toHaveBeenCalled()
+    const miss = await a.request('/feed', { headers: { 'if-none-match': 'W/"stale"' } })
+    expect(miss.status).toBe(200)
+    expect(miss.headers.get('etag')).toBe('W/"rev-1"')
+  })
+
+  it('passes on the error of a thenable that rejects', async () => {
+    const a = new Hono()
+    a.onError((err, c) => c.text(err.message, 500))
+    a.get('/feed', (c) =>
+      serveFeed(c, () => thenable<FeedInput>(Promise.reject(new Error('db down')))),
+    )
+    const res = await a.request('/feed')
+    expect(res.status).toBe(500)
+    expect(await res.text()).toBe('db down')
+  })
+})
+
+describe('serveFeed: stylesheet', () => {
+  const serve = async (options: ServeFeedOptions) => {
+    const a = new Hono()
+    a.get('/feed', (c) => serveFeed(c, buildFeed(), options))
+    return (await a.request('https://example.com/feed')).text()
+  }
+  const instruction = '<?xml-stylesheet type="text/css" href="https://example.com/feed.css"?>'
+
+  it.each<ServeFeedOptions>([
+    { format: 'rss' },
+    { format: 'rss', rssVersion: '0.92' },
+    { format: 'rss', rssVersion: '1.0' },
+    { format: 'rss', rssVersion: '1.1' },
+    { format: 'atom' },
+    { format: 'atom', atomVersion: '0.3' },
+  ])('adds only the instruction, with an absolute URL, for %o', async (version) => {
+    const options = { ...version, suppressDeprecationWarnings: true }
+    const plain = await serve(options)
+    const styled = await serve({ ...options, stylesheet: '/feed.css' })
+    expect(plain).not.toContain('xml-stylesheet')
+    expect(styled).toMatch(/^<\?xml version="1\.0" encoding="utf-8"\?><\?xml-stylesheet /)
+    expect(styled.replace(instruction, '')).toBe(plain)
+  })
+
+  it.each<ServeFeedOptions>([{ format: 'json' }, { format: 'rss', rssVersion: '0.90' }])(
+    'is ignored for %o',
+    async (version) => {
+      const options = { ...version, suppressDeprecationWarnings: true }
+      expect(await serve({ ...options, stylesheet: '/feed.css' })).toBe(await serve(options))
+    },
+  )
 })
 
 describe('serveFeed: etagFrom', () => {

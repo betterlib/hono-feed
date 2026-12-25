@@ -54,6 +54,54 @@ describe('toOPML', () => {
     expect(out).toContain('<outline text="Plain" title="Plain title"/></outline>')
   })
 
+  it('emits docs in the head, as written', () => {
+    const out = toOPML({ ownerId: '/ann', docs: 'https://2005.opml.org/spec2.html', outlines: [] })
+    expect(out).toContain(
+      '<ownerId>/ann</ownerId><docs>https://2005.opml.org/spec2.html</docs></head>',
+    )
+  })
+
+  it('emits created, version, isComment and isBreakpoint, on nested outlines too', () => {
+    const out = toOPML({
+      outlines: [
+        {
+          text: 'Folder',
+          created: new Date('2026-01-01T00:00:00Z'),
+          isComment: true,
+          isBreakpoint: false,
+          children: [
+            {
+              text: 'Blog',
+              xmlUrl: 'https://example.com/feed.xml',
+              version: 'RSS2',
+              created: new Date('2026-02-03T04:05:06Z'),
+              isComment: false,
+              isBreakpoint: true,
+            },
+          ],
+        },
+      ],
+    })
+    expect(out).toContain(
+      '<outline text="Folder" created="Thu, 01 Jan 2026 00:00:00 GMT" isComment="true" isBreakpoint="false">',
+    )
+    expect(out).toContain(
+      '<outline text="Blog" type="rss" xmlUrl="https://example.com/feed.xml" version="RSS2" created="Tue, 03 Feb 2026 04:05:06 GMT" isComment="false" isBreakpoint="true"/>',
+    )
+  })
+
+  it('makes the url of a link or include outline absolute', () => {
+    const outlines = [
+      { text: 'Page', type: 'link', url: '/about' },
+      { text: 'More', children: [{ text: 'List', type: 'include', url: 'lists/tech.opml' }] },
+    ]
+    const out = toOPML({ outlines }, { baseUrl: 'https://example.com' })
+    expect(out).toContain('<outline text="Page" type="link" url="https://example.com/about"/>')
+    expect(out).toContain(
+      '<outline text="List" type="include" url="https://example.com/lists/tech.opml"/>',
+    )
+  })
+
   it('omits unset head elements and accepts an empty list', () => {
     expect(toOPML({ outlines: [] })).toBe(
       '<?xml version="1.0" encoding="utf-8"?><opml version="2.0"><head/><body/></opml>',
@@ -83,6 +131,29 @@ describe('toOPML', () => {
     expect(() => toOPML({ dateModified: invalid, outlines: [] })).toThrow(
       /OPML "dateModified" must be a valid Date/,
     )
+  })
+
+  it('rejects an invalid created and names the outline', () => {
+    const created = new Date('nope')
+    expect(() => toOPML({ outlines: [{ text: 'a', created }] })).toThrow(
+      new TypeError('hono-feed: OPML outlines[0] "created" must be a valid Date'),
+    )
+    expect(() =>
+      toOPML({ outlines: [{ text: 'a', children: [{ text: 'b' }, { text: 'c', created }] }] }),
+    ).toThrow('OPML outlines[0].children[1] "created" must be a valid Date')
+  })
+})
+
+describe('stylesheet', () => {
+  const instruction = '<?xml-stylesheet type="text/css" href="https://example.com/opml.css"?>'
+
+  it('is emitted before the root, resolved against baseUrl', async () => {
+    const opml = toOPML(input, { stylesheet: '/opml.css', baseUrl: 'https://example.com' })
+    expect(opml).toContain(`?>${instruction}<opml `)
+
+    const app = new Hono()
+    app.get('/subs.opml', (c) => serveOpml(c, input, { stylesheet: '/opml.css' }))
+    expect(await (await app.request('https://example.com/subs.opml')).text()).toBe(opml)
   })
 })
 

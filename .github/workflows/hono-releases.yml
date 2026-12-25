@@ -1,0 +1,86 @@
+name: hono-releases
+
+# Tests the newest Hono releases every week, because ci.yml only runs when this repository changes. A failure is reported in an issue. Don't make this a required check: a Hono prerelease must not block pull requests.
+on:
+  schedule:
+    - cron: '23 4 * * 1'
+  workflow_dispatch:
+
+permissions: {}
+
+# Two reports at the same time could each open an issue.
+concurrency:
+  group: hono-releases
+
+jobs:
+  versions:
+    runs-on: ubuntu-latest
+    outputs:
+      versions: ${{ steps.dist-tags.outputs.versions }}
+    steps:
+      - id: dist-tags
+        run: |
+          tags=$(curl -fsS --retry 3 https://registry.npmjs.org/-/package/hono/dist-tags)
+          latest=$(jq -er '.latest' <<< "$tags")
+          previous_major=$(jq -r '."latest-4" // empty' <<< "$tags")
+          next=$(jq -r '.next // empty' <<< "$tags")
+          # `next` stays on the last prerelease after the stable release is out. `sort -V` puts a prerelease before its release only when it is written with `~`.
+          newest=$(printf '%s\n' "${latest/-/\~}" "${next/-/\~}" | sort -V | tail -n 1)
+          if [ "$newest" = "${latest/-/\~}" ]; then next=; fi
+          versions=$(jq -cn '$ARGS.positional | map(select(. != "")) | unique' --args "$latest" "$previous_major" "$next")
+          echo "versions=$versions" | tee -a "$GITHUB_OUTPUT"
+
+  test:
+    name: hono@${{ matrix.hono }}
+    needs: versions
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        hono: ${{ fromJSON(needs.versions.outputs.versions) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 10
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - run: pnpm install --frozen-lockfile
+      - name: Install the Hono release
+        env:
+          HONO: ${{ matrix.hono }}
+        run: |
+          pnpm update "hono@$HONO"
+          test "$(jq -r .version node_modules/hono/package.json)" = "$HONO"
+      - run: pnpm run test
+      - run: pnpm run check:package
+        if: ${{ !cancelled() }}
+
+  # Runs no code from Hono or this repository, so its write permission stays out of reach of a bad release.
+  report:
+    needs: [versions, test]
+    if: failure()
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      issues: write
+    steps:
+      - name: Open an issue, or comment on the open one
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TITLE: Tests fail with a new Hono release
+        run: |
+          failed=$(gh api --paginate "repos/$GH_REPO/actions/runs/$GITHUB_RUN_ID/jobs" --jq '.jobs[] | select(.conclusion == "failure") | "- `\(.name)`"')
+          body=$(printf 'The weekly run against the newest Hono releases failed in these jobs:\n\n%s\n\n%s\n' "$failed" "$GITHUB_SERVER_URL/$GH_REPO/actions/runs/$GITHUB_RUN_ID")
+          number=$(gh issue list --state open --limit 1000 --json number,title | jq -r --arg title "$TITLE" 'map(select(.title == $title))[0].number // empty')
+          if [ -n "$number" ]; then
+            gh issue comment "$number" --body "$body"
+          else
+            gh issue create --title "$TITLE" --label compatibility --body "$body"
+          fi

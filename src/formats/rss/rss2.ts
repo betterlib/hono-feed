@@ -65,7 +65,11 @@ export function toRSS2(input: FeedInput, opts: SerializeOptions): string {
     },
     [tag('channel', channel)],
   )
-  return xmlDocument(root, { pretty: opts.pretty, version: opts.xmlVersion })
+  return xmlDocument(root, {
+    pretty: opts.pretty,
+    version: opts.xmlVersion,
+    stylesheet: absolutize(opts.stylesheet, base),
+  })
 }
 
 // Channel children before the items: metadata, then the `<image>`, podcast and custom elements.
@@ -91,9 +95,15 @@ function channelNodes(
   if (options.published) channel.push(tag('pubDate', rfc822(options.published)))
   if (options.updated) channel.push(tag('lastBuildDate', rfc822(options.updated)))
   // managingEditor/webMaster/docs/skipHours/skipDays are all part of the format since Netscape 0.91; ungated here like language/copyright above.
-  const feedAuthor = toList(options.author).at(0)
+  const feedAuthors = toList(options.author)
+  const feedAuthor = feedAuthors.at(0)
   if (feedAuthor?.email) {
     channel.push(tag('managingEditor', emailLine(feedAuthor.email, feedAuthor.name)))
+  } else if (caps.rss20) {
+    // managingEditor requires an email, so name-only authors get the same fallback as item authors (see rssItem).
+    for (const author of feedAuthors) {
+      if (author.name) channel.push(tag('dc:creator', author.name))
+    }
   }
   if (options.webmaster?.email) {
     channel.push(tag('webMaster', emailLine(options.webmaster.email, options.webmaster.name)))
@@ -169,11 +179,11 @@ function rootNamespaces(
   caps: Caps,
 ): Record<string, string | undefined> {
   const hasContent = caps.rss20 && items.some((item) => item.content)
-  // <dc:creator> is emitted for each named item author when the first one has no email (see rssItem).
+  // <dc:creator> is emitted for each named feed or item author when the first one has no email (see channelNodes and rssItem).
   const hasDcCreator =
     caps.rss20 &&
-    items.some((item) => {
-      const authors = toList(item.author)
+    [options, ...items].some((source) => {
+      const authors = toList(source.author)
       return !authors[0]?.email && authors.some((author) => author.name)
     })
   const podcastNs = caps.rss20
@@ -189,6 +199,10 @@ function rootNamespaces(
     'xmlns:fh': hasFh ? 'http://purl.org/syndication/history/1.0' : undefined,
     'xmlns:media':
       caps.rss20 && items.some((item) => hasMedia(item, options)) ? MEDIA_NS : undefined,
+    'xmlns:slash':
+      caps.rss20 && items.some((item) => item.commentCount !== undefined)
+        ? 'http://purl.org/rss/1.0/modules/slash/'
+        : undefined,
   }
 }
 
@@ -199,7 +213,7 @@ function emailLine(email: string, name: string | undefined): string {
 
 function rssItem(item: FeedItem, options: FeedOptions, caps: Caps, base?: string): Node {
   const ch: Node[] = []
-  ch.push(tag('title', item.title))
+  if (item.title) ch.push(tag('title', item.title))
 
   const link = absolutize(item.link, base)
   if (!link && caps.itemLinkRequired) {
@@ -221,6 +235,9 @@ function rssItem(item: FeedItem, options: FeedOptions, caps: Caps, base?: string
   // <comments> was introduced in RSS 2.0 (not 0.92, unlike category/enclosure below).
   if (caps.rss20 && item.comments) {
     ch.push(tag('comments', absolutize(item.comments, base)))
+  }
+  if (caps.rss20 && item.commentCount !== undefined) {
+    ch.push(tag('slash:comments', String(item.commentCount)))
   }
 
   // <source> is RSS 2.0-only; the spec requires its url attribute (validateInput checks both fields).

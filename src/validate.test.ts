@@ -21,14 +21,34 @@ describe('validateInput', () => {
     expect(() => validateInput(valid, 'json')).not.toThrow()
   })
 
-  it('requires a feed title and an item title', () => {
+  it('accepts an item without a title when RSS gets a description instead', () => {
+    const item = { link: 'https://example.com/1', published: new Date('2026-01-01T00:00:00Z') }
+    const withItem = (fields: object): FeedInput => ({ ...valid, items: [{ ...item, ...fields }] })
+    for (const title of [undefined, '']) {
+      for (const format of ['rss', 'atom', 'json'] as const) {
+        expect(() => validateInput(withItem({ title, description: 'd' }), format)).not.toThrow()
+      }
+      expect(() => validateInput(withItem({ title, content: '<p>c</p>' }), 'rss')).toThrow(
+        new TypeError(
+          'hono-feed: RSS item[0] requires "title" or "description" ("content" is not enough)',
+        ),
+      )
+      expect(() => validateInput(withItem({ title, content: '<p>c</p>' }), 'atom')).not.toThrow()
+      expect(() => validateInput(withItem({ title, content: '<p>c</p>' }), 'json')).not.toThrow()
+    }
+  })
+
+  it('requires a feed title, and a string for an item title', () => {
     expect(() => validateInput({ options: { title: '' }, items: [] }, 'rss')).toThrow(TypeError)
     expect(() =>
       validateInput(
-        { options: { title: 't', link: 'https://example.com/' }, items: [{ title: '' }] },
+        {
+          options: { title: 't', link: 'https://example.com/' },
+          items: [{ title: null as never, description: 'd' }],
+        },
         'rss',
       ),
-    ).toThrow(/item\[0\]/)
+    ).toThrow(new TypeError('hono-feed: item[0] "title" must be a string'))
   })
 
   it('rejects invalid dates', () => {
@@ -147,6 +167,16 @@ describe('validateInput', () => {
       url: 'https://example.com/trailer.mp3',
       pubDate: new Date('2026-06-29T00:00:00Z'),
     }
+    const image = { href: 'https://example.com/a.jpg', alt: 'x' }
+    const images = { srcset: 'https://example.com/a-320.jpg 320w' }
+    const location = { name: 'Austin', geo: 'geo:30.2672,97.7431' }
+    const txt = { value: 'S6lpp', purpose: 'verify' }
+    const social = { protocol: 'activitypub', uri: 'https://example.com/@pod/1' }
+    const chapters = { url: 'https://example.com/chapters.json' }
+    const chat = { server: 'irc.zeronode.net', protocol: 'irc' }
+    const updateFrequency = { text: 'Daily', complete: true }
+    const podcastOwner = { name: 'Alice', email: 'alice@example.com' }
+    const category = { text: 'Society & Culture', subcategory: 'Documentary' }
     const onFeed = (podcast: object): FeedInput => ({
       ...valid,
       options: { ...valid.options, podcast },
@@ -192,6 +222,57 @@ describe('validateInput', () => {
         path: `feed.podcast.trailer[1].${field}`,
         build: (missing: object) => onFeed({ trailer: [trailer, { ...trailer, ...missing }] }),
       })),
+      ...(
+        [
+          ['feed', onFeed],
+          ['item[0]', onItem],
+        ] as const
+      ).flatMap(([owner, on]) => [
+        {
+          path: `${owner}.podcast.podcastImage[1].href`,
+          build: (missing: object) => on({ podcastImage: [image, { ...image, ...missing }] }),
+        },
+        {
+          path: `${owner}.podcast.location.name`,
+          build: (missing: object) => on({ location: { ...location, ...missing } }),
+        },
+        ...['server', 'protocol'].map((field) => ({
+          path: `${owner}.podcast.chat.${field}`,
+          build: (missing: object) => on({ chat: { ...chat, ...missing } }),
+        })),
+        {
+          path: `${owner}.podcast.location[1].name`,
+          build: (missing: object) => on({ location: [location, { ...location, ...missing }] }),
+        },
+        {
+          path: `${owner}.podcast.txt[1].value`,
+          build: (missing: object) => on({ txt: [txt, { ...txt, ...missing }] }),
+        },
+        {
+          path: `${owner}.podcast.images.srcset`,
+          build: (missing: object) => on({ images: { ...images, ...missing } }),
+        },
+        ...['protocol', 'uri'].map((field) => ({
+          path: `${owner}.podcast.socialInteract[1].${field}`,
+          build: (missing: object) => on({ socialInteract: [social, { ...social, ...missing }] }),
+        })),
+      ]),
+      {
+        path: 'item[0].podcast.chapters.url',
+        build: (missing) => onItem({ chapters: { ...chapters, ...missing } }),
+      },
+      {
+        path: 'feed.podcast.updateFrequency.text',
+        build: (missing) => onFeed({ updateFrequency: { ...updateFrequency, ...missing } }),
+      },
+      ...['name', 'email'].map((field) => ({
+        path: `feed.podcast.owner.${field}`,
+        build: (missing: object) => onFeed({ owner: { ...podcastOwner, ...missing } }),
+      })),
+      {
+        path: 'feed.podcast.category[1].text',
+        build: (missing) => onFeed({ category: ['Technology', { ...category, ...missing }] }),
+      },
     ]
 
     for (const { path, build } of cases) {
@@ -208,6 +289,12 @@ describe('validateInput', () => {
       expect(() =>
         validateInput(onFeed({ podcastBlock: [{ blocked: false }, { blocked, id: 'x' }] }), 'rss'),
       ).toThrow(new TypeError('hono-feed: feed.podcast.podcastBlock[1].blocked must be a boolean'))
+    })
+
+    it('accepts a disabled socialInteract without a uri', () => {
+      const disabled = { socialInteract: [{ protocol: 'disabled' }] }
+      expect(() => validateInput(onFeed(disabled), 'rss')).not.toThrow()
+      expect(() => validateInput(onItem(disabled), 'rss')).not.toThrow()
     })
 
     it('rejects an empty string like a missing field', () => {
@@ -680,7 +767,11 @@ describe('validateInput', () => {
           ...valid,
           options: {
             ...valid.options,
-            podcast: { socialInteract: [{ protocol: 'activitypub', priority: v }] },
+            podcast: {
+              socialInteract: [
+                { protocol: 'activitypub', uri: 'https://example.com/1', priority: v },
+              ],
+            },
           },
         }),
       },
@@ -716,7 +807,11 @@ describe('validateInput', () => {
           items: [
             {
               ...valid.items[0],
-              podcast: { socialInteract: [{ protocol: 'activitypub', priority: v }] },
+              podcast: {
+                socialInteract: [
+                  { protocol: 'activitypub', uri: 'https://example.com/1', priority: v },
+                ],
+              },
             },
           ],
         }),

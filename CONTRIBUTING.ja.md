@@ -27,7 +27,7 @@ pnpm install --frozen-lockfile
 | `pnpm run ci` | 書き込みなしで同じ Biome の検査を行う。CI が実行するもの |
 | `pnpm build:docs` | `base/*.base.md` から多言語のドキュメントを再生成する (Kiritan) |
 | `pnpm check:docs` | 生成されたドキュメントが base ファイルと食い違っていれば失敗する |
-| `pnpm check:package` | ビルドしたうえで、パッケージの exports と型を検査し、すべてのエントリーポイントを読み込めるか確かめる |
+| `pnpm check:package` | ビルドしたうえで、パッケージの exports と型を検査し、すべてのエントリーポイントを読み込めるか確かめ、[バンドルサイズ](#バンドルサイズ)を検査する |
 
 Pull Request を出す前に、すべての検査が通ることを確認してください。
 
@@ -54,6 +54,12 @@ pnpm run ci && pnpm typecheck && pnpm test && pnpm check:docs && pnpm check:pack
 4. `base/README.base.md` のバージョン表を更新し、テストを追加します。
 
 バージョンを**非推奨**にする場合は、そのフォーマットの `index.ts` で、`src/utils/deprecation.ts` の `warnDeprecated(key, message, code)` を、`!opts.suppressDeprecationWarnings` で守った上で呼び出します。警告はプロセスごとに 1 回だけ出て、固定のコードが付き、通常の抑制スイッチにも従います。次の `HONOFEED_DEP00NN` コードを割り当て、[HONOFEED\_DEP.ja.md](HONOFEED_DEP.ja.md) に行を追加します (編集するのは `base/HONOFEED_DEP.base.md` です)。
+
+## バンドルサイズ
+
+`hono-feed/rss`、`hono-feed/atom`、`hono-feed/json` を使うと、配信するフォーマットのコードだけをアプリにバンドルできます。`pnpm check:package` の最後に実行する `scripts/check-size.mjs` は、この状態が保たれているかを確かめます。エントリーポイントごとにバンドルと圧縮を行い、上限を超えたものや、上限が決まっていないものがあれば失敗します。上限はこのファイルに書いてあります。この検査だけを実行するには `pnpm build && node scripts/check-size.mjs` を使ってください。
+
+失敗したら、そのエントリーポイントに不要なコードを読み込む import がないか、まず確認してください。上限を上げてよいのは、そのエントリーポイントに必要な機能を追加してサイズが増えた場合だけです。上限の変更は同じ Pull Request に含め、説明にもそのことを書いてください。エントリーポイントを追加したときは、上限も追加してください。
 
 ## Pull Request
 

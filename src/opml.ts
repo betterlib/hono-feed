@@ -10,17 +10,27 @@ import { el, type Node, tag, xmlDocument } from './utils/xml'
 export interface OpmlOutline {
   /** Display text. Required by OPML 2.0. */
   text: string
-  /** Defaults to `'rss'` when `xmlUrl` is set; use `'atom'` or `'json'` for other formats. */
+  /** Defaults to `'rss'` when `xmlUrl` is set; use `'atom'` or `'json'` for other formats, and `'link'` or `'include'` together with `url`. */
   type?: string
   /** URL of the feed itself. */
   xmlUrl?: string
   /** URL of the site the feed belongs to. */
   htmlUrl?: string
+  /** Target of an outline with `type: 'link'` (a web page or an OPML file) or `type: 'include'` (an OPML file). */
+  url?: string
   title?: string
   description?: string
   language?: string
   /** Slash-delimited category path, e.g. `'/News/Tech'`. */
   category?: string
+  /** Version of the feed at `xmlUrl`, e.g. `'RSS2'`. */
+  version?: string
+  /** When the outline was created. */
+  created?: Date
+  /** Whether the outline is commented out. By default this applies to its `children` too. */
+  isComment?: boolean
+  /** Whether a breakpoint is set on the outline, for outlines that hold a script. */
+  isBreakpoint?: boolean
   /** Nested outlines, which makes this one a folder. */
   children?: OpmlOutline[]
 }
@@ -33,16 +43,20 @@ export interface OpmlInput {
   ownerEmail?: string
   /** URL identifying the owner, e.g. a profile page. */
   ownerId?: string
+  /** URL of the documentation for the format of the file, e.g. `'https://2005.opml.org/spec2.html'`. */
+  docs?: string
   /** Top-level outlines; at least one is expected, but an empty list is valid. */
   outlines: OpmlOutline[]
 }
 
 export interface OpmlOptions {
   pretty?: boolean
-  /** Base URL for absolutizing relative `xmlUrl` / `htmlUrl` / `ownerId`. */
+  /** Base URL for absolutizing relative `xmlUrl` / `htmlUrl` / `url` / `ownerId`. */
   baseUrl?: string
   /** XML declaration version. Default '1.0'. */
   xmlVersion?: XmlVersion
+  /** URL of a CSS file that browsers apply when someone opens the document, emitted as `<?xml-stylesheet?>` and resolved against `baseUrl`. */
+  stylesheet?: string
 }
 
 function assertOutlines(outlines: OpmlOutline[], path: string): void {
@@ -51,6 +65,7 @@ function assertOutlines(outlines: OpmlOutline[], path: string): void {
     if (typeof outline.text !== 'string' || outline.text.length === 0) {
       throw new TypeError(`hono-feed: OPML ${where} "text" is required`)
     }
+    assertValidDate(outline.created, `OPML ${where} "created"`)
     if (outline.children) assertOutlines(outline.children, `${where}.children`)
   })
 }
@@ -61,10 +76,16 @@ function outlineNode(outline: OpmlOutline, base: string | undefined): Node {
     type: outline.type ?? (outline.xmlUrl ? 'rss' : undefined),
     xmlUrl: absolutize(outline.xmlUrl, base),
     htmlUrl: absolutize(outline.htmlUrl, base),
+    url: absolutize(outline.url, base),
     title: outline.title,
     description: outline.description,
     language: outline.language,
     category: outline.category,
+    version: outline.version,
+    created: outline.created && rfc822(outline.created),
+    // Strings, because a `false` attribute value would be left out.
+    isComment: outline.isComment?.toString(),
+    isBreakpoint: outline.isBreakpoint?.toString(),
   }
   return el(
     'outline',
@@ -76,7 +97,7 @@ function outlineNode(outline: OpmlOutline, base: string | undefined): Node {
 /**
  * Serialize a list of feed subscriptions as an [OPML 2.0](http://opml.org/spec2.opml) document, the format feed readers use to import and export subscriptions.
  *
- * Throws `TypeError` when an outline has no `text`, or when `dateCreated` or `dateModified` is an invalid `Date`.
+ * Throws `TypeError` when an outline has no `text`, or when `dateCreated`, `dateModified` or the `created` of an outline is an invalid `Date`.
  *
  * @example
  * ```ts
@@ -103,6 +124,7 @@ export function toOPML(input: OpmlInput, options: OpmlOptions = {}): string {
   if (input.ownerName) head.push(tag('ownerName', input.ownerName))
   if (input.ownerEmail) head.push(tag('ownerEmail', input.ownerEmail))
   if (input.ownerId) head.push(tag('ownerId', absolutize(input.ownerId, base)))
+  if (input.docs) head.push(tag('docs', input.docs))
 
   const root = el('opml', { version: '2.0' }, [
     tag('head', head),
@@ -111,7 +133,11 @@ export function toOPML(input: OpmlInput, options: OpmlOptions = {}): string {
       input.outlines.map((outline) => outlineNode(outline, base)),
     ),
   ])
-  return xmlDocument(root, { pretty: options.pretty, version: options.xmlVersion })
+  return xmlDocument(root, {
+    pretty: options.pretty,
+    version: options.xmlVersion,
+    stylesheet: absolutize(options.stylesheet, base),
+  })
 }
 
 export type ServeOpmlOptions = OpmlOptions &

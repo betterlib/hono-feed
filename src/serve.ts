@@ -22,6 +22,7 @@ import type {
 } from './types'
 import { latestDate } from './utils/date'
 import { normalizeEtag } from './utils/etag'
+import { toFeedInput } from './utils/feed-input'
 import { toList } from './utils/list'
 import { FEED_MIME_TYPES } from './utils/mime'
 import {
@@ -56,7 +57,7 @@ const SERIALIZERS: Record<FeedFormat, typeof toRSS> = {
  * A `FeedInput`/`Feed`, or a function producing one (possibly asynchronously). The function form defers resolving feed data until it's actually needed — a request satisfied by `etagFrom` never calls it at all.
  */
 export type FeedInputSource =
-  FeedInput | Feed | (() => FeedInput | Feed | Promise<FeedInput | Feed>)
+  FeedInput | Feed | (() => FeedInput | Feed | PromiseLike<FeedInput | Feed>)
 
 /**
  * Turn a neutral feed (a `Feed` instance or `{ options, items }`) into a correct `Response`, handling content negotiation, conditional requests and caching.
@@ -96,8 +97,10 @@ export function serveFeed(
   }
 
   const tag = etagFrom()
-  return tag instanceof Promise
-    ? tag.then((resolvedTag) => serveWithEtagFrom(c, resolvedTag, input, options, negotiation))
+  return isThenable(tag)
+    ? Promise.resolve(tag).then((resolvedTag) =>
+        serveWithEtagFrom(c, resolvedTag, input, options, negotiation),
+      )
     : serveWithEtagFrom(c, tag, input, options, negotiation)
 }
 
@@ -112,13 +115,18 @@ export function bindServeFeed(c: Context, defaults: ServeFeedOptions): ServeFeed
   return (input, options) => serveFeed(c, input, { ...defaults, ...options })
 }
 
-// Resolve a maybe-thunk, maybe-async feed source, then hand off to `cb`. Stays synchronous end-to-end when neither the thunk nor its result is a Promise, which is what lets the plain (no `etagFrom`, non-function `input`) call site keep returning an actual `Response`.
+// Resolve a maybe-thunk, maybe-async feed source, then hand off to `cb`. Stays synchronous end-to-end when neither the thunk nor its result is a promise, which is what lets the plain (no `etagFrom`, non-function `input`) call site keep returning an actual `Response`.
 function resolveInput<R>(
   input: FeedInputSource,
   cb: (resolved: FeedInput | Feed) => R,
 ): R | Promise<R> {
   const value = typeof input === 'function' ? input() : input
-  return value instanceof Promise ? value.then(cb) : cb(value)
+  return isThenable(value) ? Promise.resolve(value).then(cb) : cb(value)
+}
+
+// `instanceof Promise` misses the promise-like objects of query builders and promises from another realm.
+function isThenable<T>(value: T | PromiseLike<T>): value is PromiseLike<T> {
+  return typeof (value as Partial<PromiseLike<T>> | null | undefined)?.then === 'function'
 }
 
 /**
@@ -297,11 +305,11 @@ function finishServeFeed(
     lastModified = true,
     pretty = false,
     xmlVersion,
+    stylesheet,
     suppressDeprecationWarnings,
   } = options
 
-  // Not `instanceof Feed`: the CommonJS build puts a copy of the class in every entry point, so a `Feed` from `hono-feed` is not an instance of the one in `hono-feed/renderer`.
-  let resolved: FeedInput = 'toInput' in input ? input.toInput() : input
+  let resolved = toFeedInput(input)
 
   // Validate with the request-derived feedUrl folded in, so rules that accept it as a fallback (RSS channel <link>, Atom feed id) are satisfiable. Absolutizing against `base` rather than the request origin keeps a relative or internal-only URL out of the document when `baseUrl` is set (e.g. behind a reverse proxy).
   // The path is appended to the origin, not resolved against it: resolving a path that starts with "//" would read its first segment as the host.
@@ -326,6 +334,7 @@ function finishServeFeed(
     baseUrl: base,
     feedUrl,
     xmlVersion,
+    stylesheet,
     rssVersion,
     atomVersion,
     jsonFeedVersion,

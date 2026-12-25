@@ -300,6 +300,62 @@ describe('toRSS', () => {
     expect(out).not.toContain('<managingEditor>')
   })
 
+  it('emits one channel <dc:creator> per named author when the first has no email, declaring xmlns:dc', () => {
+    const out = toRSS({
+      options: {
+        title: 't',
+        link: 'https://example.com/',
+        author: [{ name: 'Ann' }, { name: '' }, { name: 'Bob', email: 'bob@example.com' }],
+      },
+      items: [{ title: 'a', link: 'https://example.com/1' }],
+    })
+    const channel = out.slice(0, out.indexOf('<item>'))
+    expect(channel).toContain('xmlns:dc="http://purl.org/dc/elements/1.1/"')
+    expect(channel).toContain('<dc:creator>Ann</dc:creator><dc:creator>Bob</dc:creator>')
+    expect(out.match(/<dc:creator>/g)).toHaveLength(2)
+  })
+
+  it('keeps only managingEditor when the first of several feed authors has an email', () => {
+    const out = toRSS({
+      options: {
+        title: 't',
+        link: 'https://example.com/',
+        author: [{ name: 'Ann', email: 'ann@example.com' }, { name: 'Bob' }],
+      },
+      items: [],
+    })
+    expect(out).toContain('<managingEditor>ann@example.com (Ann)</managingEditor>')
+    expect(out).not.toContain('dc:creator')
+    expect(out).not.toContain('xmlns:dc')
+  })
+
+  it('does not emit a channel <dc:creator> in RSS 0.9x, which has no namespaces', () => {
+    const out = toRSS(
+      { options: { title: 't', link: 'https://example.com/', author: { name: 'Ann' } }, items: [] },
+      { rssVersion: '0.92' },
+    )
+    expect(out).not.toContain('dc:creator')
+    expect(out).not.toContain('xmlns:dc')
+  })
+
+  it('emits one channel dc:creator per named author in RSS 1.0 and 1.1, with or without an email', () => {
+    for (const rssVersion of ['1.0', '1.1'] as const) {
+      const out = toRSS(
+        {
+          options: {
+            title: 't',
+            link: 'https://example.com/',
+            author: [{ name: 'Ann', email: 'ann@example.com' }, { name: '' }, { name: 'Bob' }],
+          },
+          items: [],
+        },
+        { rssVersion },
+      )
+      expect(out).toContain('<dc:creator>Ann</dc:creator><dc:creator>Bob</dc:creator>')
+      expect(out.match(/<dc:creator>/g)).toHaveLength(2)
+    }
+  })
+
   it('emits channel managingEditor with just the email when the feed author has no name', () => {
     const out = toRSS({
       options: {
@@ -730,6 +786,37 @@ describe('toRSS', () => {
     expect(out).toContain('<content:encoded><![CDATA[<p>body</p>]]></content:encoded>')
   })
 
+  it.each(['1.0', '1.1'] as const)('RSS %s uses updated when published is unset', (rssVersion) => {
+    const options = { title: 't', link: 'https://example.com/' }
+    const updated = new Date('2026-06-30T00:00:00Z')
+    const published = new Date('2026-06-29T00:00:00Z')
+    const item = { title: 'entry', link: 'https://example.com/entry' }
+
+    expect(toRSS({ options, items: [{ ...item, updated }] }, { rssVersion })).toContain(
+      '<dc:date>2026-06-30T00:00:00.000Z</dc:date>',
+    )
+    const withPublished = toRSS(
+      { options, items: [{ ...item, published, updated }] },
+      { rssVersion },
+    )
+    expect(withPublished).toContain('<dc:date>2026-06-29T00:00:00.000Z</dc:date>')
+    expect(withPublished).not.toContain('2026-06-30T00:00:00.000Z')
+    expect(toRSS({ options, items: [{ ...item, published }] }, { rssVersion })).toBe(withPublished)
+    expect(toRSS({ options, items: [item] }, { rssVersion })).not.toContain('<dc:date>')
+  })
+
+  it('RSS 2.0 does not treat updated as a publication date', () => {
+    const options = { title: 't', link: 'https://example.com/' }
+    const items = [
+      {
+        title: 'entry',
+        link: 'https://example.com/entry',
+        updated: new Date('2026-06-30T00:00:00Z'),
+      },
+    ]
+    expect(toRSS({ options, items }, { rssVersion: '2.0' })).not.toContain('<pubDate>')
+  })
+
   it('RSS 1.0/1.1: omits xmlns:content when the only content is an empty string', () => {
     const emptyContent: FeedInput = {
       options: { title: 't', link: 'https://example.com/' },
@@ -1024,5 +1111,64 @@ describe('toRSS', () => {
     expect(() =>
       toRSS(noItemUri, { rssVersion: '1.1', feedUrl: 'https://example.com/feed' }),
     ).toThrow(/RSS 1.1 item requires "link" or "id"/)
+  })
+})
+
+describe('toRSS items without a title', () => {
+  const input: FeedInput = {
+    options: { title: 't', link: 'https://example.com/', language: 'en' },
+    items: [
+      { title: 'a', link: 'https://example.com/1' },
+      { link: 'https://example.com/2', description: 'd' },
+    ],
+  }
+
+  it.each(['2.0', '0.94', '0.93', '0.92'] as const)(
+    'leaves out <title> in RSS %s',
+    (rssVersion) => {
+      const [, titled, untitled] = toRSS(input, { rssVersion }).split('<item>')
+      expect(titled).toContain('<title>a</title>')
+      expect(untitled).not.toContain('<title')
+      expect(untitled).toContain('<description><![CDATA[d]]></description>')
+    },
+  )
+
+  it.each(['0.90', '0.91', '1.0', '1.1'] as const)(
+    'throws in RSS %s, which requires a title, naming the item',
+    (rssVersion) => {
+      expect(() => toRSS(input, { rssVersion })).toThrow(
+        new TypeError(`hono-feed: RSS ${rssVersion} item[1] requires "title"`),
+      )
+    },
+  )
+})
+
+describe('toRSS invalid dates', () => {
+  const invalid = new Date(Number.NaN)
+  const base = { title: 't', link: 'https://example.com/' }
+  const cases: [string, FeedInput][] = [
+    ['feed.published', { options: { ...base, published: invalid }, items: [] }],
+    ['feed.updated', { options: { ...base, updated: invalid }, items: [] }],
+    [
+      'item.published',
+      {
+        options: base,
+        items: [{ title: 'a', link: 'https://example.com/1', published: invalid }],
+      },
+    ],
+    [
+      'podcast.trailer[].pubDate',
+      {
+        options: {
+          ...base,
+          podcast: { trailer: [{ title: 't', url: '/trailer.mp3', pubDate: invalid }] },
+        },
+        items: [],
+      },
+    ],
+  ]
+
+  it.each(cases)('throws for an invalid %s', (_field, input) => {
+    expect(() => toRSS(input)).toThrow(new RangeError('Invalid time value'))
   })
 })

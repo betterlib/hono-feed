@@ -30,6 +30,7 @@ export type {
   PodcastAlternateEnclosure,
   PodcastBlock,
   PodcastChapters,
+  PodcastChat,
   PodcastEpisode,
   PodcastFunding,
   PodcastImage,
@@ -62,8 +63,8 @@ export {
   RSS_VERSIONS,
 } from './types'
 export { feedExtensionMap } from './utils/mime'
-export type { Paginated, PaginateOptions } from './utils/paging'
-export { paginate } from './utils/paging'
+export type { Paginated, PaginatedTotal, PaginateOptions } from './utils/paging'
+export { paginate, paginateTotal } from './utils/paging'
 export { validateInput } from './validate'
 export type { NotifyHubOptions, NotifyHubResult } from './websub'
 export { notifyHub } from './websub'

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { lintInput } from './lint'
-import type { FeedInput } from './types'
+import { type LintOptions, lintInput } from './lint'
+import type { FeedFormat, FeedInput, FeedItem, FeedOptions } from './types'
 
 const clean: FeedInput = {
   options: {
@@ -20,6 +20,75 @@ const clean: FeedInput = {
     },
   ],
 }
+
+describe('lintInput undeclared-prefix', () => {
+  const withXml = (options: Partial<FeedOptions>, item: Partial<FeedItem> = {}): FeedInput => ({
+    options: { ...clean.options, ...options },
+    items: clean.items.map((i) => ({ ...i, ...item })),
+  })
+  const undeclared = (owner: string, prefix: string) =>
+    `${owner}.customXml: the prefix "${prefix}" is not declared — XML parsers reject the whole feed; add "xmlns:${prefix}" to "customNamespaces"`
+
+  const DOCUMENTS: [name: string, format: FeedFormat, options: LintOptions][] = [
+    ['RSS 2.0', 'rss', {}],
+    ['RSS 1.0', 'rss', { rssVersion: '1.0' }],
+    ['Atom', 'atom', {}],
+  ]
+
+  it.each(DOCUMENTS)('reports a prefix on an element or an attribute in %s', (_, format, opts) => {
+    const input = withXml(
+      { customXml: [{ name: 'foo:a' }, { name: 'foo:b' }] },
+      { customXml: [{ name: 'plain', children: [{ name: 'b', attrs: { 'bar:c': 1 } }] }] },
+    )
+    expect(lintInput(input, format, opts)).toEqual([
+      undeclared('feed', 'foo'),
+      undeclared('item[0]', 'bar'),
+    ])
+  })
+
+  it.each(DOCUMENTS)('accepts a declared prefix in %s', (_, format, opts) => {
+    const input = withXml({
+      customNamespaces: { 'xmlns:foo': 'https://example.com/ns' },
+      customXml: [
+        { name: 'foo:a', attrs: { 'xml:lang': 'en' } },
+        {
+          name: 'bar:a',
+          attrs: { 'xmlns:bar': 'https://example.com/bar', 'bar:b': 1 },
+          children: [{ name: 'bar:c' }],
+        },
+      ],
+    })
+    expect(lintInput(input, format, opts)).toEqual([])
+  })
+
+  it('limits a declaration in "attrs" to the element and its children', () => {
+    const input = withXml({
+      customXml: [
+        { name: 'foo:a', attrs: { 'xmlns:foo': 'https://example.com/ns' } },
+        { name: 'foo:b' },
+        { name: 'bar:a', attrs: { 'xmlns:bar': undefined } },
+      ],
+    })
+    expect(lintInput(input, 'rss')).toEqual([undeclared('feed', 'foo'), undeclared('feed', 'bar')])
+  })
+
+  it('knows the prefixes hono-feed declares for the fields and the version in use', () => {
+    const itunes = { customXml: [{ name: 'itunes:new-feed-url', text: 'https://example.com/' }] }
+    const podcast = { image: 'https://example.com/a.png', category: ['Arts'], explicit: false }
+    expect(lintInput(withXml(itunes), 'rss')).toEqual([undeclared('feed', 'itunes')])
+    expect(lintInput(withXml({ ...itunes, podcast }), 'rss')).toEqual([])
+    expect(lintInput(withXml({ ...itunes, podcast }), 'rss', { rssVersion: '1.0' })).toEqual([
+      undeclared('feed', 'itunes'),
+    ])
+  })
+
+  it('says nothing where customXml is left out or the feed cannot be generated', () => {
+    const foo = [{ name: 'foo:a' }]
+    expect(lintInput(withXml({ customXml: foo }), 'json')).toEqual([])
+    expect(lintInput(withXml({ customXml: foo }), 'rss', { rssVersion: '0.90' })).toEqual([])
+    expect(lintInput(withXml({ customXml: [...foo, { name: 'not a name' }] }), 'rss')).toEqual([])
+  })
+})
 
 describe('lintInput', () => {
   it('returns no warnings for a fully-populated feed, in every format', () => {
@@ -208,6 +277,33 @@ describe('lintInput', () => {
     const empty: FeedInput = { options: { title: '' }, items: [] }
     expect(() => lintInput(empty, 'atom')).not.toThrow()
   })
+
+  it('returns warnings instead of throwing for an item without a title', () => {
+    const input = {
+      ...clean,
+      items: [{ ...clean.items[0], title: undefined, id: undefined }],
+    } as unknown as FeedInput
+
+    expect(() => lintInput(input, 'rss')).not.toThrow()
+    expect(lintInput(input, 'rss')).toEqual([expect.stringMatching(/no "id"/)])
+  })
+
+  it('returns warnings instead of throwing for an item with a string date', () => {
+    const input = {
+      ...clean,
+      items: [
+        {
+          ...clean.items[0],
+          id: undefined,
+          published: '2026-07-03T00:00:00Z',
+          updated: '2026-07-03T00:00:00Z',
+        },
+      ],
+    } as unknown as FeedInput
+
+    expect(() => lintInput(input, 'rss')).not.toThrow()
+    expect(lintInput(input, 'rss')).toEqual([expect.stringMatching(/no "id"/)])
+  })
 })
 
 describe('lintInput rules', () => {
@@ -300,8 +396,12 @@ describe('lintInput rules', () => {
   it('flags an enclosure with no type or a zero length', () => {
     const noLength = withItem({ enclosure: { url: 'https://a.test/a.mp3', type: 'audio/mpeg' } })
     expect(lintInput(noLength, 'rss')).toEqual([expect.stringMatching(/no "length"/)])
+    expect(lintInput(noLength, 'atom')).toEqual([])
+    expect(lintInput(noLength, 'json')).toEqual([])
     const noType = withItem({ enclosure: { url: 'https://a.test/a.mp3', type: '', length: 5 } })
-    expect(lintInput(noType, 'rss')).toEqual([expect.stringMatching(/no "type"/)])
+    for (const format of ['rss', 'atom', 'json'] as const) {
+      expect(lintInput(noType, format)).toEqual([expect.stringMatching(/no "type"/)])
+    }
     const ok = withItem({
       enclosure: { url: 'https://a.test/a.mp3', type: 'audio/mpeg', length: 5 },
     })
@@ -359,6 +459,79 @@ describe('lintInput rules', () => {
     })
 
     expect(lintInput(input, 'rss', { ignore: ['enclosure'] })).toEqual([])
+  })
+
+  it('flags feed-level podcast text over its limit, with its path, length and limit', () => {
+    const over = 'x'.repeat(129)
+    const input: FeedInput = {
+      ...clean,
+      options: {
+        ...clean.options,
+        podcast: {
+          image: 'https://example.com/cover.png',
+          category: ['Tech'],
+          explicit: false,
+          txt: [{ value: 'ok' }, { value: 'x'.repeat(4001) }],
+          funding: [{ url: 'https://example.com/fund', text: over }],
+          person: [{ name: over }],
+          location: { name: over },
+          trailer: [{ title: over, url: '/t.mp3', pubDate: new Date('2026-01-01T00:00:00Z') }],
+          updateFrequency: { text: over },
+        },
+      },
+    }
+    const warning = (path: string, length: number, max: number) =>
+      `feed.podcast.${path} is ${length} characters — the Podcasting 2.0 docs ask for at most ${max}, and apps may truncate it`
+    expect(lintInput(input, 'rss')).toEqual([
+      warning('txt[1].value', 4001, 4000),
+      warning('funding[0].text', 129, 128),
+      warning('person[0].name', 129, 128),
+      warning('location.name', 129, 128),
+      warning('trailer[0].title', 129, 128),
+      warning('updateFrequency.text', 129, 128),
+    ])
+    expect(lintInput(input, 'rss', { ignore: ['podcast-text-length'] })).toEqual([])
+    expect(lintInput(input, 'atom')).toEqual([])
+    expect(lintInput(input, 'json')).toEqual([])
+  })
+
+  // Every text is `extra` characters over its limit; `emoji` replaces the first one.
+  const itemPodcast = (extra: number, emoji = ''): FeedInput => {
+    const text = (max: number) => emoji + 'x'.repeat(max + extra - (emoji ? 1 : 0))
+    return withItem({
+      podcast: {
+        txt: [{ value: text(4000) }],
+        person: [{ name: text(128) }],
+        location: { name: text(128) },
+        soundbite: [{ startTime: 0, duration: 1, title: text(128) }],
+        podcastSeason: { number: 1, name: text(128) },
+        podcastEpisode: { number: 1, display: text(32) },
+        alternateEnclosure: [
+          { type: 'audio/mpeg', source: [{ uri: '/a.mp3' }] },
+          { type: 'audio/mpeg', source: [{ uri: '/b.mp3' }], title: text(32) },
+        ],
+      },
+    })
+  }
+
+  it('flags item-level podcast text over its limit', () => {
+    const paths = [
+      'txt[0].value is 4001',
+      'person[0].name is 129',
+      'location.name is 129',
+      'soundbite[0].title is 129',
+      'podcastSeason.name is 129',
+      'podcastEpisode.display is 33',
+      'alternateEnclosure[1].title is 33',
+    ]
+    expect(lintInput(itemPodcast(1), 'rss')).toEqual(
+      paths.map((path) => expect.stringContaining(`item[0].podcast.${path} characters`)),
+    )
+  })
+
+  it('accepts podcast text exactly at its limit, counting an emoji as one character', () => {
+    expect(lintInput(itemPodcast(0), 'rss')).toEqual([])
+    expect(lintInput(itemPodcast(0, '🎙'), 'rss')).toEqual([])
   })
 
   it('flags an overlong title and a title containing HTML', () => {

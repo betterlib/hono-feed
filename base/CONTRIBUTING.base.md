@@ -39,7 +39,7 @@ pnpm install --frozen-lockfile
 | `pnpm run ci` | The same Biome checks without writing — what CI runs |
 | `pnpm build:docs` | Regenerate the localized docs from `base/*.base.md` (Kiritan) |
 | `pnpm check:docs` | Fail if a generated doc is out of sync with its base file |
-| `pnpm check:package` | Build, then check the package's exports and types and load every entry point |
+| `pnpm check:package` | Build, then check the package's exports and types, load every entry point and check its [bundle size](#bundle-size) |
 
 Before opening a pull request, make sure the full set passes:
 :::
@@ -59,7 +59,7 @@ Before opening a pull request, make sure the full set passes:
 | `pnpm run ci` | 書き込みなしで同じ Biome の検査を行う。CI が実行するもの |
 | `pnpm build:docs` | `base/*.base.md` から多言語のドキュメントを再生成する (Kiritan) |
 | `pnpm check:docs` | 生成されたドキュメントが base ファイルと食い違っていれば失敗する |
-| `pnpm check:package` | ビルドしたうえで、パッケージの exports と型を検査し、すべてのエントリーポイントを読み込めるか確かめる |
+| `pnpm check:package` | ビルドしたうえで、パッケージの exports と型を検査し、すべてのエントリーポイントを読み込めるか確かめ、[バンドルサイズ](#バンドルサイズ)を検査する |
 
 Pull Request を出す前に、すべての検査が通ることを確認してください。
 :::
@@ -88,6 +88,12 @@ Every supported version value is a typed union in `src/types.ts`, which keeps in
 4. Update the version tables in `base/README.base.md` and add a test.
 
 If you're **deprecating** a version, call `warnDeprecated(key, message, code)` from `src/utils/deprecation.ts` in that format's `index.ts`, guarded by `!opts.suppressDeprecationWarnings`. It fires once per process, tags the warning with a stable code, and respects the usual mute switches. Assign the next `HONOFEED_DEP00NN` code and add a row to [HONOFEED_DEP.md](HONOFEED_DEP.md) (edit `base/HONOFEED_DEP.base.md`).
+
+## Bundle size
+
+`hono-feed/rss`, `hono-feed/atom` and `hono-feed/json` let an app bundle only the format it serves. The last step of `pnpm check:package` protects that: `scripts/check-size.mjs` bundles and minifies every entry point, and fails when one is over its limit or has none. The limits are in that file. To run this step alone, use `pnpm build && node scripts/check-size.mjs`.
+
+When it fails, first look for an import that pulls in code the entry point doesn't need. Raise the limit only when the entry point grew because of a feature that belongs in it. Do that in the same pull request, and say so in the description. A new entry point needs a limit of its own.
 
 ## Pull requests
 
@@ -123,6 +129,12 @@ By contributing, you agree that your contributions are licensed under the [MIT L
 4. `base/README.base.md` のバージョン表を更新し、テストを追加します。
 
 バージョンを**非推奨**にする場合は、そのフォーマットの `index.ts` で、`src/utils/deprecation.ts` の `warnDeprecated(key, message, code)` を、`!opts.suppressDeprecationWarnings` で守った上で呼び出します。警告はプロセスごとに 1 回だけ出て、固定のコードが付き、通常の抑制スイッチにも従います。次の `HONOFEED_DEP00NN` コードを割り当て、[HONOFEED_DEP.ja.md](HONOFEED_DEP.ja.md) に行を追加します (編集するのは `base/HONOFEED_DEP.base.md` です)。
+
+## バンドルサイズ
+
+`hono-feed/rss`、`hono-feed/atom`、`hono-feed/json` を使うと、配信するフォーマットのコードだけをアプリにバンドルできます。`pnpm check:package` の最後に実行する `scripts/check-size.mjs` は、この状態が保たれているかを確かめます。エントリーポイントごとにバンドルと圧縮を行い、上限を超えたものや、上限が決まっていないものがあれば失敗します。上限はこのファイルに書いてあります。この検査だけを実行するには `pnpm build && node scripts/check-size.mjs` を使ってください。
+
+失敗したら、そのエントリーポイントに不要なコードを読み込む import がないか、まず確認してください。上限を上げてよいのは、そのエントリーポイントに必要な機能を追加してサイズが増えた場合だけです。上限の変更は同じ Pull Request に含め、説明にもそのことを書いてください。エントリーポイントを追加したときは、上限も追加してください。
 
 ## Pull Request
 

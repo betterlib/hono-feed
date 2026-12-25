@@ -1,4 +1,16 @@
-import type { FeedFormat, FeedInput, FeedItem, FeedOptions } from './types'
+import type { Feed } from './feed'
+import { toAtom, toRSS } from './formats'
+import type {
+  FeedFormat,
+  FeedInput,
+  FeedItem,
+  FeedOptions,
+  FeedPodcast,
+  ItemPodcast,
+  RssVersion,
+  XmlElementSpec,
+} from './types'
+import { toFeedInput } from './utils/feed-input'
 import { absolutizeHtml, attributeUrls } from './utils/html'
 import { isLanguageTag } from './utils/language-tag'
 import { toList } from './utils/list'
@@ -13,6 +25,7 @@ export type LintRuleId =
   | 'atom-feed-link'
   | 'paging-archive-current'
   | 'podcast-incomplete'
+  | 'podcast-text-length'
   | 'item-id'
   | 'item-date'
   | 'item-author'
@@ -23,12 +36,15 @@ export type LintRuleId =
   | 'item-body'
   | 'title'
   | 'item-count'
+  | 'undeclared-prefix'
 
 export interface LintOptions {
   /** Rules to skip, by id. */
   ignore?: LintRuleId[]
   /** The "current time" for the `future-date` rule. Defaults to `new Date()`; set it for deterministic tests. */
   now?: Date
+  /** The RSS version you serve, for the `undeclared-prefix` rule: each version declares its own namespaces. Default '2.0'. */
+  rssVersion?: RssVersion
 }
 
 type Report = (rule: LintRuleId, message: string) => void
@@ -38,17 +54,33 @@ const FUTURE_TOLERANCE_MS = 24 * 60 * 60 * 1000
 const LONG_TITLE_LENGTH = 150
 const PAGING_SUGGESTION_ITEM_COUNT = 100
 
+// The longest text the Podcasting 2.0 tag docs ask for: [podcast field, property that holds the text, characters].
+const PODCAST_TEXT_LIMITS: ReadonlyArray<
+  [field: keyof FeedPodcast | keyof ItemPodcast, property: string, max: number]
+> = [
+  ['txt', 'value', 4000],
+  ['funding', 'text', 128],
+  ['person', 'name', 128],
+  ['location', 'name', 128],
+  ['trailer', 'title', 128],
+  ['updateFrequency', 'text', 128],
+  ['soundbite', 'title', 128],
+  ['podcastSeason', 'name', 128],
+  ['podcastEpisode', 'display', 32],
+  ['alternateEnclosure', 'title', 32],
+]
+
 /**
  * Report recommended-but-missing fields — the "valid, but…" tier that `validateInput` doesn't cover. `validateInput` enforces hard spec requirements (missing → broken document); `lintInput` surfaces what feed validators warn about and directories/readers penalize.
  *
  * Returns a list of human-readable warnings (empty = clean); it never throws and `serveFeed` never calls it, so it can't slow the serve path. Meant for tests/CI — `expect(lintInput(input, 'rss')).toEqual([])` — and for tightening a feed before shipping. Pass `{ ignore: [...] }` to silence individual rules by id.
  */
 export function lintInput(
-  input: FeedInput,
+  input: FeedInput | Feed,
   format: FeedFormat,
   lintOptions: LintOptions = {},
 ): string[] {
-  const { options, items } = input
+  const { options, items } = toFeedInput(input)
   const warnings: string[] = []
   const ignored = new Set(lintOptions.ignore)
   const report: Report = (rule, message) => {
@@ -60,6 +92,9 @@ export function lintInput(
     lintItem(item, i, options, format, lintOptions.now ?? new Date(), report)
   })
   lintDuplicateIds(items, report)
+  if (format !== 'json') {
+    lintCustomXmlPrefixes({ options, items }, format, lintOptions.rssVersion, report)
+  }
 
   return warnings
 }
@@ -123,6 +158,7 @@ function lintFeed(options: FeedOptions, itemCount: number, format: FeedFormat, w
       )
     }
   }
+  if (format === 'rss') lintPodcastTextLength(options.podcast, 'feed.podcast', warn)
   if (itemCount > PAGING_SUGGESTION_ITEM_COUNT && !options.paging) {
     warn(
       'item-count',
@@ -168,7 +204,7 @@ function lintItem(
 
   for (const field of ['published', 'updated'] as const) {
     const date = item[field]
-    if (date && date.getTime() > now.getTime() + FUTURE_TOLERANCE_MS) {
+    if (date instanceof Date && date.getTime() > now.getTime() + FUTURE_TOLERANCE_MS) {
       warn(
         'future-date',
         `item[${i}]: "${field}" is in the future (${date.toISOString()}) — usually a timezone mix-up`,
@@ -192,6 +228,7 @@ function lintItem(
       `item[${i}]: "contentText" is not emitted in RSS, so the item has no body — set "content" or "description"`,
     )
   }
+  if (format === 'rss') lintPodcastTextLength(item.podcast, `item[${i}].podcast`, warn)
   const enclosures = toList(item.enclosure)
   if (format === 'rss' && enclosures.length > 1) {
     warn(
@@ -203,7 +240,8 @@ function lintItem(
     if (!enclosure.type) {
       warn('enclosure', `item[${i}]: enclosure "${enclosure.url}" has no "type" (MIME type)`)
     }
-    if (!enclosure.length) {
+    // Only RSS requires the attribute; Atom and JSON Feed leave an unset length out.
+    if (format === 'rss' && !enclosure.length) {
       warn(
         'enclosure',
         `item[${i}]: enclosure "${enclosure.url}" has no "length" — it is emitted as 0, and some podcast clients and validators reject that`,
@@ -211,17 +249,19 @@ function lintItem(
     }
   }
 
-  if (item.title.length > LONG_TITLE_LENGTH) {
-    warn(
-      'title',
-      `item[${i}]: "title" is ${item.title.length} characters — readers truncate long titles`,
-    )
-  }
-  if (/<\/?[a-z][^<>]*>/i.test(item.title)) {
-    warn(
-      'title',
-      `item[${i}]: "title" contains HTML markup — titles are plain text and the tags would be escaped`,
-    )
+  if (typeof item.title === 'string') {
+    if (item.title.length > LONG_TITLE_LENGTH) {
+      warn(
+        'title',
+        `item[${i}]: "title" is ${item.title.length} characters — readers truncate long titles`,
+      )
+    }
+    if (/<\/?[a-z][^<>]*>/i.test(item.title)) {
+      warn(
+        'title',
+        `item[${i}]: "title" contains HTML markup — titles are plain text and the tags would be escaped`,
+      )
+    }
   }
 }
 
@@ -231,6 +271,31 @@ function lintLanguageTag(language: string | undefined, owner: string, warn: Repo
     'language-tag',
     `${owner}: "language" is ${JSON.stringify(language)}, not a language tag such as "en" or "pt-BR" — readers ignore a value they can't parse`,
   )
+}
+
+function lintPodcastTextLength(
+  podcast: FeedPodcast | ItemPodcast | undefined,
+  owner: string,
+  warn: Report,
+): void {
+  const fields = (podcast ?? {}) as Record<string, unknown>
+  for (const [field, property, max] of PODCAST_TEXT_LIMITS) {
+    const value = fields[field]
+    toList(value as Record<string, unknown> | Record<string, unknown>[] | undefined).forEach(
+      (entry, j) => {
+        const text = entry?.[property]
+        if (typeof text !== 'string') return
+        // Code points, so that an emoji outside the BMP counts as one character.
+        const { length } = Array.from(text)
+        if (length <= max) return
+        const path = `${owner}.${field}${Array.isArray(value) ? `[${j}]` : ''}.${property}`
+        warn(
+          'podcast-text-length',
+          `${path} is ${length} characters — the Podcasting 2.0 docs ask for at most ${max}, and apps may truncate it`,
+        )
+      },
+    )
+  }
 }
 
 function lintDuplicateIds(items: FeedItem[], warn: Report): void {
@@ -246,6 +311,78 @@ function lintDuplicateIds(items: FeedItem[], warn: Report): void {
         `item[${i}]: same id/link as item[${first}] ("${key}") — readers will merge or drop one of them`,
       )
   })
+}
+
+function lintCustomXmlPrefixes(
+  input: FeedInput,
+  format: 'rss' | 'atom',
+  rssVersion: RssVersion | undefined,
+  warn: Report,
+): void {
+  const { options, items } = input
+  // RSS 0.90 leaves customXml out.
+  if (format === 'rss' && rssVersion === '0.90') return
+  if (!options.customXml && !items.some((item) => item.customXml)) return
+  const declared = declaredPrefixes(input, format, rssVersion)
+  if (!declared) return
+
+  const lintSpecs = (specs: XmlElementSpec[] | undefined, owner: string): void => {
+    for (const prefix of new Set(specs?.flatMap((spec) => undeclaredPrefixes(spec, declared)))) {
+      warn(
+        'undeclared-prefix',
+        `${owner}.customXml: the prefix "${prefix}" is not declared — XML parsers reject the whole feed; add "xmlns:${prefix}" to "customNamespaces"`,
+      )
+    }
+  }
+  lintSpecs(options.customXml, 'feed')
+  items.forEach((item, i) => {
+    lintSpecs(item.customXml, `item[${i}]`)
+  })
+}
+
+/** The namespace prefixes usable in the whole document, or `undefined` when it can't be generated. */
+function declaredPrefixes(
+  input: FeedInput,
+  format: 'rss' | 'atom',
+  rssVersion: RssVersion | undefined,
+): Set<string> | undefined {
+  // Read from the generated document, because the serializers declare a namespace only when a field needs it.
+  const opts = {
+    rssVersion,
+    baseUrl: PLACEHOLDER_BASE,
+    feedUrl: PLACEHOLDER_BASE,
+    suppressDeprecationWarnings: true,
+  }
+  let xml: string
+  try {
+    xml = format === 'rss' ? toRSS(input, opts) : toAtom(input, opts)
+  } catch {
+    return undefined
+  }
+  // ">" is escaped in attribute values, so the first one after the name closes the root tag.
+  const rootStart = xml.search(/<[a-z]/i)
+  const rootTag = xml.slice(rootStart, xml.indexOf('>', rootStart))
+  const prefixes = Array.from(rootTag.matchAll(/ xmlns:([^\s=]+)="[^"]*"/g), ([, prefix]) => prefix)
+  return new Set(['xml', ...prefixes])
+}
+
+function undeclaredPrefixes(spec: XmlElementSpec, inherited: ReadonlySet<string>): string[] {
+  const names = Object.entries(spec.attrs ?? {})
+    .filter(([, value]) => value !== undefined && value !== null && value !== false)
+    .map(([name]) => name)
+  const declaredHere = names
+    .filter((name) => name.startsWith('xmlns:'))
+    .map((name) => name.slice(6))
+  const declared = new Set([...inherited, ...declaredHere])
+
+  const undeclared = [spec.name, ...names]
+    .filter((name) => name.includes(':') && !name.startsWith('xmlns:'))
+    .map((name) => name.slice(0, name.indexOf(':')))
+    .filter((prefix) => !declared.has(prefix))
+  return [
+    ...undeclared,
+    ...(spec.children ?? []).flatMap((child) => undeclaredPrefixes(child, declared)),
+  ]
 }
 
 // Neither absolute (`scheme:`), protocol-relative, nor a fragment.

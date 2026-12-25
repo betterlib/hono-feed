@@ -44,14 +44,59 @@ export interface PaginateOptions {
   url: (page: number) => string
 }
 
-export interface Paginated<T> {
-  /** The items on the current page. */
-  items: T[]
+/** The result of `paginateTotal`. */
+export interface PaginatedTotal {
+  /** Number of items before the current page: the `OFFSET` of a query that has `perPage` as its `LIMIT`. */
+  offset: number
   /** Ready for `FeedOptions.paging`: `next`/`prev`, plus `first`/`last` whenever there is more than one page. */
   paging: Paging
   /** The current page after parsing and clamping. */
   page: number
   totalPages: number
+}
+
+export interface Paginated<T> extends Omit<PaginatedTotal, 'offset'> {
+  /** The items on the current page. */
+  items: T[]
+}
+
+/**
+ * Work out the current page and its RFC 5005 §3 paging links from the number of items alone, for a route that fetches one page from a database instead of loading everything. For a list that is already in memory, use `paginate`.
+ *
+ * Throws `RangeError` when `total` is not a non-negative integer or `perPage` is not a positive integer.
+ *
+ * @example
+ * ```ts
+ * const { offset, paging } = paginateTotal(await db.posts.count(), {
+ *   page: c.req.query('page'),
+ *   perPage: 20,
+ *   url: (page) => `/feed?page=${page}`,
+ * })
+ * const posts = await db.posts.findMany({ skip: offset, take: 20 })
+ * ```
+ */
+export function paginateTotal(total: number, options: PaginateOptions): PaginatedTotal {
+  if (!Number.isInteger(total) || total < 0) {
+    throw new RangeError('hono-feed: paginateTotal "total" must be a non-negative integer')
+  }
+  const { perPage, url } = options
+  if (!Number.isInteger(perPage) || perPage < 1) {
+    throw new RangeError('hono-feed: paginate "perPage" must be a positive integer')
+  }
+
+  const totalPages = Math.max(1, Math.ceil(total / perPage))
+  const requested = Number.parseInt(String(options.page ?? 1), 10)
+  const page = Math.min(totalPages, Math.max(1, Number.isNaN(requested) ? 1 : requested))
+
+  const paging: Paging = {}
+  if (page < totalPages) paging.next = url(page + 1)
+  if (page > 1) paging.prev = url(page - 1)
+  if (totalPages > 1) {
+    paging.first = url(1)
+    paging.last = url(totalPages)
+  }
+
+  return { offset: (page - 1) * perPage, paging, page, totalPages }
 }
 
 /**
@@ -70,23 +115,6 @@ export interface Paginated<T> {
  * ```
  */
 export function paginate<T>(all: readonly T[], options: PaginateOptions): Paginated<T> {
-  const { perPage, url } = options
-  if (!Number.isInteger(perPage) || perPage < 1) {
-    throw new RangeError('hono-feed: paginate "perPage" must be a positive integer')
-  }
-
-  const totalPages = Math.max(1, Math.ceil(all.length / perPage))
-  const requested = Number.parseInt(String(options.page ?? 1), 10)
-  const page = Math.min(totalPages, Math.max(1, Number.isNaN(requested) ? 1 : requested))
-
-  const paging: Paging = {}
-  if (page < totalPages) paging.next = url(page + 1)
-  if (page > 1) paging.prev = url(page - 1)
-  if (totalPages > 1) {
-    paging.first = url(1)
-    paging.last = url(totalPages)
-  }
-
-  const start = (page - 1) * perPage
-  return { items: all.slice(start, start + perPage), paging, page, totalPages }
+  const { offset, ...rest } = paginateTotal(all.length, options)
+  return { items: all.slice(offset, offset + options.perPage), ...rest }
 }
