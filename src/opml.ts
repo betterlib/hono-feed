@@ -2,9 +2,18 @@ import type { Context } from 'hono'
 import type { ServeFeedOptions, XmlVersion } from './types'
 import { assertValidDate, rfc822 } from './utils/date'
 import { OPML_MIME_TYPE } from './utils/mime'
+import { assertNonNegativeInteger } from './utils/number'
 import { DEFAULT_CACHE_CONTROL, extraHeaders, respond } from './utils/respond'
 import { absolutize, assertBaseUrl } from './utils/url'
-import { el, type Node, tag, xmlDocument } from './utils/xml'
+import {
+  type Attrs,
+  assertXmlName,
+  el,
+  type Node,
+  tag,
+  validateCustomNamespaces,
+  xmlDocument,
+} from './utils/xml'
 
 /** One `<outline>` of an OPML document: a feed subscription, or a folder holding more outlines. */
 export interface OpmlOutline {
@@ -31,6 +40,13 @@ export interface OpmlOutline {
   isComment?: boolean
   /** Whether a breakpoint is set on the outline, for outlines that hold a script. */
   isBreakpoint?: boolean
+  /**
+   * More attributes, for data of a particular application. Values are escaped. OPML 2.0 asks for names in a namespace, so declare the prefix in `customNamespaces` of the document, unless the attributes belong to a `type` of your own. A name that has a field of its own throws.
+   *
+   * @example
+   * customAttributes: { 'my:folderColor': 'blue' }
+   */
+  customAttributes?: Record<string, string | number | boolean | undefined>
   /** Nested outlines, which makes this one a folder. */
   children?: OpmlOutline[]
 }
@@ -45,7 +61,21 @@ export interface OpmlInput {
   ownerId?: string
   /** URL of the documentation for the format of the file, e.g. `'https://2005.opml.org/spec2.html'`. */
   docs?: string
-  /** Top-level outlines; at least one is expected, but an empty list is valid. */
+  /** Line numbers of the outlines to expand, for outliners. Each one is counted with the earlier ones already expanded. */
+  expansionState?: number[]
+  /** Line shown at the top of the window, counted with `expansionState` applied. */
+  vertScrollState?: number
+  /** Position of the top edge of the window, in pixels. This and the other edges can be negative, on a second monitor. */
+  windowTop?: number
+  /** Position of the left edge of the window, in pixels. */
+  windowLeft?: number
+  /** Position of the bottom edge of the window, in pixels. */
+  windowBottom?: number
+  /** Position of the right edge of the window, in pixels. */
+  windowRight?: number
+  /** `xmlns:*` declarations for the prefixes used in `customAttributes`, e.g. `{ 'xmlns:my': 'https://example.com/ns' }`. */
+  customNamespaces?: Record<string, string>
+  /** Top-level outlines. OPML 2.0 expects at least one, but an empty list is accepted, so that a user without subscriptions still gets a file. */
   outlines: OpmlOutline[]
 }
 
@@ -59,6 +89,45 @@ export interface OpmlOptions {
   stylesheet?: string
 }
 
+const WINDOW_EDGES = ['windowTop', 'windowLeft', 'windowBottom', 'windowRight'] as const
+
+function assertWindowState(input: OpmlInput): void {
+  input.expansionState?.forEach((line, i) => {
+    assertNonNegativeInteger(line, `OPML "expansionState[${i}]"`)
+  })
+  assertNonNegativeInteger(input.vertScrollState, 'OPML "vertScrollState"')
+  for (const edge of WINDOW_EDGES) {
+    if (input[edge] !== undefined && !Number.isInteger(input[edge])) {
+      throw new TypeError(`hono-feed: OPML "${edge}" must be an integer`)
+    }
+  }
+}
+
+function assertCustomAttributes(
+  attributes: Record<string, unknown>,
+  builtIn: Attrs,
+  prefixes: ReadonlySet<string>,
+  where: string,
+): void {
+  for (const name of Object.keys(attributes)) {
+    assertXmlName(name, 'attribute name')
+    if (Object.hasOwn(builtIn, name)) {
+      throw new TypeError(`hono-feed: OPML ${where} "${name}" has its own field`)
+    }
+    const [prefix, localName] = name.split(':')
+    if (prefix === 'xmlns') {
+      throw new TypeError(
+        `hono-feed: OPML ${where} can't declare a namespace; use "customNamespaces"`,
+      )
+    }
+    if (localName !== undefined && !prefixes.has(prefix)) {
+      throw new TypeError(
+        `hono-feed: OPML ${where} "${name}" needs "xmlns:${prefix}" in "customNamespaces"`,
+      )
+    }
+  }
+}
+
 function assertOutlines(outlines: OpmlOutline[], path: string): void {
   outlines.forEach((outline, i) => {
     const where = `${path}[${i}]`
@@ -70,8 +139,13 @@ function assertOutlines(outlines: OpmlOutline[], path: string): void {
   })
 }
 
-function outlineNode(outline: OpmlOutline, base: string | undefined): Node {
-  const attrs = {
+function outlineNode(
+  outline: OpmlOutline,
+  base: string | undefined,
+  prefixes: ReadonlySet<string>,
+  where: string,
+): Node {
+  const attrs: Attrs = {
     text: outline.text,
     type: outline.type ?? (outline.xmlUrl ? 'rss' : undefined),
     xmlUrl: absolutize(outline.xmlUrl, base),
@@ -87,17 +161,22 @@ function outlineNode(outline: OpmlOutline, base: string | undefined): Node {
     isComment: outline.isComment?.toString(),
     isBreakpoint: outline.isBreakpoint?.toString(),
   }
+  const { customAttributes = {} } = outline
+  assertCustomAttributes(customAttributes, attrs, prefixes, `${where}.customAttributes`)
+  for (const [name, value] of Object.entries(customAttributes)) attrs[name] = value?.toString()
   return el(
     'outline',
     attrs,
-    outline.children?.map((child) => outlineNode(child, base)),
+    outline.children?.map((child, i) =>
+      outlineNode(child, base, prefixes, `${where}.children[${i}]`),
+    ),
   )
 }
 
 /**
  * Serialize a list of feed subscriptions as an [OPML 2.0](http://opml.org/spec2.opml) document, the format feed readers use to import and export subscriptions.
  *
- * Throws `TypeError` when an outline has no `text`, or when `dateCreated`, `dateModified` or the `created` of an outline is an invalid `Date`.
+ * Throws `TypeError` when an outline has no `text`, when `dateCreated`, `dateModified` or the `created` of an outline is an invalid `Date`, when a line number or window edge isn't an integer, or when a name in `customAttributes` isn't usable.
  *
  * @example
  * ```ts
@@ -113,6 +192,7 @@ function outlineNode(outline: OpmlOutline, base: string | undefined): Node {
 export function toOPML(input: OpmlInput, options: OpmlOptions = {}): string {
   assertValidDate(input.dateCreated, 'OPML "dateCreated"')
   assertValidDate(input.dateModified, 'OPML "dateModified"')
+  assertWindowState(input)
   assertOutlines(input.outlines, 'outlines')
   const base = options.baseUrl
   assertBaseUrl(base)
@@ -125,12 +205,24 @@ export function toOPML(input: OpmlInput, options: OpmlOptions = {}): string {
   if (input.ownerEmail) head.push(tag('ownerEmail', input.ownerEmail))
   if (input.ownerId) head.push(tag('ownerId', absolutize(input.ownerId, base)))
   if (input.docs) head.push(tag('docs', input.docs))
+  if (input.expansionState?.length) {
+    head.push(tag('expansionState', input.expansionState.join(',')))
+  }
+  for (const field of ['vertScrollState', ...WINDOW_EDGES] as const) {
+    if (input[field] !== undefined) head.push(tag(field, String(input[field])))
+  }
 
-  const root = el('opml', { version: '2.0' }, [
+  const namespaces = validateCustomNamespaces(input.customNamespaces)
+  // OPML 2.0 keeps its own elements out of any namespace, and a default one would pull them in.
+  if (namespaces && 'xmlns' in namespaces) {
+    throw new TypeError('hono-feed: OPML "customNamespaces" can only declare prefixes')
+  }
+  const prefixes = new Set(['xml', ...Object.keys(namespaces ?? {}).map((key) => key.slice(6))])
+  const root = el('opml', { version: '2.0', ...namespaces }, [
     tag('head', head),
     tag(
       'body',
-      input.outlines.map((outline) => outlineNode(outline, base)),
+      input.outlines.map((outline, i) => outlineNode(outline, base, prefixes, `outlines[${i}]`)),
     ),
   ])
   return xmlDocument(root, {

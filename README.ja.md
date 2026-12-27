@@ -641,6 +641,20 @@ app.get('/subscriptions.opml', (c) =>
 
 `serveOpml` でも `robots` と `contentDisposition` を指定できます ([追加のレスポンスヘッダー](#追加のレスポンスヘッダー) を参照)。たとえば `contentDisposition: { filename: 'subscriptions.opml', type: 'attachment' }` を指定すると、ブラウザーはその名前でリストをダウンロードします。
 
+OPML 2.0 のほかの項目も指定できます。ヘッダー部分には `docs`、`expansionState`、`vertScrollState`、`windowTop` / `windowLeft` / `windowBottom` / `windowRight`、アウトラインには `version`、`created`、`isComment`、`isBreakpoint` があります。アプリ独自のデータには `customAttributes` を使います。
+
+```ts
+serveOpml(c, {
+  title: 'My subscriptions',
+  customNamespaces: { 'xmlns:my': 'https://example.com/ns' },
+  outlines: [
+    { text: 'Example Blog', xmlUrl: '/feed.xml', customAttributes: { 'my:folderColor': 'blue' } },
+  ],
+})
+```
+
+仕様では独自の属性名を名前空間に入れるよう求めているので、接頭辞は `customNamespaces` で宣言してください。不正な名前、宣言していない接頭辞、専用のフィールドがある名前を指定すると、例外を投げます。また、仕様はアウトラインが 1 つ以上あることを前提にしていますが、`outlines` には空の配列も渡せます。購読がまだないユーザーにもファイルを返せるようにするためです。
+
 ## WebSub
 
 [WebSub](https://www.w3.org/TR/websub/) (旧 PubSubHubbub)への対応は、独立した 2 つの機能に分かれています。リーダーがハブを見つけられるようにする機能と、新しいコンテンツをハブに知らせる機能です。

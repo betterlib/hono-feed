@@ -1024,6 +1024,20 @@ Relative `xmlUrl`, `htmlUrl`, `url` and `ownerId` values are resolved against `b
 
 `serveOpml` also accepts `robots` and `contentDisposition` (see [Extra response headers](#extra-response-headers)). For example, `contentDisposition: { filename: 'subscriptions.opml', type: 'attachment' }` makes browsers download the list under that name.
 
+The rest of OPML 2.0 is covered as well: `docs`, `expansionState`, `vertScrollState` and `windowTop` / `windowLeft` / `windowBottom` / `windowRight` for the head, and `version`, `created`, `isComment` and `isBreakpoint` for an outline. For data of your own application, use `customAttributes`:
+
+```ts
+serveOpml(c, {
+  title: 'My subscriptions',
+  customNamespaces: { 'xmlns:my': 'https://example.com/ns' },
+  outlines: [
+    { text: 'Example Blog', xmlUrl: '/feed.xml', customAttributes: { 'my:folderColor': 'blue' } },
+  ],
+})
+```
+
+The spec wants such names to be in a namespace, so a prefix has to be declared in `customNamespaces`. An invalid name, an undeclared prefix or a name that has its own field throws. The spec also expects at least one outline, but an empty `outlines` list is accepted, so that a user without subscriptions still gets a file.
+
 ## WebSub
 
 [WebSub](https://www.w3.org/TR/websub/) (formerly PubSubHubbub) support has two independent parts: readers can discover your hub, and you can tell the hub about new content.
@@ -1034,6 +1048,20 @@ For discovery, `hub` on `FeedOptions` emits `rel="hub"` links that tell readers 
 相対の `xmlUrl` / `htmlUrl` / `url` / `ownerId` は `baseUrl` (既定はリクエストの origin)を基準に絶対 URL になります。すべてのアウトラインに `text` が必要です。`feedExtensionMap` は `text/x-opml` を `.opml` に対応づけるので、このルートは[静的サイト生成](#静的サイト生成)でも使えます。
 
 `serveOpml` でも `robots` と `contentDisposition` を指定できます ([追加のレスポンスヘッダー](#追加のレスポンスヘッダー) を参照)。たとえば `contentDisposition: { filename: 'subscriptions.opml', type: 'attachment' }` を指定すると、ブラウザーはその名前でリストをダウンロードします。
+
+OPML 2.0 のほかの項目も指定できます。ヘッダー部分には `docs`、`expansionState`、`vertScrollState`、`windowTop` / `windowLeft` / `windowBottom` / `windowRight`、アウトラインには `version`、`created`、`isComment`、`isBreakpoint` があります。アプリ独自のデータには `customAttributes` を使います。
+
+```ts
+serveOpml(c, {
+  title: 'My subscriptions',
+  customNamespaces: { 'xmlns:my': 'https://example.com/ns' },
+  outlines: [
+    { text: 'Example Blog', xmlUrl: '/feed.xml', customAttributes: { 'my:folderColor': 'blue' } },
+  ],
+})
+```
+
+仕様では独自の属性名を名前空間に入れるよう求めているので、接頭辞は `customNamespaces` で宣言してください。不正な名前、宣言していない接頭辞、専用のフィールドがある名前を指定すると、例外を投げます。また、仕様はアウトラインが 1 つ以上あることを前提にしていますが、`outlines` には空の配列も渡せます。購読がまだないユーザーにもファイルを返せるようにするためです。
 
 ## WebSub
 
