@@ -323,6 +323,76 @@ export interface PodcastRemoteItem {
   title?: string
 }
 
+/** `podcast:valueRecipient` (Podcasting 2.0) — who receives a share of a payment. */
+export interface PodcastValueRecipient {
+  /** Who or what this recipient is, e.g. `'Alice (Podcaster)'`. */
+  name?: string
+  /** Kind of `address`: `'node'` for a Lightning node public key, `'lnaddress'` for a Lightning Address. */
+  type: string
+  address: string
+  /** Number of shares, as an integer. It is relative to the shares of the other recipients, not a percentage. */
+  split: number
+  /** `true` takes this share off the top of the whole payment, before the other recipients get theirs. */
+  fee?: boolean
+  /** Name of a custom record to send along with the payment. */
+  customKey?: string
+  /** Value of the custom record named by `customKey`. */
+  customValue?: string
+}
+
+interface PodcastTimeRange {
+  /** Seconds into the episode at which these recipients take over; may be fractional. */
+  startTime: number
+  /** How long they stay in effect, in seconds; may be fractional. */
+  duration: number
+}
+
+/** `podcast:valueTimeSplit` (Podcasting 2.0) — other recipients for part of an episode: either listed here, or those of an item in another feed. */
+export type PodcastValueTimeSplit =
+  | (PodcastTimeRange & {
+      /** `podcast:valueRecipient` — at least one entry. */
+      valueRecipient: PodcastValueRecipient[]
+      remoteItem?: undefined
+      remoteStartTime?: undefined
+      remotePercentage?: undefined
+    })
+  | (PodcastTimeRange & {
+      /** `podcast:remoteItem` — the item whose recipients get the payment, e.g. a song played in the episode. */
+      remoteItem: PodcastRemoteItem
+      /** Where the segment begins in the remote item, in seconds. Apps assume 0 when unset. */
+      remoteStartTime?: number
+      /** How much of the payment goes to the remote recipients, from 0 to 100. Apps assume 100 when unset. */
+      remotePercentage?: number
+      valueRecipient?: undefined
+    })
+
+/**
+ * `podcast:value` (Podcasting 2.0) — how listeners can pay the people behind the show, also known as Value4Value. One on an episode replaces the one of the feed.
+ *
+ * @example
+ * value: {
+ *   type: 'lightning',
+ *   method: 'lnaddress',
+ *   suggested: '0.00000005000',
+ *   valueRecipient: [
+ *     { name: 'Alice', type: 'lnaddress', address: 'alice@example.com', split: 95 },
+ *     { name: 'Host', type: 'lnaddress', address: 'host@example.com', split: 5, fee: true },
+ *   ],
+ * }
+ */
+export interface PodcastValue {
+  /** Cryptocurrency or protocol layer, e.g. `'lightning'`. */
+  type: string
+  /** How the payment is sent, e.g. `'keysend'` or `'lnaddress'`. */
+  method: string
+  /** Suggested amount per payment, as a decimal string such as `'0.00000005000'` (BTC for Lightning). Not a number, because JavaScript writes one this small as `5e-8`. */
+  suggested?: string
+  /** `podcast:valueRecipient` — at least one entry. */
+  valueRecipient: PodcastValueRecipient[]
+  /** `podcast:valueTimeSplit` — one element per entry. */
+  valueTimeSplit?: PodcastValueTimeSplit[]
+}
+
 /** `podcast:chat` (Podcasting 2.0) — the official chat of the show or episode. */
 export interface PodcastChat {
   /** Host name of the chat server, e.g. `'irc.zeronode.net'`. */
@@ -431,6 +501,8 @@ export interface FeedPodcast {
   socialInteract?: PodcastSocialInteract[]
   /** `podcast:chat`. */
   chat?: PodcastChat
+  /** `podcast:value` — one element per entry. */
+  value?: PodcastValue | PodcastValue[]
   /** `podcast:txt` — one element per entry. */
   txt?: PodcastTxt[]
 }
@@ -475,6 +547,8 @@ export interface ItemPodcast {
   socialInteract?: PodcastSocialInteract[]
   /** `podcast:chat`. */
   chat?: PodcastChat
+  /** `podcast:value` — one element per entry. */
+  value?: PodcastValue | PodcastValue[]
   /** `podcast:season` — unlike `season` (`itunes:season`), it can carry a name. */
   podcastSeason?: PodcastSeason
   /** `podcast:episode` — unlike `episode` (`itunes:episode`), it can be fractional and carry a display label. */

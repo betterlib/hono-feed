@@ -1,4 +1,5 @@
 import { Hono } from 'hono'
+import { SaxesParser } from 'saxes'
 import { describe, expect, it } from 'vitest'
 import { type OpmlInput, serveOpml, toOPML } from './opml'
 
@@ -99,6 +100,84 @@ describe('toOPML', () => {
     expect(out).toContain('<outline text="Page" type="link" url="https://example.com/about"/>')
     expect(out).toContain(
       '<outline text="List" type="include" url="https://example.com/lists/tech.opml"/>',
+    )
+  })
+
+  it('emits the window state in the head, including zero and negative positions', () => {
+    const out = toOPML({
+      expansionState: [1, 6, 13],
+      vertScrollState: 0,
+      windowTop: -61,
+      windowLeft: 304,
+      windowBottom: 562,
+      windowRight: 842,
+      outlines: [],
+    })
+    expect(out).toContain(
+      '<head><expansionState>1,6,13</expansionState><vertScrollState>0</vertScrollState><windowTop>-61</windowTop><windowLeft>304</windowLeft><windowBottom>562</windowBottom><windowRight>842</windowRight></head>',
+    )
+    expect(toOPML({ expansionState: [], outlines: [] })).not.toContain('expansionState')
+  })
+
+  it.each([
+    [{ expansionState: [1, -1] }, '"expansionState[1]" must be a non-negative integer'],
+    [{ expansionState: [1.5] }, '"expansionState[0]" must be a non-negative integer'],
+    [{ vertScrollState: -1 }, '"vertScrollState" must be a non-negative integer'],
+    [{ windowTop: 0.5 }, '"windowTop" must be an integer'],
+    [{ windowRight: Number.NaN }, '"windowRight" must be an integer'],
+  ])('rejects the window state %j', (state, message) => {
+    expect(() => toOPML({ ...state, outlines: [] })).toThrow(message)
+  })
+
+  it('emits customAttributes, escaped, on nested outlines too', () => {
+    const customAttributes = {
+      'my:label': '"a" & <b>',
+      'my:count': 0,
+      'my:hidden': false,
+      'my:unset': undefined,
+      plain: 'x',
+      'xml:lang': 'en',
+    }
+    const out = toOPML({
+      customNamespaces: { 'xmlns:my': 'https://example.com/ns' },
+      outlines: [{ text: 'a', children: [{ text: 'b', customAttributes }] }],
+    })
+    expect(out).toContain('<opml version="2.0" xmlns:my="https://example.com/ns">')
+    expect(out).toContain(
+      '<outline text="b" my:label="&quot;a&quot; &amp; &lt;b&gt;" my:count="0" my:hidden="false" plain="x" xml:lang="en"/>',
+    )
+    expect(() => new SaxesParser({ xmlns: true }).write(out).close()).not.toThrow()
+  })
+
+  it.each([
+    ['a b', 'invalid XML attribute name'],
+    ['a="1" b', 'invalid XML attribute name'],
+    ['my:x', '"my:x" needs "xmlns:my" in "customNamespaces"'],
+    ['xmlns:my', "can't declare a namespace"],
+    ['xmlns', "can't declare a namespace"],
+    ['text', '"text" has its own field'],
+    // Unset on the outline, but still a field.
+    ['htmlUrl', '"htmlUrl" has its own field'],
+  ])('rejects the custom attribute name %j', (name, message) => {
+    const child = { text: 'b', customAttributes: { [name]: 'x' } }
+    const call = () => toOPML({ outlines: [{ text: 'a', children: [child] }] })
+    expect(call).toThrow(TypeError)
+    expect(call).toThrow(message)
+  })
+
+  it('names the outline of a rejected custom attribute', () => {
+    const child = { text: 'b', customAttributes: { text: 'x' } }
+    expect(() => toOPML({ outlines: [{ text: 'a', children: [child] }] })).toThrow(
+      'outlines[0].children[0].customAttributes',
+    )
+  })
+
+  it('rejects an invalid customNamespaces key', () => {
+    expect(() => toOPML({ customNamespaces: { my: 'urn:x' }, outlines: [] })).toThrow(
+      'invalid customNamespaces key',
+    )
+    expect(() => toOPML({ customNamespaces: { xmlns: 'urn:x' }, outlines: [] })).toThrow(
+      'can only declare prefixes',
     )
   })
 

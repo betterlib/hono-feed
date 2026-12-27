@@ -4,6 +4,11 @@ export default defineConfig({
   locales: { default: "en", list: ["en", "ja"] },
   sources: [
     { glob: "base/README.base.md", strategy: "inline" },
+    {
+      glob: "base/examples/README.base.md",
+      strategy: "inline",
+      naming: { template: "examples/{base}.{locale}.{ext}" },
+    },
     { glob: "base/CONTRIBUTING.base.md", strategy: "inline" },
     { glob: "base/HONOFEED_DEP.base.md", strategy: "inline" },
     { glob: "base/SECURITY.base.md", strategy: "inline" },
