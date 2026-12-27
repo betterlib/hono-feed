@@ -816,6 +816,7 @@ Beyond `guid` / `locked` / `funding` / `transcript` / `chapters`, these [Podcast
 | `podcast:images` (deprecated) | `images: { srcset }` | same |
 | `podcast:socialInteract` | `socialInteract: [{ protocol, uri?, accountId?, accountUrl?, priority? }]` | same |
 | `podcast:chat` | `chat: { server, protocol, accountId?, space? }` | same |
+| `podcast:value` | `value: { type, method, suggested?, valueRecipient: [{ name?, type, address, split, fee?, customKey?, customValue? }], valueTimeSplit? }` | same |
 | `podcast:txt` | `txt: [{ value, purpose? }]` | same |
 | `podcast:medium` | `medium: 'podcast' \| 'music' \| 'video' \| …` | — |
 | `podcast:podping` | `usesPodping: boolean` | — |
@@ -847,7 +848,40 @@ feed.addItem({
 })
 ```
 
-URLs (`img`, `href`, the license `url`, `uri`, `accountUrl`, the trailer `url`, `feedUrl`) are resolved against `baseUrl`. `location` and `podcastImage` take one entry or an array. A `location` with `rel: 'subject'` is what the content is about, and one with `rel: 'creator'` is where it was made. `podcastImage` is separate from `image`, which is `itunes:image`. `podcastBlock` is likewise separate from `block`, which is `itunes:block`. It can name one platform per entry with an `id` from the [service slug list](https://github.com/Podcastindex-org/podcast-namespace/blob/main/serviceslugs.txt): `[{ blocked: true }, { blocked: false, id: 'google' }]` blocks every platform except Google. The namespace deprecated `podcast:images` in favor of `podcast:image`, so setting `images` still emits the element but logs a [`HONOFEED_DEP0004`](HONOFEED_DEP.md) warning. `podcastSeason` and `podcastEpisode` are separate from the iTunes `season` and `episode` because the Podcasting 2.0 versions can carry a name or display label and a fractional number. RSS emits one `enclosure` per item; use `alternateEnclosure` to offer other versions of it, such as a video or a lower bitrate. Each version lists one or more `source` entries for the same file, and a scheme such as `ipfs:` in `uri` is kept. `integrity` is `{ type: 'sri' | 'pgp-signature', value }`. `podroll` recommends other podcasts, `publisher` points to the publisher's feed, and `remoteItem` holds the entries of a list feed, whose `medium` ends in `L` (such as `musicL`) or is `mixed`. `podcast:value` (Value4Value) and `podcast:liveItem` are not modeled; use `customXml` if you need them.
+URLs (`img`, `href`, the license `url`, `uri`, `accountUrl`, the trailer `url`, `feedUrl`) are resolved against `baseUrl`. `location` and `podcastImage` take one entry or an array. A `location` with `rel: 'subject'` is what the content is about, and one with `rel: 'creator'` is where it was made. `podcastImage` is separate from `image`, which is `itunes:image`. `podcastBlock` is likewise separate from `block`, which is `itunes:block`. It can name one platform per entry with an `id` from the [service slug list](https://github.com/Podcastindex-org/podcast-namespace/blob/main/serviceslugs.txt): `[{ blocked: true }, { blocked: false, id: 'google' }]` blocks every platform except Google. The namespace deprecated `podcast:images` in favor of `podcast:image`, so setting `images` still emits the element but logs a [`HONOFEED_DEP0004`](HONOFEED_DEP.md) warning. `podcastSeason` and `podcastEpisode` are separate from the iTunes `season` and `episode` because the Podcasting 2.0 versions can carry a name or display label and a fractional number. RSS emits one `enclosure` per item; use `alternateEnclosure` to offer other versions of it, such as a video or a lower bitrate. Each version lists one or more `source` entries for the same file, and a scheme such as `ipfs:` in `uri` is kept. `integrity` is `{ type: 'sri' | 'pgp-signature', value }`. `podroll` recommends other podcasts, `publisher` points to the publisher's feed, and `remoteItem` holds the entries of a list feed, whose `medium` ends in `L` (such as `musicL`) or is `mixed`. `podcast:liveItem` is not modeled; use `customXml` if you need it.
+
+#### Payments (Value4Value)
+
+`podcast:value` tells apps where listeners can send payments. A `value` on an episode replaces the one of the feed, and both take one entry or an array:
+
+```ts
+feed.addItem({
+  title: 'Songs of the week',
+  link: 'https://example.com/songs',
+  podcast: {
+    value: {
+      type: 'lightning',
+      method: 'lnaddress',
+      suggested: '0.00000005000', // BTC per payment, as a string
+      valueRecipient: [
+        { name: 'Alice', type: 'lnaddress', address: 'alice@example.com', split: 95 },
+        { name: 'Hosting', type: 'lnaddress', address: 'host@example.com', split: 5, fee: true },
+      ],
+      // From 1:00 to 4:57, 90% goes to the musician whose song is playing.
+      valueTimeSplit: [
+        {
+          startTime: 60,
+          duration: 237,
+          remotePercentage: 90,
+          remoteItem: { feedGuid: 'a94f5cc9-8c58-55fc-91fe-a324087a655b', itemGuid: 'song-1', medium: 'music' },
+        },
+      ],
+    },
+  },
+})
+```
+
+`split` is a number of shares, not a percentage, and must be an integer. `suggested` is a string because JavaScript writes a number this small as `5e-8`. An entry of `valueTimeSplit` has either a `remoteItem` or its own `valueRecipient` list. hono-feed checks the shape of these fields, but not whether an address exists.
 
 ## Feed discovery
 
@@ -875,6 +909,7 @@ For an HTML `<head>`:
 | `podcast:images` (非推奨) | `images: { srcset }` | 同じ |
 | `podcast:socialInteract` | `socialInteract: [{ protocol, uri?, accountId?, accountUrl?, priority? }]` | 同じ |
 | `podcast:chat` | `chat: { server, protocol, accountId?, space? }` | 同じ |
+| `podcast:value` | `value: { type, method, suggested?, valueRecipient: [{ name?, type, address, split, fee?, customKey?, customValue? }], valueTimeSplit? }` | 同じ |
 | `podcast:txt` | `txt: [{ value, purpose? }]` | 同じ |
 | `podcast:medium` | `medium: 'podcast' \| 'music' \| 'video' \| …` | なし |
 | `podcast:podping` | `usesPodping: boolean` | なし |
@@ -906,7 +941,40 @@ feed.addItem({
 })
 ```
 
-URL (`img`、`href`、ライセンスの `url`、`uri`、`accountUrl`、トレーラーの `url`、`feedUrl`)は `baseUrl` を基準に絶対 URL になります。`location` と `podcastImage` には、1 つだけ、または配列で渡します。`location` の `rel` は、内容が扱っている場所なら `'subject'`、制作した場所なら `'creator'` です。`podcastImage` は、`itunes:image` を表す `image` とは別のフィールドです。`podcastBlock` も、`itunes:block` を表す `block` とは別のフィールドです。`id` に[サービスの一覧](https://github.com/Podcastindex-org/podcast-namespace/blob/main/serviceslugs.txt)の値を指定すると、サービスごとに設定できます。たとえば `[{ blocked: true }, { blocked: false, id: 'google' }]` は、Google 以外のすべてのサービスでの公開を拒否します。`podcast:images` は Podcasting 2.0 の仕様で非推奨になり、`podcast:image` に置き換えられました。`images` を指定しても要素は引き続き出力しますが、[`HONOFEED_DEP0004`](HONOFEED_DEP.ja.md) の警告を出します。`podcastSeason` と `podcastEpisode` を iTunes の `season` と `episode` から分けているのは、Podcasting 2.0 の要素には名前や表示用のラベルと、小数の番号を指定できるためです。RSS が出力する `enclosure` は記事ごとに 1 つなので、動画や低ビットレート版などの別バージョンは `alternateEnclosure` に指定してください。バージョンごとに、同じファイルの入手先を `source` に 1 つ以上並べます。`uri` では `ipfs:` などのスキームもそのまま使えます。`integrity` は `{ type: 'sri' | 'pgp-signature', value }` です。`podroll` にはおすすめのポッドキャスト、`publisher` には配信元のフィードを指定します。`remoteItem` には、ほかのフィードや記事を集めたリスト用フィードの項目を並べます。リスト用フィードの `medium` は、`musicL` のように `L` で終わる値か `mixed` です。`podcast:value` (Value4Value)と `podcast:liveItem` は扱いません。必要なら `customXml` を使ってください。
+URL (`img`、`href`、ライセンスの `url`、`uri`、`accountUrl`、トレーラーの `url`、`feedUrl`)は `baseUrl` を基準に絶対 URL になります。`location` と `podcastImage` には、1 つだけ、または配列で渡します。`location` の `rel` は、内容が扱っている場所なら `'subject'`、制作した場所なら `'creator'` です。`podcastImage` は、`itunes:image` を表す `image` とは別のフィールドです。`podcastBlock` も、`itunes:block` を表す `block` とは別のフィールドです。`id` に[サービスの一覧](https://github.com/Podcastindex-org/podcast-namespace/blob/main/serviceslugs.txt)の値を指定すると、サービスごとに設定できます。たとえば `[{ blocked: true }, { blocked: false, id: 'google' }]` は、Google 以外のすべてのサービスでの公開を拒否します。`podcast:images` は Podcasting 2.0 の仕様で非推奨になり、`podcast:image` に置き換えられました。`images` を指定しても要素は引き続き出力しますが、[`HONOFEED_DEP0004`](HONOFEED_DEP.ja.md) の警告を出します。`podcastSeason` と `podcastEpisode` を iTunes の `season` と `episode` から分けているのは、Podcasting 2.0 の要素には名前や表示用のラベルと、小数の番号を指定できるためです。RSS が出力する `enclosure` は記事ごとに 1 つなので、動画や低ビットレート版などの別バージョンは `alternateEnclosure` に指定してください。バージョンごとに、同じファイルの入手先を `source` に 1 つ以上並べます。`uri` では `ipfs:` などのスキームもそのまま使えます。`integrity` は `{ type: 'sri' | 'pgp-signature', value }` です。`podroll` にはおすすめのポッドキャスト、`publisher` には配信元のフィードを指定します。`remoteItem` には、ほかのフィードや記事を集めたリスト用フィードの項目を並べます。リスト用フィードの `medium` は、`musicL` のように `L` で終わる値か `mixed` です。`podcast:liveItem` は扱いません。必要なら `customXml` を使ってください。
+
+#### 支払い (Value4Value)
+
+`podcast:value` は、リスナーからの支払いの送り先をアプリに伝えます。エピソードの `value` は、フィードの `value` の代わりに使われます。どちらにも、1 つだけ、または配列で渡します。
+
+```ts
+feed.addItem({
+  title: 'Songs of the week',
+  link: 'https://example.com/songs',
+  podcast: {
+    value: {
+      type: 'lightning',
+      method: 'lnaddress',
+      suggested: '0.00000005000', // 1 回の支払い額 (BTC)。文字列で書く
+      valueRecipient: [
+        { name: 'Alice', type: 'lnaddress', address: 'alice@example.com', split: 95 },
+        { name: 'Hosting', type: 'lnaddress', address: 'host@example.com', split: 5, fee: true },
+      ],
+      // 1:00 から 4:57 までは、流れている曲の作者に 90% を送る
+      valueTimeSplit: [
+        {
+          startTime: 60,
+          duration: 237,
+          remotePercentage: 90,
+          remoteItem: { feedGuid: 'a94f5cc9-8c58-55fc-91fe-a324087a655b', itemGuid: 'song-1', medium: 'music' },
+        },
+      ],
+    },
+  },
+})
+```
+
+`split` は割合 (%) ではなく持ち分の数で、整数で指定します。`suggested` を文字列にしているのは、これほど小さい数値を JavaScript が `5e-8` と書き出すためです。`valueTimeSplit` の各項目には、`remoteItem` か専用の `valueRecipient` のどちらか一方を指定します。hono-feed はこれらのフィールドの形式を検査しますが、送り先が実在するかは確かめません。
 
 ## フィードの発見
 

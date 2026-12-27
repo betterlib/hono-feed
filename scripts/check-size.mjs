@@ -10,9 +10,9 @@ const LIMITS = {
   './middleware': 54_000,
   './renderer': 54_000,
   './discovery': 3_500,
-  './rss': 32_500,
-  './atom': 23_000,
-  './json': 16_500,
+  './rss': 34_500,
+  './atom': 24_000,
+  './json': 17_000,
 }
 
 const root = new URL('../', import.meta.url)

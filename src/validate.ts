@@ -11,6 +11,8 @@ import type {
   PodcastPerson,
   PodcastSocialInteract,
   PodcastTxt,
+  PodcastValue,
+  PodcastValueRecipient,
 } from './types'
 import { assertValidDate } from './utils/date'
 import { toFeedInput } from './utils/feed-input'
@@ -299,6 +301,7 @@ function assertRequiredSharedFields(
     txt?: PodcastTxt[]
     images?: { srcset: string }
     chat?: PodcastChat
+    value?: PodcastValue | PodcastValue[]
   },
   label: string,
 ): void {
@@ -315,6 +318,9 @@ function assertRequiredSharedFields(
   })
   if (podcast.chat) assertRequiredFields(podcast.chat, ['server', 'protocol'], `${label}.chat`)
   if (podcast.images) assertRequiredFields(podcast.images, ['srcset'], `${label}.images`)
+  toList(podcast.value).forEach((value, j) => {
+    assertValidPodcastValue(value, `${label}.value${Array.isArray(podcast.value) ? `[${j}]` : ''}`)
+  })
 }
 
 // The types already require these, but data from a CMS or plain JavaScript can leave them out or empty.
@@ -357,6 +363,59 @@ function assertValidAlternateEnclosures(
     // Encoders report averages such as 160707.74.
     assertNonNegativeFinite(alternate.bitrate, `${label}[${j}].bitrate`)
     assertNonNegativeInteger(alternate.height, `${label}[${j}].height`)
+  })
+}
+
+const DECIMAL_AMOUNT = /^\d+(?:\.\d+)?$/
+
+function assertValidPodcastValue(value: PodcastValue, label: string): void {
+  assertRequiredFields(value, ['type', 'method'], label)
+  if (
+    value.suggested !== undefined &&
+    (typeof value.suggested !== 'string' || !DECIMAL_AMOUNT.test(value.suggested))
+  ) {
+    throw new TypeError(
+      `hono-feed: ${label}.suggested must be a decimal string, such as "0.00000005000"`,
+    )
+  }
+  assertValidValueRecipients(value.valueRecipient, `${label}.valueRecipient`)
+  value.valueTimeSplit?.forEach((split, j) => {
+    const where = `${label}.valueTimeSplit[${j}]`
+    for (const field of ['startTime', 'duration'] as const) {
+      if (split[field] === undefined) {
+        throw new TypeError(`hono-feed: ${where}.${field} is required`)
+      }
+      assertNonNegativeFinite(split[field], `${where}.${field}`)
+    }
+    if (Boolean(split.remoteItem) === Boolean(split.valueRecipient)) {
+      throw new TypeError(
+        `hono-feed: ${where} requires either "valueRecipient" or "remoteItem", not both`,
+      )
+    }
+    if (split.remoteItem) {
+      assertRequiredFields(split.remoteItem, ['feedGuid'], `${where}.remoteItem`)
+    } else {
+      assertValidValueRecipients(split.valueRecipient, `${where}.valueRecipient`)
+    }
+    assertNonNegativeFinite(split.remoteStartTime, `${where}.remoteStartTime`)
+    assertNonNegativeFinite(split.remotePercentage, `${where}.remotePercentage`)
+    if (split.remotePercentage !== undefined && split.remotePercentage > 100) {
+      throw new TypeError(`hono-feed: ${where}.remotePercentage must be at most 100`)
+    }
+  })
+}
+
+function assertValidValueRecipients(
+  recipients: PodcastValueRecipient[] | undefined,
+  label: string,
+): void {
+  if (!recipients?.length) throw new TypeError(`hono-feed: ${label} requires at least one entry`)
+  recipients.forEach((recipient, j) => {
+    assertRequiredFields(recipient, ['type', 'address'], `${label}[${j}]`)
+    if (recipient.split === undefined) {
+      throw new TypeError(`hono-feed: ${label}[${j}].split is required`)
+    }
+    assertNonNegativeInteger(recipient.split, `${label}[${j}].split`)
   })
 }
 

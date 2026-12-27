@@ -15,6 +15,8 @@ import type {
   PodcastRemoteItem,
   PodcastSocialInteract,
   PodcastTxt,
+  PodcastValue,
+  PodcastValueRecipient,
 } from '../../types'
 import { rfc822, rfc3339 } from '../../utils/date'
 import { toList } from '../../utils/list'
@@ -61,6 +63,7 @@ function hasPodcastNsFeedFields(p: NonNullable<FeedOptions['podcast']>): boolean
     p.publisher !== undefined ||
     (p.socialInteract?.length ?? 0) > 0 ||
     p.chat !== undefined ||
+    toList(p.value).length > 0 ||
     (p.txt?.length ?? 0) > 0
   )
 }
@@ -90,6 +93,7 @@ function hasPodcastNsItemFields(p: ItemPodcast): boolean {
     p.images !== undefined ||
     (p.socialInteract?.length ?? 0) > 0 ||
     p.chat !== undefined ||
+    toList(p.value).length > 0 ||
     p.podcastSeason !== undefined ||
     p.podcastEpisode !== undefined ||
     (p.soundbite?.length ?? 0) > 0 ||
@@ -108,6 +112,7 @@ function sharedPodcastNodes(
     images?: PodcastImages
     socialInteract?: PodcastSocialInteract[]
     chat?: PodcastChat
+    value?: PodcastValue | PodcastValue[]
     txt?: PodcastTxt[]
   },
   base: string | undefined,
@@ -164,6 +169,7 @@ function sharedPodcastNodes(
     const { server, protocol, accountId, space } = p.chat
     nodes.push(el('podcast:chat', { server, protocol, accountId, space }))
   }
+  for (const value of toList(p.value)) nodes.push(valueNode(value, base))
   for (const entry of p.txt ?? []) {
     nodes.push(el('podcast:txt', { purpose: entry.purpose }, entry.value))
   }
@@ -317,6 +323,33 @@ function remoteItemNode(item: PodcastRemoteItem, base: string | undefined): Node
     medium: item.medium,
     title: item.title,
   })
+}
+
+function valueNode(value: PodcastValue, base: string | undefined): Node {
+  const { type, method, suggested, valueRecipient, valueTimeSplit = [] } = value
+  const timeSplits = valueTimeSplit.map((split) =>
+    el(
+      'podcast:valueTimeSplit',
+      {
+        startTime: split.startTime,
+        duration: split.duration,
+        remoteStartTime: split.remoteStartTime,
+        remotePercentage: split.remotePercentage,
+      },
+      split.remoteItem
+        ? remoteItemNode(split.remoteItem, base)
+        : split.valueRecipient.map(valueRecipientNode),
+    ),
+  )
+  return el('podcast:value', { type, method, suggested }, [
+    ...valueRecipient.map(valueRecipientNode),
+    ...timeSplits,
+  ])
+}
+
+function valueRecipientNode(recipient: PodcastValueRecipient): Node {
+  const { name, type, address, split, fee, customKey, customValue } = recipient
+  return el('podcast:valueRecipient', { name, type, address, customKey, customValue, split, fee })
 }
 
 /**
