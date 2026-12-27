@@ -227,11 +227,15 @@ return serveFeed(c, { options: { title: 'Example Blog', updated: new Date() }, i
 ```
 
 :::kiritan{locale=en}
+For complete apps that you can run, see the [examples](examples/README.md): content negotiation, a podcast, feed discovery with OPML, and WebSub.
+
 ## Choosing the format
 
 By default the format is negotiated. To pin an endpoint to one format, as with the classic `/rss.xml`, `/atom.xml` and `/feed.json`, set `format`:
 :::
 :::kiritan{locale=ja}
+そのまま実行できるアプリは[サンプル](examples/README.ja.md)にあります。フォーマットの自動選択、ポッドキャスト、フィードの発見と OPML、WebSub の 4 つです。
+
 ## フォーマットの選び方
 
 既定では、フォーマットはネゴシエーションで決まります。`/rss.xml`、`/atom.xml`、`/feed.json` のように、エンドポイントごとにフォーマットを固定したい場合は `format` を指定します。

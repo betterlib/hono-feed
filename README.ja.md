@@ -156,6 +156,8 @@ export default app
 return serveFeed(c, { options: { title: 'Example Blog', updated: new Date() }, items: [] })
 ```
 
+そのまま実行できるアプリは[サンプル](examples/README.ja.md)にあります。フォーマットの自動選択、ポッドキャスト、フィードの発見と OPML、WebSub の 4 つです。
+
 ## フォーマットの選び方
 
 既定では、フォーマットはネゴシエーションで決まります。`/rss.xml`、`/atom.xml`、`/feed.json` のように、エンドポイントごとにフォーマットを固定したい場合は `format` を指定します。

@@ -156,6 +156,8 @@ To pass plain data instead of using the builder, give `serveFeed` an object:
 return serveFeed(c, { options: { title: 'Example Blog', updated: new Date() }, items: [] })
 ```
 
+For complete apps that you can run, see the [examples](examples/README.md): content negotiation, a podcast, feed discovery with OPML, and WebSub.
+
 ## Choosing the format
 
 By default the format is negotiated. To pin an endpoint to one format, as with the classic `/rss.xml`, `/atom.xml` and `/feed.json`, set `format`:
