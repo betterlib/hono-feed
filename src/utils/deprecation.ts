@@ -13,7 +13,12 @@ function getProcess(): ProcessLike | undefined {
 function suppressedGlobally(): boolean {
   const proc = getProcess()
   if (proc?.noDeprecation) return true // node --no-deprecation
-  return Boolean(proc?.env?.HONO_FEED_NO_DEPRECATION)
+  try {
+    return Boolean(proc?.env?.HONO_FEED_NO_DEPRECATION)
+  } catch {
+    // Deno throws when it runs without --allow-env. A warning must not break the feed, so this counts as unset.
+    return false
+  }
 }
 
 /**

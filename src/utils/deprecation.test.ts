@@ -41,6 +41,25 @@ describe('warnDeprecated', () => {
     spy.mockRestore()
   })
 
+  it('still warns when the environment may not be read (Deno without --allow-env)', () => {
+    const emitWarning = vi.fn()
+    const env = new Proxy(
+      {},
+      {
+        get() {
+          throw new Error('Requires env access')
+        },
+      },
+    )
+    vi.stubGlobal('process', { emitWarning, env })
+    try {
+      warnDeprecated('test:envDenied', 'x', 'HONOFEED_TEST5')
+    } finally {
+      vi.unstubAllGlobals()
+    }
+    expect(emitWarning).toHaveBeenCalledTimes(1)
+  })
+
   it('falls back to console.warn when process.emitWarning is unavailable (edge runtimes)', () => {
     const original = proc.emitWarning
     // @ts-expect-error simulating an edge runtime without process.emitWarning

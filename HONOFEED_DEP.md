@@ -4,7 +4,7 @@
 
 `hono-feed` logs a one-time, coded `DeprecationWarning` when you opt into a version or option it still supports but no longer recommends. Each code is stable across releases, fires at most once per process (per code), and is emitted through `process.emitWarning` on Node or `console.warn` on edge runtimes (see `src/utils/deprecation.ts`).
 
-To silence any of them: pass `suppressDeprecationWarnings: true`, set the `HONO_FEED_NO_DEPRECATION` env var, or run Node with `--no-deprecation`.
+To silence any of them: pass `suppressDeprecationWarnings: true`, set the `HONO_FEED_NO_DEPRECATION` env var, or run Node with `--no-deprecation`. Deno reads the env var only with `--allow-env`.
 
 | Code | Triggered by | Message | Prefer instead |
 | --- | --- | --- | --- |

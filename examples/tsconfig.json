@@ -1,0 +1,10 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "paths": {
+      "hono-feed": ["../src/index.ts"],
+      "hono-feed/*": ["../src/*/index.ts"]
+    }
+  },
+  "include": ["."]
+}

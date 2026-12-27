@@ -22,7 +22,8 @@ pnpm install --frozen-lockfile
 | `pnpm test` | vitest でテストを 1 回実行する (`pnpm test:watch` で実行し続ける) |
 | `pnpm test:coverage` | カバレッジレポート付きでテストを実行する (終了時に HTML レポートのパスを表示する) |
 | `pnpm test:mutation` | `origin/main` から変えた行を少しずつ書き換え、どのテストも気づかない書き換えを一覧にする (Node.js 24 以上が必要) |
-| `pnpm typecheck` | `tsc --noEmit` で型チェックする |
+| `pnpm typecheck` | `src/` と `examples/` を `tsc --noEmit` で型チェックする |
+| `pnpm example <name>` | ビルドしてから[サンプル](examples/README.ja.md)を 1 つ起動する |
 | `pnpm check` | リント、フォーマット、import の整理を行い、修正を書き込む (Biome)。続けて型チェックもする |
 | `pnpm run ci` | 書き込みなしで同じ Biome の検査を行う。CI が実行するもの |
 | `pnpm build:docs` | `base/*.base.md` から多言語のドキュメントを再生成する (Kiritan) |
