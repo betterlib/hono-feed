@@ -4,7 +4,7 @@
 
 `hono-feed` は、まだサポートしているものの推奨はしなくなったバージョンやオプションを使うと、コード付きの `DeprecationWarning` を一度だけ出力します。各コードはリリースをまたいで変わらず、プロセス内でコードごとに最大 1 回だけ出力されます。出力には、Node では `process.emitWarning`、エッジランタイムでは `console.warn` を使います (`src/utils/deprecation.ts` を参照)。
 
-警告を止めるには、`suppressDeprecationWarnings: true` を指定するか、環境変数 `HONO_FEED_NO_DEPRECATION` を設定するか、Node を `--no-deprecation` で起動します。
+警告を止めるには、`suppressDeprecationWarnings: true` を指定するか、環境変数 `HONO_FEED_NO_DEPRECATION` を設定するか、Node を `--no-deprecation` で起動します。Deno で環境変数を使うには `--allow-env` が必要です。
 
 | コード | 発生条件 | メッセージ | 代わりに使うもの |
 | --- | --- | --- | --- |
