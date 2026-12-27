@@ -4,6 +4,9 @@ import type {
   FeedInput,
   FeedItem,
   FeedLink,
+  ItemMedia,
+  MediaContent,
+  MediaMetadata,
   PodcastAlternateEnclosure,
   PodcastChat,
   PodcastImage,
@@ -140,28 +143,7 @@ function assertValidItem(item: FeedItem, label: string): void {
   if (item.title !== undefined && typeof item.title !== 'string') {
     throw new TypeError(`hono-feed: ${label} "title" must be a string`)
   }
-  item.media?.thumbnails?.forEach((thumb, j) => {
-    if (!thumb.url) {
-      throw new TypeError(`hono-feed: ${label} media requires a "url" on every entry`)
-    }
-    assertNonNegativeInteger(thumb.width, `${label}.media.thumbnails[${j}].width`)
-    assertNonNegativeInteger(thumb.height, `${label}.media.thumbnails[${j}].height`)
-  })
-  item.media?.contents?.forEach((content, j) => {
-    if (!content.url) {
-      throw new TypeError(`hono-feed: ${label} media requires a "url" on every entry`)
-    }
-    assertNonNegativeInteger(content.width, `${label}.media.contents[${j}].width`)
-    assertNonNegativeInteger(content.height, `${label}.media.contents[${j}].height`)
-    // Media RSS only defines it as a number of seconds, so fractions are fine.
-    assertNonNegativeFinite(content.duration, `${label}.media.contents[${j}].duration`)
-    assertNonNegativeInteger(content.fileSize, `${label}.media.contents[${j}].fileSize`)
-    assertNonNegativeInteger(content.channels, `${label}.media.contents[${j}].channels`)
-    // Rates such as 29.97 frames per second or 44.1 kHz are fractional.
-    for (const field of ['bitrate', 'framerate', 'samplingrate'] as const) {
-      assertNonNegativeFinite(content[field], `${label}.media.contents[${j}].${field}`)
-    }
-  })
+  if (item.media) assertValidMedia(item.media, label)
   toList(item.enclosure).forEach((enclosure, j) => {
     if (!enclosure.url) {
       throw new TypeError(`hono-feed: ${label} "enclosure" requires a "url" on every entry`)
@@ -314,6 +296,88 @@ function assertTitleOrDescription(item: FeedItem, label: string): void {
   throw new TypeError(
     `hono-feed: RSS ${label} requires "title" or "description" ("content" is not enough)`,
   )
+}
+
+function assertValidMedia(media: ItemMedia, itemLabel: string): void {
+  const label = `${itemLabel}.media`
+  assertValidMediaMetadata(media, itemLabel, label)
+  assertValidMediaContents(media.contents, itemLabel, `${label}.contents`)
+  media.groups?.forEach((group, j) => {
+    const where = `${label}.groups[${j}]`
+    if (!group.contents?.length) {
+      throw new TypeError(`hono-feed: ${where}.contents requires at least one entry`)
+    }
+    if (group.contents.filter((content) => content.isDefault).length > 1) {
+      throw new TypeError(`hono-feed: ${where}.contents can have only one "isDefault" entry`)
+    }
+    assertValidMediaMetadata(group, itemLabel, where)
+    assertValidMediaContents(group.contents, itemLabel, `${where}.contents`)
+  })
+}
+
+function assertValidMediaContents(
+  contents: MediaContent[] | undefined,
+  itemLabel: string,
+  label: string,
+): void {
+  contents?.forEach((content, j) => {
+    const where = `${label}[${j}]`
+    assertMediaUrl(content, itemLabel)
+    assertNonNegativeInteger(content.width, `${where}.width`)
+    assertNonNegativeInteger(content.height, `${where}.height`)
+    // Media RSS only defines it as a number of seconds, so fractions are fine.
+    assertNonNegativeFinite(content.duration, `${where}.duration`)
+    assertNonNegativeInteger(content.fileSize, `${where}.fileSize`)
+    assertNonNegativeInteger(content.channels, `${where}.channels`)
+    // Rates such as 29.97 frames per second or 44.1 kHz are fractional.
+    for (const field of ['bitrate', 'framerate', 'samplingrate'] as const) {
+      assertNonNegativeFinite(content[field], `${where}.${field}`)
+    }
+    assertValidMediaMetadata(content, itemLabel, where)
+  })
+}
+
+function assertValidMediaMetadata(media: MediaMetadata, itemLabel: string, label: string): void {
+  media.thumbnails?.forEach((thumb, j) => {
+    assertMediaUrl(thumb, itemLabel)
+    assertNonNegativeInteger(thumb.width, `${label}.thumbnails[${j}].width`)
+    assertNonNegativeInteger(thumb.height, `${label}.thumbnails[${j}].height`)
+  })
+  if (media.player) {
+    assertRequiredFields(media.player, ['url'], `${label}.player`)
+    assertNonNegativeInteger(media.player.width, `${label}.player.width`)
+    assertNonNegativeInteger(media.player.height, `${label}.player.height`)
+  }
+  for (const field of ['title', 'description'] as const) {
+    const text = media[field]
+    if (typeof text === 'object') assertRequiredFields(text, ['value'], `${label}.${field}`)
+  }
+  media.credits?.forEach((credit, j) => {
+    assertRequiredFields(credit, ['name'], `${label}.credits[${j}]`)
+  })
+  for (const field of ['categories', 'ratings', 'hashes'] as const) {
+    media[field]?.forEach((entry, j) => {
+      assertRequiredFields(entry, ['value'], `${label}.${field}[${j}]`)
+    })
+  }
+  const algorithms = media.hashes?.map((hash) => hash.algo ?? 'md5') ?? []
+  if (new Set(algorithms).size < algorithms.length) {
+    throw new TypeError(`hono-feed: ${label}.hashes can have only one entry per "algo"`)
+  }
+  media.restrictions?.forEach((restriction, j) => {
+    const where = `${label}.restrictions[${j}]`
+    assertRequiredFields(restriction, ['relationship'], where)
+    const { type, value } = restriction
+    if (!type && value !== 'all' && value !== 'none') {
+      throw new TypeError(`hono-feed: ${where}.type is required unless "value" is "all" or "none"`)
+    }
+  })
+}
+
+function assertMediaUrl(entry: { url: string }, itemLabel: string): void {
+  if (!entry.url) {
+    throw new TypeError(`hono-feed: ${itemLabel} media requires a "url" on every entry`)
+  }
 }
 
 // A link needs a relation and a target, and a relation that has its own field would be emitted twice.

@@ -722,8 +722,97 @@ export interface MediaThumbnail {
   time?: string
 }
 
+/** Text of a `media:title` or `media:description`. A plain string means `type: 'plain'`. */
+export interface MediaText {
+  value: string
+  /** `'html'` when `value` is HTML markup. Readers assume `'plain'` when unset. */
+  type?: 'plain' | 'html'
+}
+
+/** `media:category` (Media RSS). */
+export interface MediaCategory {
+  /** The category, e.g. `'music/artist/album/song'`. */
+  value: string
+  /** URI of the categorization scheme. */
+  scheme?: string
+  /** Human-readable label. */
+  label?: string
+}
+
+/** `media:credit` (Media RSS) — a person, company or place that contributed to the media object. */
+export interface MediaCredit {
+  name: string
+  /** Role in lowercase, e.g. `'director'` or `'photographer'`. */
+  role?: string
+  /** URI of the role scheme. Readers assume `'urn:ebu'` when unset. */
+  scheme?: string
+}
+
+/** `media:rating` (Media RSS) — the audience the media object is meant for. */
+export interface MediaRating {
+  /** The rating, e.g. `'nonadult'`, or `'pg'` with `scheme: 'urn:mpaa'`. */
+  value: string
+  /** URI of the rating scheme. Readers assume `'urn:simple'` (`'adult'` or `'nonadult'`) when unset. */
+  scheme?: string
+}
+
+/**
+ * `media:restriction` (Media RSS) — where the media object may be shown. It is information for readers, not access control.
+ *
+ * @example
+ * // Only in Australia and the United States.
+ * { relationship: 'allow', type: 'country', value: 'au us' }
+ */
+export interface MediaRestriction {
+  relationship: 'allow' | 'deny'
+  /** What `value` lists. Required unless `value` is `'all'` or `'none'`. */
+  type?: 'country' | 'uri' | 'sharing'
+  /** Space-separated country codes or URIs, or `'all'` / `'none'`. Leave it out for `type: 'sharing'`. */
+  value?: string
+}
+
+/** `media:player` (Media RSS) — a web page that plays the media object. */
+export interface MediaPlayer {
+  url: string
+  /** Width of the window to open, in pixels. */
+  width?: number
+  /** Height of the window to open, in pixels. */
+  height?: number
+}
+
+/** `media:hash` (Media RSS) — checksum of the media file. */
+export interface MediaHash {
+  value: string
+  /** Readers assume `'md5'` when unset. Each algorithm can appear once. */
+  algo?: 'md5' | 'sha-1'
+}
+
+/** Media RSS elements that describe media objects. On an item they apply to all of its media, and a value on a group or a single `media:content` takes precedence there. */
+export interface MediaMetadata {
+  /** `media:title`. */
+  title?: string | MediaText
+  /** `media:description`. */
+  description?: string | MediaText
+  /** `media:keywords` — emitted as one comma-separated element. The spec suggests at most 10. */
+  keywords?: string[]
+  /** `media:thumbnail` — one element per entry. */
+  thumbnails?: MediaThumbnail[]
+  /** `media:category` — one element per entry. */
+  categories?: MediaCategory[]
+  /** `media:credit` — one element per entry. */
+  credits?: MediaCredit[]
+  /** `media:rating` — one element per entry. */
+  ratings?: MediaRating[]
+  /** `media:restriction` — one element per entry. */
+  restrictions?: MediaRestriction[]
+  /** `media:player`. */
+  player?: MediaPlayer
+  /** `media:hash` — one element per entry. */
+  hashes?: MediaHash[]
+}
+
 /** `media:content` (Media RSS) — a media object for an item, e.g. a video or a full-size image. */
-export interface MediaContent {
+export interface MediaContent extends MediaMetadata {
   url: string
   /** MIME type, e.g. `'video/mp4'`. */
   type?: string
@@ -750,12 +839,18 @@ export interface MediaContent {
   expression?: 'sample' | 'full' | 'nonstop'
 }
 
+/** `media:group` (Media RSS) — several versions of the same media object, such as one video in two resolutions. */
+export interface MediaGroup extends MediaMetadata {
+  /** `media:content` — at least one entry. At most one can have `isDefault: true`. */
+  contents: MediaContent[]
+}
+
 /** [Media RSS](https://www.rssboard.org/media-rss) elements for a single item (RSS 2.0 and Atom 1.0 only). */
-export interface ItemMedia {
-  /** `media:thumbnail` — one element per entry. */
-  thumbnails?: MediaThumbnail[]
-  /** `media:content` — one element per entry. */
+export interface ItemMedia extends MediaMetadata {
+  /** `media:content` — one element per entry. Put versions of the same media object in `groups` instead. */
   contents?: MediaContent[]
+  /** `media:group` — one element per entry. */
+  groups?: MediaGroup[]
 }
 
 /** The feed an item was republished from: RSS 2.0 `<source url>` and Atom 1.0 `<source>` (RFC 4287 §4.2.11). */
@@ -803,7 +898,7 @@ export interface FeedItem {
   comments?: string
   /** Number of comments on the item. RSS 2.0 `<slash:comments>` / Atom 1.0 `<thr:total>` (RFC 4685 §5); no JSON Feed mapping. The matching `xmlns` is declared automatically, only when an item sets it. */
   commentCount?: number
-  /** Media RSS thumbnails and content. `xmlns:media` is declared automatically, only when one is set. RSS 2.0 and Atom 1.0 only; no JSON Feed mapping (use `image`). */
+  /** Media RSS content, thumbnails and metadata. `xmlns:media` is declared automatically, only when one is set. RSS 2.0 and Atom 1.0 only; no JSON Feed mapping (use `image`). */
   media?: ItemMedia
   /** Additional links: Atom `<link>` / RSS 2.0 `<atom:link>`. No JSON Feed equivalent. */
   links?: FeedLink[]

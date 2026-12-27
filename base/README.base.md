@@ -1389,6 +1389,35 @@ URLs are resolved against `baseUrl` like every other URL field, and every entry 
 
 Set `itemImageAsThumbnail: true` in the feed options to also emit each item's `image` as a `<media:thumbnail>` in RSS 2.0 and Atom 1.0, so readers that only look at Media RSS still show a preview. An item that sets `media.thumbnails` keeps its own and gets no extra one. Without the option, `image` stays JSON Feed-only.
 
+To offer several versions of the same media object, put them in a group. `media` also takes metadata:
+
+```ts
+feed.addItem({
+  title: 'Trailer',
+  link: 'https://example.com/trailer',
+  media: {
+    groups: [
+      {
+        contents: [ // the same video in two resolutions
+          { url: '/trailer-1080.mp4', type: 'video/mp4', height: 1080, isDefault: true },
+          { url: '/trailer-480.mp4', type: 'video/mp4', height: 480 },
+        ],
+        thumbnails: [{ url: '/trailer.jpg' }],
+      },
+    ],
+    // applies to all media of the item
+    title: 'Official trailer',
+    keywords: ['space', 'documentary'],
+    credits: [{ name: 'Ann Lee', role: 'director' }],
+    ratings: [{ value: 'nonadult' }],
+    restrictions: [{ relationship: 'allow', type: 'country', value: 'au us' }],
+    player: { url: '/trailer', width: 1280, height: 720 },
+  },
+})
+```
+
+The metadata fields are `title`, `description`, `keywords`, `thumbnails`, `categories`, `credits`, `ratings`, `restrictions`, `player` and `hashes`. They work on `media`, on a group and on a single entry of `contents`, and readers prefer the innermost value. `title` and `description` are plain text; for HTML, pass `{ value, type: 'html' }`. `restrictions` only tells readers what you intend, and doesn't block access to a file. For other Media RSS elements, such as `media:community`, use `customXml`.
+
 ## Extra links
 
 `links` on `FeedOptions` and `FeedItem` adds links that no dedicated field covers: a related page, the original source (`via`), a license ([RFC 4946](https://www.rfc-editor.org/rfc/rfc4946)) or a version in another language. Each entry becomes a `<link>` in Atom 1.0 or an `<atom:link>` in RSS 2.0. JSON Feed has no equivalent, and the other versions ignore them.
@@ -1414,6 +1443,35 @@ Someone who opens a feed link in a browser gets raw XML or a download. With `sty
 URL は、ほかの URL フィールドと同様に `baseUrl` を基準に絶対 URL になります。どのエントリにも `url` が必要です。出力されるのは RSS 2.0 と Atom 1.0 だけで、JSON Feed には対応するものがありません (JSON Feed では記事の `image` を使ってください)。
 
 フィードのオプションで `itemImageAsThumbnail: true` を指定すると、各記事の `image` が RSS 2.0 と Atom 1.0 でも `<media:thumbnail>` として出力されます。Media RSS だけを見るリーダーでもプレビューが表示されます。`media.thumbnails` を設定した記事は、その指定を優先し、サムネイルを追加しません。指定しない場合、`image` は JSON Feed だけに出力されます。
+
+同じメディアの別バージョンを複数提供するときは、グループにまとめます。`media` にはメタデータも指定できます。
+
+```ts
+feed.addItem({
+  title: 'Trailer',
+  link: 'https://example.com/trailer',
+  media: {
+    groups: [
+      {
+        contents: [ // 同じ動画の解像度違い
+          { url: '/trailer-1080.mp4', type: 'video/mp4', height: 1080, isDefault: true },
+          { url: '/trailer-480.mp4', type: 'video/mp4', height: 480 },
+        ],
+        thumbnails: [{ url: '/trailer.jpg' }],
+      },
+    ],
+    // 記事のすべてのメディアに適用される
+    title: 'Official trailer',
+    keywords: ['space', 'documentary'],
+    credits: [{ name: 'Ann Lee', role: 'director' }],
+    ratings: [{ value: 'nonadult' }],
+    restrictions: [{ relationship: 'allow', type: 'country', value: 'au us' }],
+    player: { url: '/trailer', width: 1280, height: 720 },
+  },
+})
+```
+
+指定できるメタデータは `title`、`description`、`keywords`、`thumbnails`、`categories`、`credits`、`ratings`、`restrictions`、`player`、`hashes` です。`media` 全体、グループ、`contents` の各項目のどこにでも指定でき、リーダーは最も内側の値を優先します。`title` と `description` はプレーンテキストとして扱います。HTML を渡すときは `{ value, type: 'html' }` と書きます。`restrictions` は意図をリーダーに伝えるだけで、ファイルへのアクセスは制限しません。`media:community` など、ほかの Media RSS の要素には `customXml` を使ってください。
 
 ## 追加のリンク
 

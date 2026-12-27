@@ -860,6 +860,35 @@ URLs are resolved against `baseUrl` like every other URL field, and every entry 
 
 Set `itemImageAsThumbnail: true` in the feed options to also emit each item's `image` as a `<media:thumbnail>` in RSS 2.0 and Atom 1.0, so readers that only look at Media RSS still show a preview. An item that sets `media.thumbnails` keeps its own and gets no extra one. Without the option, `image` stays JSON Feed-only.
 
+To offer several versions of the same media object, put them in a group. `media` also takes metadata:
+
+```ts
+feed.addItem({
+  title: 'Trailer',
+  link: 'https://example.com/trailer',
+  media: {
+    groups: [
+      {
+        contents: [ // the same video in two resolutions
+          { url: '/trailer-1080.mp4', type: 'video/mp4', height: 1080, isDefault: true },
+          { url: '/trailer-480.mp4', type: 'video/mp4', height: 480 },
+        ],
+        thumbnails: [{ url: '/trailer.jpg' }],
+      },
+    ],
+    // applies to all media of the item
+    title: 'Official trailer',
+    keywords: ['space', 'documentary'],
+    credits: [{ name: 'Ann Lee', role: 'director' }],
+    ratings: [{ value: 'nonadult' }],
+    restrictions: [{ relationship: 'allow', type: 'country', value: 'au us' }],
+    player: { url: '/trailer', width: 1280, height: 720 },
+  },
+})
+```
+
+The metadata fields are `title`, `description`, `keywords`, `thumbnails`, `categories`, `credits`, `ratings`, `restrictions`, `player` and `hashes`. They work on `media`, on a group and on a single entry of `contents`, and readers prefer the innermost value. `title` and `description` are plain text; for HTML, pass `{ value, type: 'html' }`. `restrictions` only tells readers what you intend, and doesn't block access to a file. For other Media RSS elements, such as `media:community`, use `customXml`.
+
 ## Extra links
 
 `links` on `FeedOptions` and `FeedItem` adds links that no dedicated field covers: a related page, the original source (`via`), a license ([RFC 4946](https://www.rfc-editor.org/rfc/rfc4946)) or a version in another language. Each entry becomes a `<link>` in Atom 1.0 or an `<atom:link>` in RSS 2.0. JSON Feed has no equivalent, and the other versions ignore them.

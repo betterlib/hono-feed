@@ -6,13 +6,13 @@ import { build } from 'esbuild'
 // Minified bytes, without hono. "Bundle size" in CONTRIBUTING.md explains when to raise one.
 // Keep the limit of ./rss, ./atom and ./json below its size with another format added, about 2.2 kB more for the smallest one, or the check misses that mistake.
 const LIMITS = {
-  '.': 65_000,
-  './middleware': 54_000,
-  './renderer': 54_000,
+  '.': 66_000,
+  './middleware': 56_000,
+  './renderer': 56_000,
   './discovery': 3_500,
-  './rss': 35_500,
-  './atom': 24_500,
-  './json': 17_500,
+  './rss': 37_500,
+  './atom': 26_500,
+  './json': 18_500,
 }
 
 const root = new URL('../', import.meta.url)
