@@ -16,6 +16,8 @@ Serving a feed sounds simple, but the details bite: dates have to be in the exac
 
 > [!NOTE]
 > No runtime dependencies and only Web Standard APIs, so it runs wherever Hono runs: Cloudflare Workers, Deno, Bun and Node.js. `hono` is a peer dependency, and both v4 and v5 are supported (`^4 || ^5.0.0-0 || >=5`). hono-feed itself runs on Node.js 20 or later. Hono v5 is ESM-only and needs Node.js 22.12 or later, where `require()` can still load it. On Node.js 20, use Hono v4.
+>
+> The `>=5` part of the range also accepts Hono majors that don't exist yet, so that a new one doesn't block your install. It isn't a promise that they work. hono-feed uses only a small part of Hono's API, and a weekly CI run tests it with the newest releases and prereleases of Hono. If a new major breaks something, the fix comes in a new version of hono-feed.
 
 ## Why hono-feed?
 

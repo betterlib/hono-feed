@@ -17,6 +17,8 @@ Serving a feed sounds simple, but the details bite: dates have to be in the exac
 
 > [!NOTE]
 > No runtime dependencies and only Web Standard APIs, so it runs wherever Hono runs: Cloudflare Workers, Deno, Bun and Node.js. `hono` is a peer dependency, and both v4 and v5 are supported (`^4 || ^5.0.0-0 || >=5`). hono-feed itself runs on Node.js 20 or later. Hono v5 is ESM-only and needs Node.js 22.12 or later, where `require()` can still load it. On Node.js 20, use Hono v4.
+>   
+> The `>=5` part of the range also accepts Hono majors that don't exist yet, so that a new one doesn't block your install. It isn't a promise that they work. hono-feed uses only a small part of Hono's API, and a weekly CI run tests it with the newest releases and prereleases of Hono. If a new major breaks something, the fix comes in a new version of hono-feed.
 :::
 :::kiritan{locale=ja}
 > [Hono](https://hono.dev) で RSS、Atom、JSON Feed を仕様どおりに配信するためのライブラリです。
@@ -25,6 +27,8 @@ Serving a feed sounds simple, but the details bite: dates have to be in the exac
 
 > [!NOTE]
 > 実行時の依存はなく、Web 標準の API だけを使っています。そのため Cloudflare Workers、Deno、Bun、Node.js など、Hono が動く環境ならどこでも動きます。`hono` は peer dependency で、v4 と v5 に対応しています (`^4 || ^5.0.0-0 || >=5`)。hono-feed 自体は Node.js 20 以上で動きます。Hono v5 は ESM 専用で Node.js 22.12 以上が必要ですが、このバージョンの Node.js なら `require()` でも読み込めます。Node.js 20 では Hono v4 を使ってください。
+>   
+> 範囲の `>=5` には、まだリリースされていない Hono のメジャーバージョンも含まれます。新しいメジャーバージョンが出たときに、インストールできなくなるのを防ぐためです。動作を保証するものではありません。hono-feed が使う Hono の API はごく一部で、CI でも毎週、Hono の最新のリリースとプレリリースを使ってテストしています。新しいメジャーバージョンで問題が起きた場合は、hono-feed の新しいバージョンで修正します。
 :::
 
 :::kiritan{locale=en}
