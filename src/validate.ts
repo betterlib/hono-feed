@@ -2,11 +2,13 @@ import type { Feed } from './feed'
 import type {
   FeedFormat,
   FeedInput,
+  FeedItem,
   FeedLink,
   PodcastAlternateEnclosure,
   PodcastChat,
   PodcastImage,
   PodcastLicense,
+  PodcastLiveItem,
   PodcastLocation,
   PodcastPerson,
   PodcastSocialInteract,
@@ -20,6 +22,12 @@ import { RESERVED_LINK_RELS } from './utils/links'
 import { toList } from './utils/list'
 import { assertNonNegativeFinite, assertNonNegativeInteger } from './utils/number'
 import { hasIriScheme } from './utils/url'
+
+const LIVE_STATUSES: ReadonlySet<string> = new Set<PodcastLiveItem['status']>([
+  'pending',
+  'live',
+  'ended',
+])
 
 /**
  * Minimal validation after the format is decided. Invalid input throws `TypeError`.
@@ -107,91 +115,114 @@ export function assertValidFeedData(input: FeedInput): void {
     assertRequiredSharedFields(options.podcast, 'feed.podcast')
   }
 
-  items.forEach((item, i) => {
-    if (item.title !== undefined && typeof item.title !== 'string') {
-      throw new TypeError(`hono-feed: item[${i}] "title" must be a string`)
-    }
-    item.media?.thumbnails?.forEach((thumb, j) => {
-      if (!thumb.url) {
-        throw new TypeError(`hono-feed: item[${i}] media requires a "url" on every entry`)
-      }
-      assertNonNegativeInteger(thumb.width, `item[${i}].media.thumbnails[${j}].width`)
-      assertNonNegativeInteger(thumb.height, `item[${i}].media.thumbnails[${j}].height`)
-    })
-    item.media?.contents?.forEach((content, j) => {
-      if (!content.url) {
-        throw new TypeError(`hono-feed: item[${i}] media requires a "url" on every entry`)
-      }
-      assertNonNegativeInteger(content.width, `item[${i}].media.contents[${j}].width`)
-      assertNonNegativeInteger(content.height, `item[${i}].media.contents[${j}].height`)
-      // Media RSS only defines it as a number of seconds, so fractions are fine.
-      assertNonNegativeFinite(content.duration, `item[${i}].media.contents[${j}].duration`)
-      assertNonNegativeInteger(content.fileSize, `item[${i}].media.contents[${j}].fileSize`)
-      assertNonNegativeInteger(content.channels, `item[${i}].media.contents[${j}].channels`)
-      // Rates such as 29.97 frames per second or 44.1 kHz are fractional.
-      for (const field of ['bitrate', 'framerate', 'samplingrate'] as const) {
-        assertNonNegativeFinite(content[field], `item[${i}].media.contents[${j}].${field}`)
-      }
-    })
-    toList(item.enclosure).forEach((enclosure, j) => {
-      if (!enclosure.url) {
-        throw new TypeError(`hono-feed: item[${i}] "enclosure" requires a "url" on every entry`)
-      }
-      assertNonNegativeInteger(enclosure.length, `item[${i}].enclosure[${j}].length`)
-      // JSON Feed duration_in_seconds and itunes:duration fallback allow fractional seconds.
-      assertNonNegativeFinite(enclosure.duration, `item[${i}].enclosure[${j}].duration`)
-    })
-    if (item.podcast) {
-      // itunes:duration allows fractional seconds.
-      assertNonNegativeFinite(item.podcast.duration, `item[${i}].podcast.duration`)
-      assertNonNegativeInteger(item.podcast.episode, `item[${i}].podcast.episode`)
-      assertNonNegativeInteger(item.podcast.season, `item[${i}].podcast.season`)
-      for (const field of ['podcastSeason', 'podcastEpisode'] as const) {
-        const tag = item.podcast[field]
-        if (tag && tag.number === undefined) {
-          throw new TypeError(`hono-feed: item[${i}].podcast.${field}.number is required`)
-        }
-      }
-      assertNonNegativeInteger(
-        item.podcast.podcastSeason?.number,
-        `item[${i}].podcast.podcastSeason.number`,
-      )
-      // Podcasting 2.0 allows fractional episode numbers (e.g. 12.5).
-      assertNonNegativeFinite(
-        item.podcast.podcastEpisode?.number,
-        `item[${i}].podcast.podcastEpisode.number`,
-      )
-      item.podcast.soundbite?.forEach((soundbite, j) => {
-        for (const field of ['startTime', 'duration'] as const) {
-          const label = `item[${i}].podcast.soundbite[${j}].${field}`
-          if (soundbite[field] === undefined) {
-            throw new TypeError(`hono-feed: ${label} is required`)
-          }
-          assertNonNegativeFinite(soundbite[field], label)
-        }
-      })
-      assertValidSocialInteract(item.podcast.socialInteract, `item[${i}].podcast.socialInteract`)
-      assertValidPodcastImages(item.podcast.podcastImage, `item[${i}].podcast.podcastImage`)
-      assertValidAlternateEnclosures(
-        item.podcast.alternateEnclosure,
-        `item[${i}].podcast.alternateEnclosure`,
-      )
-      if (item.podcast.chapters) {
-        assertRequiredFields(item.podcast.chapters, ['url'], `item[${i}].podcast.chapters`)
-      }
-      assertRequiredSharedFields(item.podcast, `item[${i}].podcast`)
-      item.podcast.transcript?.forEach((transcript, j) => {
-        assertRequiredFields(transcript, ['url', 'type'], `item[${i}].podcast.transcript[${j}]`)
-      })
-    }
-    if (item.source && (!item.source.title || !item.source.url)) {
-      throw new TypeError(`hono-feed: item[${i}] "source" requires both "title" and "url"`)
-    }
-    assertNonNegativeInteger(item.commentCount, `item[${i}].commentCount`)
-    assertValidLinks(item.links, `item[${i}].links`)
-    assertValidDate(item.published, `item[${i}].published`)
-    assertValidDate(item.updated, `item[${i}].updated`)
+  options.podcast?.liveItem?.forEach((live, j) => {
+    assertValidLiveItem(live, `feed.podcast.liveItem[${j}]`)
   })
+  items.forEach((item, i) => {
+    assertValidItem(item, `item[${i}]`)
+  })
+}
+
+function assertValidLiveItem(live: PodcastLiveItem, label: string): void {
+  if (!LIVE_STATUSES.has(live.status)) {
+    throw new TypeError(`hono-feed: ${label}.status must be "pending", "live" or "ended"`)
+  }
+  if (!live.start) throw new TypeError(`hono-feed: ${label}.start is required`)
+  assertValidDate(live.start, `${label}.start`)
+  assertValidDate(live.end, `${label}.end`)
+  if (!live.podcast?.contentLink?.length) {
+    throw new TypeError(`hono-feed: ${label}.podcast.contentLink requires at least one entry`)
+  }
+  assertValidItem(live, label)
+}
+
+function assertValidItem(item: FeedItem, label: string): void {
+  if (item.title !== undefined && typeof item.title !== 'string') {
+    throw new TypeError(`hono-feed: ${label} "title" must be a string`)
+  }
+  item.media?.thumbnails?.forEach((thumb, j) => {
+    if (!thumb.url) {
+      throw new TypeError(`hono-feed: ${label} media requires a "url" on every entry`)
+    }
+    assertNonNegativeInteger(thumb.width, `${label}.media.thumbnails[${j}].width`)
+    assertNonNegativeInteger(thumb.height, `${label}.media.thumbnails[${j}].height`)
+  })
+  item.media?.contents?.forEach((content, j) => {
+    if (!content.url) {
+      throw new TypeError(`hono-feed: ${label} media requires a "url" on every entry`)
+    }
+    assertNonNegativeInteger(content.width, `${label}.media.contents[${j}].width`)
+    assertNonNegativeInteger(content.height, `${label}.media.contents[${j}].height`)
+    // Media RSS only defines it as a number of seconds, so fractions are fine.
+    assertNonNegativeFinite(content.duration, `${label}.media.contents[${j}].duration`)
+    assertNonNegativeInteger(content.fileSize, `${label}.media.contents[${j}].fileSize`)
+    assertNonNegativeInteger(content.channels, `${label}.media.contents[${j}].channels`)
+    // Rates such as 29.97 frames per second or 44.1 kHz are fractional.
+    for (const field of ['bitrate', 'framerate', 'samplingrate'] as const) {
+      assertNonNegativeFinite(content[field], `${label}.media.contents[${j}].${field}`)
+    }
+  })
+  toList(item.enclosure).forEach((enclosure, j) => {
+    if (!enclosure.url) {
+      throw new TypeError(`hono-feed: ${label} "enclosure" requires a "url" on every entry`)
+    }
+    assertNonNegativeInteger(enclosure.length, `${label}.enclosure[${j}].length`)
+    // JSON Feed duration_in_seconds and itunes:duration fallback allow fractional seconds.
+    assertNonNegativeFinite(enclosure.duration, `${label}.enclosure[${j}].duration`)
+  })
+  if (item.podcast) {
+    // itunes:duration allows fractional seconds.
+    assertNonNegativeFinite(item.podcast.duration, `${label}.podcast.duration`)
+    assertNonNegativeInteger(item.podcast.episode, `${label}.podcast.episode`)
+    assertNonNegativeInteger(item.podcast.season, `${label}.podcast.season`)
+    for (const field of ['podcastSeason', 'podcastEpisode'] as const) {
+      const tag = item.podcast[field]
+      if (tag && tag.number === undefined) {
+        throw new TypeError(`hono-feed: ${label}.podcast.${field}.number is required`)
+      }
+    }
+    assertNonNegativeInteger(
+      item.podcast.podcastSeason?.number,
+      `${label}.podcast.podcastSeason.number`,
+    )
+    // Podcasting 2.0 allows fractional episode numbers (e.g. 12.5).
+    assertNonNegativeFinite(
+      item.podcast.podcastEpisode?.number,
+      `${label}.podcast.podcastEpisode.number`,
+    )
+    item.podcast.soundbite?.forEach((soundbite, j) => {
+      for (const field of ['startTime', 'duration'] as const) {
+        const where = `${label}.podcast.soundbite[${j}].${field}`
+        if (soundbite[field] === undefined) {
+          throw new TypeError(`hono-feed: ${where} is required`)
+        }
+        assertNonNegativeFinite(soundbite[field], where)
+      }
+    })
+    assertValidSocialInteract(item.podcast.socialInteract, `${label}.podcast.socialInteract`)
+    assertValidPodcastImages(item.podcast.podcastImage, `${label}.podcast.podcastImage`)
+    assertValidAlternateEnclosures(
+      item.podcast.alternateEnclosure,
+      `${label}.podcast.alternateEnclosure`,
+    )
+    item.podcast.contentLink?.forEach((link, j) => {
+      assertRequiredFields(link, ['href', 'text'], `${label}.podcast.contentLink[${j}]`)
+    })
+    if (item.podcast.chapters) {
+      assertRequiredFields(item.podcast.chapters, ['url'], `${label}.podcast.chapters`)
+    }
+    assertRequiredSharedFields(item.podcast, `${label}.podcast`)
+    item.podcast.transcript?.forEach((transcript, j) => {
+      assertRequiredFields(transcript, ['url', 'type'], `${label}.podcast.transcript[${j}]`)
+    })
+  }
+  if (item.source && (!item.source.title || !item.source.url)) {
+    throw new TypeError(`hono-feed: ${label} "source" requires both "title" and "url"`)
+  }
+  assertNonNegativeInteger(item.commentCount, `${label}.commentCount`)
+  assertValidLinks(item.links, `${label}.links`)
+  assertValidDate(item.published, `${label}.published`)
+  assertValidDate(item.updated, `${label}.updated`)
 }
 
 /** The checks of `validateInput` that depend on the format, such as the Atom author. Expects data that passed `assertValidFeedData`. */
@@ -228,13 +259,13 @@ export function assertFormatRequirements(input: FeedInput, format: FeedFormat): 
     throw new TypeError('hono-feed: RSS feed requires "link" (or "feedUrl")')
   }
 
+  if (format === 'rss') {
+    options.podcast?.liveItem?.forEach((live, j) => {
+      assertTitleOrDescription(live, `feed.podcast.liveItem[${j}]`)
+    })
+  }
   items.forEach((item, i) => {
-    // RSS 2.0: "at least one of title or description must be present". content:encoded isn't part of the spec, so it doesn't count.
-    if (format === 'rss' && !item.title && !item.description) {
-      throw new TypeError(
-        `hono-feed: RSS item[${i}] requires "title" or "description" ("content" is not enough)`,
-      )
-    }
+    if (format === 'rss') assertTitleOrDescription(item, `item[${i}]`)
     if (format === 'atom') {
       if (!item.id && !item.link) {
         throw new TypeError(`hono-feed: Atom item[${i}] requires "id" (or "link")`)
@@ -275,6 +306,14 @@ export function assertFormatRequirements(input: FeedInput, format: FeedFormat): 
       }
     }
   })
+}
+
+// RSS 2.0: "at least one of title or description must be present". content:encoded isn't part of the spec, so it doesn't count.
+function assertTitleOrDescription(item: FeedItem, label: string): void {
+  if (item.title || item.description) return
+  throw new TypeError(
+    `hono-feed: RSS ${label} requires "title" or "description" ("content" is not enough)`,
+  )
 }
 
 // A link needs a relation and a target, and a relation that has its own field would be emitted twice.

@@ -23,6 +23,7 @@ import type {
 import { latestDate } from './utils/date'
 import { normalizeEtag } from './utils/etag'
 import { toFeedInput } from './utils/feed-input'
+import { allItems } from './utils/items'
 import { toList } from './utils/list'
 import { FEED_MIME_TYPES } from './utils/mime'
 import {
@@ -368,7 +369,9 @@ function finishServeFeed(
     cacheControl,
     etag,
     etagValue: etagFromValue,
-    updated: lastModified ? (resolved.options.updated ?? latestDate(resolved.items)) : undefined,
+    updated: lastModified
+      ? (resolved.options.updated ?? latestDate(allItems(resolved)))
+      : undefined,
     vary: negotiated,
   })
 }

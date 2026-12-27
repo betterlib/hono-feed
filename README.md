@@ -532,10 +532,12 @@ Beyond `guid` / `locked` / `funding` / `transcript` / `chapters`, these [Podcast
 | `podcast:trailer` | `trailer: [{ title, url, pubDate, length?, type?, season? }]` | — |
 | `podcast:remoteItem` | `remoteItem: [{ feedGuid, feedUrl?, itemGuid?, medium?, title? }]` | — |
 | `podcast:podroll` | `podroll: [{ feedGuid, feedUrl?, … }]` | — |
+| `podcast:liveItem` | `liveItem: [{ status, start, end?, …item fields }]` | — |
 | `podcast:publisher` | `publisher: { feedGuid, feedUrl?, title? }` | — |
 | `podcast:season` | — | `podcastSeason: { number, name? }` |
 | `podcast:episode` | — | `podcastEpisode: { number, display? }` |
 | `podcast:soundbite` | — | `soundbite: [{ startTime, duration, title? }]` |
+| `podcast:contentLink` | — | `contentLink: [{ href, text }]` |
 | `podcast:alternateEnclosure` | — | `alternateEnclosure: [{ type, source: [{ uri, contentType? }], length?, bitrate?, height?, lang?, title?, rel?, codecs?, default?, integrity? }]` |
 
 ```ts
@@ -555,7 +557,7 @@ feed.addItem({
 })
 ```
 
-URLs (`img`, `href`, the license `url`, `uri`, `accountUrl`, the trailer `url`, `feedUrl`) are resolved against `baseUrl`. `location` and `podcastImage` take one entry or an array. A `location` with `rel: 'subject'` is what the content is about, and one with `rel: 'creator'` is where it was made. `podcastImage` is separate from `image`, which is `itunes:image`. `podcastBlock` is likewise separate from `block`, which is `itunes:block`. It can name one platform per entry with an `id` from the [service slug list](https://github.com/Podcastindex-org/podcast-namespace/blob/main/serviceslugs.txt): `[{ blocked: true }, { blocked: false, id: 'google' }]` blocks every platform except Google. The namespace deprecated `podcast:images` in favor of `podcast:image`, so setting `images` still emits the element but logs a [`HONOFEED_DEP0004`](HONOFEED_DEP.md) warning. `podcastSeason` and `podcastEpisode` are separate from the iTunes `season` and `episode` because the Podcasting 2.0 versions can carry a name or display label and a fractional number. RSS emits one `enclosure` per item; use `alternateEnclosure` to offer other versions of it, such as a video or a lower bitrate. Each version lists one or more `source` entries for the same file, and a scheme such as `ipfs:` in `uri` is kept. `integrity` is `{ type: 'sri' | 'pgp-signature', value }`. `podroll` recommends other podcasts, `publisher` points to the publisher's feed, and `remoteItem` holds the entries of a list feed, whose `medium` ends in `L` (such as `musicL`) or is `mixed`. `podcast:liveItem` is not modeled; use `customXml` if you need it.
+URLs (`img`, `href`, the license `url`, `uri`, `accountUrl`, the trailer `url`, `feedUrl`) are resolved against `baseUrl`. `location` and `podcastImage` take one entry or an array. A `location` with `rel: 'subject'` is what the content is about, and one with `rel: 'creator'` is where it was made. `podcastImage` is separate from `image`, which is `itunes:image`. `podcastBlock` is likewise separate from `block`, which is `itunes:block`. It can name one platform per entry with an `id` from the [service slug list](https://github.com/Podcastindex-org/podcast-namespace/blob/main/serviceslugs.txt): `[{ blocked: true }, { blocked: false, id: 'google' }]` blocks every platform except Google. The namespace deprecated `podcast:images` in favor of `podcast:image`, so setting `images` still emits the element but logs a [`HONOFEED_DEP0004`](HONOFEED_DEP.md) warning. `podcastSeason` and `podcastEpisode` are separate from the iTunes `season` and `episode` because the Podcasting 2.0 versions can carry a name or display label and a fractional number. RSS emits one `enclosure` per item; use `alternateEnclosure` to offer other versions of it, such as a video or a lower bitrate. Each version lists one or more `source` entries for the same file, and a scheme such as `ipfs:` in `uri` is kept. `integrity` is `{ type: 'sri' | 'pgp-signature', value }`. `podroll` recommends other podcasts, `publisher` points to the publisher's feed, and `remoteItem` holds the entries of a list feed, whose `medium` ends in `L` (such as `musicL`) or is `mixed`.
 
 #### Payments (Value4Value)
 
@@ -589,6 +591,35 @@ feed.addItem({
 ```
 
 `split` is a number of shares, not a percentage, and must be an integer. `suggested` is a string because JavaScript writes a number this small as `5e-8`. An entry of `valueTimeSplit` has either a `remoteItem` or its own `valueRecipient` list. hono-feed checks the shape of these fields, but not whether an address exists.
+
+#### Live streams
+
+`liveItem` announces a live stream. It takes every field of a normal item, plus `status`, `start` and `end`:
+
+```ts
+const feed = new Feed({
+  title: 'My Podcast',
+  link: 'https://example.com/',
+  podcast: {
+    liveItem: [
+      {
+        status: 'live', // 'pending', 'live' or 'ended'
+        start: new Date('2026-09-26T07:30:00Z'),
+        end: new Date('2026-09-26T09:30:00Z'),
+        updated: new Date('2026-09-26T07:31:00Z'), // when you last changed this entry
+        title: 'Live show',
+        id: 'live-2026-09-26',
+        enclosure: { url: 'https://example.com/live.mp3', type: 'audio/mpeg' },
+        podcast: {
+          contentLink: [{ href: 'https://example.com/live', text: 'Listen live' }], // required
+        },
+      },
+    ],
+  },
+})
+```
+
+Apps go by `status`, so update it when the stream starts and ends, and set `updated` at the same time. `Last-Modified` comes from the latest date in the feed unless the feed has its own `updated`, in which case change that one. At least one `contentLink` is required, for apps that can't play the stream. Use `alternateEnclosure` next to `enclosure` to offer other formats. A live item doesn't count as an episode: `paginate()` and the `item-count` lint rule leave it out. Normal episodes can have a `contentLink` too.
 
 ## Feed discovery
 

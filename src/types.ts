@@ -393,6 +393,13 @@ export interface PodcastValue {
   valueTimeSplit?: PodcastValueTimeSplit[]
 }
 
+/** `podcast:contentLink` (Podcasting 2.0) — the same content somewhere outside the app, such as a stream on YouTube. */
+export interface PodcastContentLink {
+  href: string
+  /** Tells listeners where the link goes (the element's text), e.g. `'Live on YouTube!'`. */
+  text: string
+}
+
 /** `podcast:chat` (Podcasting 2.0) — the official chat of the show or episode. */
 export interface PodcastChat {
   /** Host name of the chat server, e.g. `'irc.zeronode.net'`. */
@@ -493,6 +500,8 @@ export interface FeedPodcast {
   trailer?: PodcastTrailer[]
   /** `podcast:remoteItem` — the entries of a list feed (see `PodcastMedium`), one element per entry. */
   remoteItem?: PodcastRemoteItem[]
+  /** `podcast:liveItem` — one element per entry, before the episodes. */
+  liveItem?: PodcastLiveItem[]
   /** `podcast:podroll` — other podcasts you recommend. */
   podroll?: PodcastRemoteItem[]
   /** `podcast:publisher` — the feed of the publisher this podcast belongs to. */
@@ -505,6 +514,31 @@ export interface FeedPodcast {
   value?: PodcastValue | PodcastValue[]
   /** `podcast:txt` — one element per entry. */
   txt?: PodcastTxt[]
+}
+
+/**
+ * `podcast:liveItem` (Podcasting 2.0) — a live audio or video stream. It takes every field of a normal item, and needs at least one `podcast.contentLink` for apps that can't play the stream.
+ *
+ * @example
+ * liveItem: [
+ *   {
+ *     status: 'live',
+ *     start: new Date('2026-09-26T07:30:00Z'),
+ *     title: 'Live show',
+ *     id: 'live-2026-09-26',
+ *     enclosure: { url: 'https://example.com/live.mp3', type: 'audio/mpeg' },
+ *     podcast: { contentLink: [{ href: 'https://example.com/live', text: 'Listen live' }] },
+ *   },
+ * ]
+ */
+export interface PodcastLiveItem extends FeedItem {
+  /** Whether the stream has started or ended. Apps go by this, not by `start` and `end`. */
+  status: 'pending' | 'live' | 'ended'
+  /** When the stream is meant to start. */
+  start: Date
+  /** When the stream is meant to end. The spec recommends setting it. */
+  end?: Date
+  podcast: ItemPodcast & { contentLink: PodcastContentLink[] }
 }
 
 /** Podcast metadata for a single episode (RSS 2.0 only — see `FeedPodcast`). */
@@ -555,6 +589,8 @@ export interface ItemPodcast {
   podcastEpisode?: PodcastEpisode
   /** `podcast:soundbite` — one element per entry. */
   soundbite?: PodcastSoundbite[]
+  /** `podcast:contentLink` — one element per entry. */
+  contentLink?: PodcastContentLink[]
   /** `podcast:alternateEnclosure` — one element per entry. */
   alternateEnclosure?: PodcastAlternateEnclosure[]
   /** `podcast:txt` — one element per entry. */

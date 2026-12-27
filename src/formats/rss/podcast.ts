@@ -19,6 +19,7 @@ import type {
   PodcastValueRecipient,
 } from '../../types'
 import { rfc822, rfc3339 } from '../../utils/date'
+import { allItems } from '../../utils/items'
 import { toList } from '../../utils/list'
 import { absolutize } from '../../utils/url'
 import { el, type Node, tag } from '../../utils/xml'
@@ -59,6 +60,7 @@ function hasPodcastNsFeedFields(p: NonNullable<FeedOptions['podcast']>): boolean
     (p.podcastBlock?.length ?? 0) > 0 ||
     (p.trailer?.length ?? 0) > 0 ||
     (p.remoteItem?.length ?? 0) > 0 ||
+    (p.liveItem?.length ?? 0) > 0 ||
     (p.podroll?.length ?? 0) > 0 ||
     p.publisher !== undefined ||
     (p.socialInteract?.length ?? 0) > 0 ||
@@ -97,6 +99,7 @@ function hasPodcastNsItemFields(p: ItemPodcast): boolean {
     p.podcastSeason !== undefined ||
     p.podcastEpisode !== undefined ||
     (p.soundbite?.length ?? 0) > 0 ||
+    (p.contentLink?.length ?? 0) > 0 ||
     (p.alternateEnclosure?.length ?? 0) > 0 ||
     (p.txt?.length ?? 0) > 0
   )
@@ -207,10 +210,10 @@ function itunesDuration(
 }
 
 /** Whether the deprecated `podcast.images` is set on the feed or any item. */
-export function usesPodcastImages({ options, items }: FeedInput): boolean {
+export function usesPodcastImages(input: FeedInput): boolean {
   return (
-    options.podcast?.images !== undefined ||
-    items.some((item) => item.podcast?.images !== undefined)
+    input.options.podcast?.images !== undefined ||
+    allItems(input).some((item) => item.podcast?.images !== undefined)
   )
 }
 
@@ -426,6 +429,9 @@ export function podcastItemNodes(
         soundbite.title,
       ),
     )
+  }
+  for (const { href, text } of podcast.contentLink ?? []) {
+    nodes.push(el('podcast:contentLink', { href: absolutize(href, base) }, text))
   }
   for (const alternate of podcast.alternateEnclosure ?? []) {
     nodes.push(alternateEnclosureNode(alternate, base))

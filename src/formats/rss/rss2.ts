@@ -1,5 +1,6 @@
 import type { FeedInput, FeedItem, FeedOptions, SerializeOptions } from '../../types'
-import { rfc822 } from '../../utils/date'
+import { rfc822, rfc3339 } from '../../utils/date'
+import { allItems } from '../../utils/items'
 import { extraLinkNodes } from '../../utils/links'
 import { toList } from '../../utils/list'
 import { pagingMarker, pagingRels } from '../../utils/paging'
@@ -54,13 +55,25 @@ export function toRSS2(input: FeedInput, opts: SerializeOptions): string {
   if (!link) throw new TypeError('hono-feed: RSS requires "link" (or "feedUrl")')
 
   const channel = channelNodes(options, caps, base, link, self)
-  for (const item of items) channel.push(rssItem(item, options, caps, base))
+  if (caps.rss20) {
+    for (const live of options.podcast?.liveItem ?? []) {
+      const { status, start, end } = live
+      channel.push(
+        el(
+          'podcast:liveItem',
+          { status, start: rfc3339(start), end: end && rfc3339(end) },
+          itemNodes(live, options, caps, base),
+        ),
+      )
+    }
+  }
+  for (const item of items) channel.push(tag('item', itemNodes(item, options, caps, base)))
 
   const root = el(
     'rss',
     {
       version,
-      ...rootNamespaces(options, items, caps),
+      ...rootNamespaces(options, allItems(input), caps),
       ...validateCustomNamespaces(options.customNamespaces),
     },
     [tag('channel', channel)],
@@ -100,7 +113,7 @@ function channelNodes(
   if (feedAuthor?.email) {
     channel.push(tag('managingEditor', emailLine(feedAuthor.email, feedAuthor.name)))
   } else if (caps.rss20) {
-    // managingEditor requires an email, so name-only authors get the same fallback as item authors (see rssItem).
+    // managingEditor requires an email, so name-only authors get the same fallback as item authors (see itemNodes).
     for (const author of feedAuthors) {
       if (author.name) channel.push(tag('dc:creator', author.name))
     }
@@ -179,7 +192,7 @@ function rootNamespaces(
   caps: Caps,
 ): Record<string, string | undefined> {
   const hasContent = caps.rss20 && items.some((item) => item.content)
-  // <dc:creator> is emitted for each named feed or item author when the first one has no email (see channelNodes and rssItem).
+  // <dc:creator> is emitted for each named feed or item author when the first one has no email (see channelNodes and itemNodes).
   const hasDcCreator =
     caps.rss20 &&
     [options, ...items].some((source) => {
@@ -211,7 +224,8 @@ function emailLine(email: string, name: string | undefined): string {
   return name ? `${email} (${name})` : email
 }
 
-function rssItem(item: FeedItem, options: FeedOptions, caps: Caps, base?: string): Node {
+// The children of an `<item>` or a `<podcast:liveItem>`, which takes the same ones.
+function itemNodes(item: FeedItem, options: FeedOptions, caps: Caps, base?: string): Node[] {
   const ch: Node[] = []
   if (item.title) ch.push(tag('title', item.title))
 
@@ -285,5 +299,5 @@ function rssItem(item: FeedItem, options: FeedOptions, caps: Caps, base?: string
 
   if (item.customXml) ch.push(...item.customXml.map(specToNode))
 
-  return tag('item', ch)
+  return ch
 }

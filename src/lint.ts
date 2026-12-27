@@ -158,7 +158,12 @@ function lintFeed(options: FeedOptions, itemCount: number, format: FeedFormat, w
       )
     }
   }
-  if (format === 'rss') lintPodcastTextLength(options.podcast, 'feed.podcast', warn)
+  if (format === 'rss') {
+    lintPodcastTextLength(options.podcast, 'feed.podcast', warn)
+    options.podcast?.liveItem?.forEach((live, j) => {
+      lintPodcastTextLength(live.podcast, `feed.podcast.liveItem[${j}].podcast`, warn)
+    })
+  }
   if (itemCount > PAGING_SUGGESTION_ITEM_COUNT && !options.paging) {
     warn(
       'item-count',
@@ -322,7 +327,10 @@ function lintCustomXmlPrefixes(
   const { options, items } = input
   // RSS 0.90 leaves customXml out.
   if (format === 'rss' && rssVersion === '0.90') return
-  if (!options.customXml && !items.some((item) => item.customXml)) return
+  // Only RSS 2.0 has live items.
+  const liveItems =
+    format === 'rss' && (rssVersion ?? '2.0') === '2.0' ? (options.podcast?.liveItem ?? []) : []
+  if (!options.customXml && ![...liveItems, ...items].some((item) => item.customXml)) return
   const declared = declaredPrefixes(input, format, rssVersion)
   if (!declared) return
 
@@ -335,6 +343,9 @@ function lintCustomXmlPrefixes(
     }
   }
   lintSpecs(options.customXml, 'feed')
+  liveItems.forEach((live, j) => {
+    lintSpecs(live.customXml, `feed.podcast.liveItem[${j}]`)
+  })
   items.forEach((item, i) => {
     lintSpecs(item.customXml, `item[${i}]`)
   })
