@@ -16,6 +16,8 @@ Serving a feed sounds simple, but the details bite: dates have to be in the exac
 
 > [!NOTE]
 > No runtime dependencies and only Web Standard APIs, so it runs wherever Hono runs: Cloudflare Workers, Deno, Bun and Node.js. `hono` is a peer dependency, and both v4 and v5 are supported (`^4 || ^5.0.0-0 || >=5`). hono-feed itself runs on Node.js 20 or later. Hono v5 is ESM-only and needs Node.js 22.12 or later, where `require()` can still load it. On Node.js 20, use Hono v4.
+>
+> The `>=5` part of the range also accepts Hono majors that don't exist yet, so that a new one doesn't block your install. It isn't a promise that they work. hono-feed uses only a small part of Hono's API, and a weekly CI run tests it with the newest releases and prereleases of Hono. If a new major breaks something, the fix comes in a new version of hono-feed.
 
 ## Why hono-feed?
 
@@ -155,6 +157,8 @@ To pass plain data instead of using the builder, give `serveFeed` an object:
 ```ts
 return serveFeed(c, { options: { title: 'Example Blog', updated: new Date() }, items: [] })
 ```
+
+For complete apps that you can run, see the [examples](examples/README.md): content negotiation, a podcast, feed discovery with OPML, and WebSub.
 
 ## Choosing the format
 
@@ -705,6 +709,20 @@ app.get('/subscriptions.opml', (c) =>
 Relative `xmlUrl`, `htmlUrl`, `url` and `ownerId` values are resolved against `baseUrl` (by default the request origin), and every outline needs `text`. `feedExtensionMap` maps `text/x-opml` to `.opml`, so the route also works with [static site generation](#static-site-generation).
 
 `serveOpml` also accepts `robots` and `contentDisposition` (see [Extra response headers](#extra-response-headers)). For example, `contentDisposition: { filename: 'subscriptions.opml', type: 'attachment' }` makes browsers download the list under that name.
+
+The rest of OPML 2.0 is covered as well: `docs`, `expansionState`, `vertScrollState` and `windowTop` / `windowLeft` / `windowBottom` / `windowRight` for the head, and `version`, `created`, `isComment` and `isBreakpoint` for an outline. For data of your own application, use `customAttributes`:
+
+```ts
+serveOpml(c, {
+  title: 'My subscriptions',
+  customNamespaces: { 'xmlns:my': 'https://example.com/ns' },
+  outlines: [
+    { text: 'Example Blog', xmlUrl: '/feed.xml', customAttributes: { 'my:folderColor': 'blue' } },
+  ],
+})
+```
+
+The spec wants such names to be in a namespace, so a prefix has to be declared in `customNamespaces`. An invalid name, an undeclared prefix or a name that has its own field throws. The spec also expects at least one outline, but an empty `outlines` list is accepted, so that a user without subscriptions still gets a file.
 
 ## WebSub
 

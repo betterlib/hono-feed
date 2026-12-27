@@ -16,6 +16,8 @@
 
 > [!NOTE]
 > 実行時の依存はなく、Web 標準の API だけを使っています。そのため Cloudflare Workers、Deno、Bun、Node.js など、Hono が動く環境ならどこでも動きます。`hono` は peer dependency で、v4 と v5 に対応しています (`^4 || ^5.0.0-0 || >=5`)。hono-feed 自体は Node.js 20 以上で動きます。Hono v5 は ESM 専用で Node.js 22.12 以上が必要ですが、このバージョンの Node.js なら `require()` でも読み込めます。Node.js 20 では Hono v4 を使ってください。
+>
+> 範囲の `>=5` には、まだリリースされていない Hono のメジャーバージョンも含まれます。新しいメジャーバージョンが出たときに、インストールできなくなるのを防ぐためです。動作を保証するものではありません。hono-feed が使う Hono の API はごく一部で、CI でも毎週、Hono の最新のリリースとプレリリースを使ってテストしています。新しいメジャーバージョンで問題が起きた場合は、hono-feed の新しいバージョンで修正します。
 
 ## なぜ hono-feed か
 
@@ -155,6 +157,8 @@ export default app
 ```ts
 return serveFeed(c, { options: { title: 'Example Blog', updated: new Date() }, items: [] })
 ```
+
+そのまま実行できるアプリは[サンプル](examples/README.ja.md)にあります。フォーマットの自動選択、ポッドキャスト、フィードの発見と OPML、WebSub の 4 つです。
 
 ## フォーマットの選び方
 
@@ -705,6 +709,20 @@ app.get('/subscriptions.opml', (c) =>
 相対の `xmlUrl` / `htmlUrl` / `url` / `ownerId` は `baseUrl` (既定はリクエストの origin)を基準に絶対 URL になります。すべてのアウトラインに `text` が必要です。`feedExtensionMap` は `text/x-opml` を `.opml` に対応づけるので、このルートは[静的サイト生成](#静的サイト生成)でも使えます。
 
 `serveOpml` でも `robots` と `contentDisposition` を指定できます ([追加のレスポンスヘッダー](#追加のレスポンスヘッダー) を参照)。たとえば `contentDisposition: { filename: 'subscriptions.opml', type: 'attachment' }` を指定すると、ブラウザーはその名前でリストをダウンロードします。
+
+OPML 2.0 のほかの項目も指定できます。ヘッダー部分には `docs`、`expansionState`、`vertScrollState`、`windowTop` / `windowLeft` / `windowBottom` / `windowRight`、アウトラインには `version`、`created`、`isComment`、`isBreakpoint` があります。アプリ独自のデータには `customAttributes` を使います。
+
+```ts
+serveOpml(c, {
+  title: 'My subscriptions',
+  customNamespaces: { 'xmlns:my': 'https://example.com/ns' },
+  outlines: [
+    { text: 'Example Blog', xmlUrl: '/feed.xml', customAttributes: { 'my:folderColor': 'blue' } },
+  ],
+})
+```
+
+仕様では独自の属性名を名前空間に入れるよう求めているので、接頭辞は `customNamespaces` で宣言してください。不正な名前、宣言していない接頭辞、専用のフィールドがある名前を指定すると、例外を投げます。また、仕様はアウトラインが 1 つ以上あることを前提にしていますが、`outlines` には空の配列も渡せます。購読がまだないユーザーにもファイルを返せるようにするためです。
 
 ## WebSub
 

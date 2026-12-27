@@ -86,7 +86,8 @@ const XML_NCNAME = /^[A-Za-z_][\w.-]*$/
 const XML_RESERVED_URI = 'http://www.w3.org/XML/1998/namespace'
 const XMLNS_RESERVED_URI = 'http://www.w3.org/2000/xmlns/'
 
-function assertXmlName(name: string, what: string): void {
+/** Throw a `TypeError` unless `name` can be used as is for an element or attribute. */
+export function assertXmlName(name: string, what: string): void {
   if (!XML_NAME.test(name)) {
     throw new TypeError(`hono-feed: invalid XML ${what}: ${JSON.stringify(name)}`)
   }

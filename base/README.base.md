@@ -17,6 +17,8 @@ Serving a feed sounds simple, but the details bite: dates have to be in the exac
 
 > [!NOTE]
 > No runtime dependencies and only Web Standard APIs, so it runs wherever Hono runs: Cloudflare Workers, Deno, Bun and Node.js. `hono` is a peer dependency, and both v4 and v5 are supported (`^4 || ^5.0.0-0 || >=5`). hono-feed itself runs on Node.js 20 or later. Hono v5 is ESM-only and needs Node.js 22.12 or later, where `require()` can still load it. On Node.js 20, use Hono v4.
+>   
+> The `>=5` part of the range also accepts Hono majors that don't exist yet, so that a new one doesn't block your install. It isn't a promise that they work. hono-feed uses only a small part of Hono's API, and a weekly CI run tests it with the newest releases and prereleases of Hono. If a new major breaks something, the fix comes in a new version of hono-feed.
 :::
 :::kiritan{locale=ja}
 > [Hono](https://hono.dev) で RSS、Atom、JSON Feed を仕様どおりに配信するためのライブラリです。
@@ -25,6 +27,8 @@ Serving a feed sounds simple, but the details bite: dates have to be in the exac
 
 > [!NOTE]
 > 実行時の依存はなく、Web 標準の API だけを使っています。そのため Cloudflare Workers、Deno、Bun、Node.js など、Hono が動く環境ならどこでも動きます。`hono` は peer dependency で、v4 と v5 に対応しています (`^4 || ^5.0.0-0 || >=5`)。hono-feed 自体は Node.js 20 以上で動きます。Hono v5 は ESM 専用で Node.js 22.12 以上が必要ですが、このバージョンの Node.js なら `require()` でも読み込めます。Node.js 20 では Hono v4 を使ってください。
+>   
+> 範囲の `>=5` には、まだリリースされていない Hono のメジャーバージョンも含まれます。新しいメジャーバージョンが出たときに、インストールできなくなるのを防ぐためです。動作を保証するものではありません。hono-feed が使う Hono の API はごく一部で、CI でも毎週、Hono の最新のリリースとプレリリースを使ってテストしています。新しいメジャーバージョンで問題が起きた場合は、hono-feed の新しいバージョンで修正します。
 :::
 
 :::kiritan{locale=en}
@@ -227,11 +231,15 @@ return serveFeed(c, { options: { title: 'Example Blog', updated: new Date() }, i
 ```
 
 :::kiritan{locale=en}
+For complete apps that you can run, see the [examples](examples/README.md): content negotiation, a podcast, feed discovery with OPML, and WebSub.
+
 ## Choosing the format
 
 By default the format is negotiated. To pin an endpoint to one format, as with the classic `/rss.xml`, `/atom.xml` and `/feed.json`, set `format`:
 :::
 :::kiritan{locale=ja}
+そのまま実行できるアプリは[サンプル](examples/README.ja.md)にあります。フォーマットの自動選択、ポッドキャスト、フィードの発見と OPML、WebSub の 4 つです。
+
 ## フォーマットの選び方
 
 既定では、フォーマットはネゴシエーションで決まります。`/rss.xml`、`/atom.xml`、`/feed.json` のように、エンドポイントごとにフォーマットを固定したい場合は `format` を指定します。
@@ -1154,6 +1162,20 @@ Relative `xmlUrl`, `htmlUrl`, `url` and `ownerId` values are resolved against `b
 
 `serveOpml` also accepts `robots` and `contentDisposition` (see [Extra response headers](#extra-response-headers)). For example, `contentDisposition: { filename: 'subscriptions.opml', type: 'attachment' }` makes browsers download the list under that name.
 
+The rest of OPML 2.0 is covered as well: `docs`, `expansionState`, `vertScrollState` and `windowTop` / `windowLeft` / `windowBottom` / `windowRight` for the head, and `version`, `created`, `isComment` and `isBreakpoint` for an outline. For data of your own application, use `customAttributes`:
+
+```ts
+serveOpml(c, {
+  title: 'My subscriptions',
+  customNamespaces: { 'xmlns:my': 'https://example.com/ns' },
+  outlines: [
+    { text: 'Example Blog', xmlUrl: '/feed.xml', customAttributes: { 'my:folderColor': 'blue' } },
+  ],
+})
+```
+
+The spec wants such names to be in a namespace, so a prefix has to be declared in `customNamespaces`. An invalid name, an undeclared prefix or a name that has its own field throws. The spec also expects at least one outline, but an empty `outlines` list is accepted, so that a user without subscriptions still gets a file.
+
 ## WebSub
 
 [WebSub](https://www.w3.org/TR/websub/) (formerly PubSubHubbub) support has two independent parts: readers can discover your hub, and you can tell the hub about new content.
@@ -1164,6 +1186,20 @@ For discovery, `hub` on `FeedOptions` emits `rel="hub"` links that tell readers 
 相対の `xmlUrl` / `htmlUrl` / `url` / `ownerId` は `baseUrl` (既定はリクエストの origin)を基準に絶対 URL になります。すべてのアウトラインに `text` が必要です。`feedExtensionMap` は `text/x-opml` を `.opml` に対応づけるので、このルートは[静的サイト生成](#静的サイト生成)でも使えます。
 
 `serveOpml` でも `robots` と `contentDisposition` を指定できます ([追加のレスポンスヘッダー](#追加のレスポンスヘッダー) を参照)。たとえば `contentDisposition: { filename: 'subscriptions.opml', type: 'attachment' }` を指定すると、ブラウザーはその名前でリストをダウンロードします。
+
+OPML 2.0 のほかの項目も指定できます。ヘッダー部分には `docs`、`expansionState`、`vertScrollState`、`windowTop` / `windowLeft` / `windowBottom` / `windowRight`、アウトラインには `version`、`created`、`isComment`、`isBreakpoint` があります。アプリ独自のデータには `customAttributes` を使います。
+
+```ts
+serveOpml(c, {
+  title: 'My subscriptions',
+  customNamespaces: { 'xmlns:my': 'https://example.com/ns' },
+  outlines: [
+    { text: 'Example Blog', xmlUrl: '/feed.xml', customAttributes: { 'my:folderColor': 'blue' } },
+  ],
+})
+```
+
+仕様では独自の属性名を名前空間に入れるよう求めているので、接頭辞は `customNamespaces` で宣言してください。不正な名前、宣言していない接頭辞、専用のフィールドがある名前を指定すると、例外を投げます。また、仕様はアウトラインが 1 つ以上あることを前提にしていますが、`outlines` には空の配列も渡せます。購読がまだないユーザーにもファイルを返せるようにするためです。
 
 ## WebSub
 
