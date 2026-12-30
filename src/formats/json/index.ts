@@ -56,6 +56,11 @@ export function toJSONFeed(rawInput: FeedInput | Feed, opts: SerializeOptions = 
 
   if (options.customJson) mergeCustomJson(feed, options.customJson)
 
+  // JSON Feed 1.1: next_url must not be the same as feed_url, or readers loop forever.
+  if (feed.next_url !== undefined && feed.next_url === feed.feed_url) {
+    throw new TypeError('hono-feed: JSON Feed "next_url" must not be the same as "feed_url"')
+  }
+
   feed.items = items.map((item) => jsonItem(item, v1, base))
 
   return JSON.stringify(feed, null, opts.pretty ? 2 : undefined)

@@ -113,6 +113,29 @@ describe('toJSONFeed', () => {
     expect(json.prev_url).toBeUndefined()
   })
 
+  it('throws when next_url would be the same as feed_url', () => {
+    // JSON Feed 1.1 forbids it: a reader following next_url would loop forever.
+    const paged = {
+      ...input,
+      options: { ...input.options, feedUrl: '/feed.json', paging: { next: '/feed.json' } },
+    }
+    expect(() => toJSONFeed(paged, { baseUrl: 'https://example.com' })).toThrow(
+      'hono-feed: JSON Feed "next_url" must not be the same as "feed_url"',
+    )
+  })
+
+  it('throws when customJson supplies a next_url equal to feed_url', () => {
+    const custom = {
+      ...input,
+      options: {
+        ...input.options,
+        feedUrl: 'https://example.com/feed.json',
+        customJson: { next_url: 'https://example.com/feed.json' },
+      },
+    }
+    expect(() => toJSONFeed(custom)).toThrow(TypeError)
+  })
+
   it('omits next_url when paging.next is unset', () => {
     expect(JSON.parse(toJSONFeed(input)).next_url).toBeUndefined()
   })
