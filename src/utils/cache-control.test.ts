@@ -32,6 +32,19 @@ describe('serializeCacheControl', () => {
     )
   })
 
+  it('serializes large delta-seconds values as digits without exponent notation', () => {
+    const cases = [
+      ['maxAge', 'max-age'],
+      ['sMaxAge', 's-maxage'],
+      ['staleWhileRevalidate', 'stale-while-revalidate'],
+      ['staleIfError', 'stale-if-error'],
+    ] as const
+    for (const [key, directive] of cases) {
+      expect(serializeCacheControl({ [key]: 1e21 })).toBe(`${directive}=1000000000000000000000`)
+    }
+    expect(serializeCacheControl({ maxAge: 2147483648 })).toBe('max-age=2147483648')
+  })
+
   it('rejects NaN, Infinity, -Infinity, negative, and fractional numeric directives', () => {
     const directives = ['maxAge', 'sMaxAge', 'staleWhileRevalidate', 'staleIfError'] as const
     const invalid = [Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY, -1, 1.5]
