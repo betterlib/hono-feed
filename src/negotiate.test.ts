@@ -57,6 +57,11 @@ describe('parseAccept', () => {
     expect(parseAccept('application/, /json, application/json')).toHaveLength(1)
   })
 
+  it('skips media ranges with an extra or empty slash segment', () => {
+    expect(parseAccept('application/json/extra, application/json/')).toEqual([])
+    expect(negotiateFormat('application/json/extra;q=0, */*', 'json')).toBe('json')
+  })
+
   it('skips empty segments (trailing/leading/double commas)', () => {
     expect(parseAccept(', application/json, , ')).toHaveLength(1)
   })

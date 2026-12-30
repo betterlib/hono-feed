@@ -109,7 +109,9 @@ export function parseAccept(header: string | null | undefined): AcceptEntry[] {
     const trimmed = part.trim()
     if (!trimmed) continue
     const [mime = '', ...paramParts] = splitUnquoted(trimmed, ';')
-    const [type = '', subtype = ''] = mime.trim().toLowerCase().split('/')
+    const mediaRange = mime.trim().toLowerCase().split('/')
+    if (mediaRange.length !== 2) continue
+    const [type = '', subtype = ''] = mediaRange
     if (!type || !subtype) continue
 
     let q = 1
