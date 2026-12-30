@@ -388,6 +388,8 @@ An item's `comments` URL becomes `<comments>` in RSS 2.0 and `<link rel="replies
 
 Set `commentCount` to also say how many comments an item has. It becomes `<slash:comments>` in RSS 2.0 and `<thr:total>` (RFC 4685) in Atom 1.0, with the namespace declared automatically; JSON Feed has no equivalent. A new count changes the feed's body and so its `ETag`, so readers download the whole feed again whenever a count changes.
 
+A few more fields map to only some formats. On the feed: `favicon` becomes Atom's `<icon>` and JSON Feed's `favicon`; `generator` names the software that produced the feed in RSS 2.0 and Atom, and defaults to `'hono-feed'`; `ttl` is RSS 2.0's `<ttl>`, in minutes; `expired` and `userComment` are JSON Feed's `expired` and `user_comment`; `contributors` lists people who contributed to the feed without being its authors, as Atom `<contributor>` elements. On an item, `contributors` does the same per entry, `externalUrl` is JSON Feed's `external_url` for linkblog-style posts, and `bannerImage` is its `banner_image`. An author's `avatar` is JSON Feed's `avatar`. Fields a format has no equivalent for are left out of that format.
+
 > [!TIP]
 > hono-feed escapes XML for you but doesn't encode HTML entities. To turn arbitrary text into safe HTML for `content` or `description`, use [`he`](https://www.npmjs.com/package/he) (`he.encode(text)`) with [`@types/he`](https://www.npmjs.com/package/@types/he) for its TypeScript types.
 

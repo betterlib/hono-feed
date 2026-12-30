@@ -388,6 +388,8 @@ feed.addItem({
 
 `commentCount` を設定すると、記事のコメント数も出力できます。RSS 2.0 では `<slash:comments>`、Atom 1.0 では `<thr:total>` (RFC 4685)になり、名前空間は自動で宣言されます。JSON Feed には対応するものがありません。コメント数が変わるとフィードの本文が変わり、`ETag` も変わります。そのため、数が変わるたびにリーダーはフィード全体をダウンロードし直します。
 
+一部のフォーマットにだけ対応する項目もいくつかあります。フィード側では、`favicon` が Atom の `<icon>` と JSON Feed の `favicon` になります。`generator` はフィードを生成したソフトウェア名で、RSS 2.0 と Atom に出力され、既定値は `'hono-feed'` です。`ttl` は RSS 2.0 の `<ttl>` で、単位は分です。`expired` と `userComment` は JSON Feed の `expired` と `user_comment` です。`contributors` は著者ではない貢献者を Atom の `<contributor>` として列挙します。記事側では、`contributors` が記事ごとの貢献者、`externalUrl` がリンクブログ形式の投稿向けの JSON Feed `external_url`、`bannerImage` が `banner_image` です。著者の `avatar` は JSON Feed の `avatar` です。対応する項目がないフォーマットでは、その項目は出力されません。
+
 > [!TIP]
 > hono-feed は XML エスケープを行いますが、HTML エンティティのエンコードは行いません。任意のテキストを `content` や `description` に入れる安全な HTML に変換したいときは、[`he`](https://www.npmjs.com/package/he) (`he.encode(text)`)と、型定義の [`@types/he`](https://www.npmjs.com/package/@types/he) を使ってください。
 

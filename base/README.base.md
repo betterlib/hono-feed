@@ -579,6 +579,8 @@ An item's `comments` URL becomes `<comments>` in RSS 2.0 and `<link rel="replies
 
 Set `commentCount` to also say how many comments an item has. It becomes `<slash:comments>` in RSS 2.0 and `<thr:total>` (RFC 4685) in Atom 1.0, with the namespace declared automatically; JSON Feed has no equivalent. A new count changes the feed's body and so its `ETag`, so readers download the whole feed again whenever a count changes.
 
+A few more fields map to only some formats. On the feed: `favicon` becomes Atom's `<icon>` and JSON Feed's `favicon`; `generator` names the software that produced the feed in RSS 2.0 and Atom, and defaults to `'hono-feed'`; `ttl` is RSS 2.0's `<ttl>`, in minutes; `expired` and `userComment` are JSON Feed's `expired` and `user_comment`; `contributors` lists people who contributed to the feed without being its authors, as Atom `<contributor>` elements. On an item, `contributors` does the same per entry, `externalUrl` is JSON Feed's `external_url` for linkblog-style posts, and `bannerImage` is its `banner_image`. An author's `avatar` is JSON Feed's `avatar`. Fields a format has no equivalent for are left out of that format.
+
 > [!TIP]
 > hono-feed escapes XML for you but doesn't encode HTML entities. To turn arbitrary text into safe HTML for `content` or `description`, use [`he`](https://www.npmjs.com/package/he) (`he.encode(text)`) with [`@types/he`](https://www.npmjs.com/package/@types/he) for its TypeScript types.
 :::
@@ -606,6 +608,8 @@ Set `commentCount` to also say how many comments an item has. It becomes `<slash
 記事の `comments` の URL は、RSS 2.0 では `<comments>`、Atom 1.0 では `<link rel="replies">` (RFC 4685)になります。JSON Feed には対応するものがありません。
 
 `commentCount` を設定すると、記事のコメント数も出力できます。RSS 2.0 では `<slash:comments>`、Atom 1.0 では `<thr:total>` (RFC 4685)になり、名前空間は自動で宣言されます。JSON Feed には対応するものがありません。コメント数が変わるとフィードの本文が変わり、`ETag` も変わります。そのため、数が変わるたびにリーダーはフィード全体をダウンロードし直します。
+
+一部のフォーマットにだけ対応する項目もいくつかあります。フィード側では、`favicon` が Atom の `<icon>` と JSON Feed の `favicon` になります。`generator` はフィードを生成したソフトウェア名で、RSS 2.0 と Atom に出力され、既定値は `'hono-feed'` です。`ttl` は RSS 2.0 の `<ttl>` で、単位は分です。`expired` と `userComment` は JSON Feed の `expired` と `user_comment` です。`contributors` は著者ではない貢献者を Atom の `<contributor>` として列挙します。記事側では、`contributors` が記事ごとの貢献者、`externalUrl` がリンクブログ形式の投稿向けの JSON Feed `external_url`、`bannerImage` が `banner_image` です。著者の `avatar` は JSON Feed の `avatar` です。対応する項目がないフォーマットでは、その項目は出力されません。
 
 > [!TIP]
 > hono-feed は XML エスケープを行いますが、HTML エンティティのエンコードは行いません。任意のテキストを `content` や `description` に入れる安全な HTML に変換したいときは、[`he`](https://www.npmjs.com/package/he) (`he.encode(text)`)と、型定義の [`@types/he`](https://www.npmjs.com/package/@types/he) を使ってください。
