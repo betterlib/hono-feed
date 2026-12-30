@@ -167,10 +167,10 @@ function resolveUrl(value: string, base: string): string | undefined {
   }
 }
 
-// Only "&amp;" is decoded and re-encoded; a value with any other entity is too ambiguous to rewrite safely, so it's skipped.
+// Only "&amp;" and "&AMP;" are decoded and re-encoded; a value with any other entity is too ambiguous to rewrite safely, so it's skipped.
 function rewriteValue(raw: string, attribute: string, base: string): string | undefined {
-  if (/&(?!amp;)[#\w]+;/.test(raw)) return undefined
-  const value = raw.replace(/&amp;/g, '&')
+  if (/&(?!(?:amp|AMP);)[#\w]+;/.test(raw)) return undefined
+  const value = raw.replace(/&(amp|AMP);/g, '&')
   let resolved: string
   if (attribute === 'srcset') {
     let changed = false

@@ -108,9 +108,20 @@ describe('absolutizeHtml', () => {
     )
   })
 
-  it('skips a value carrying an entity other than &amp;', () => {
+  it('accepts uppercase &AMP; in href and srcset values and normalizes it', () => {
+    expect(absolutizeHtml('<a href="/s?a=1&AMP;b=2">x</a>', base)).toBe(
+      '<a href="https://example.com/s?a=1&amp;b=2">x</a>',
+    )
+    expect(absolutizeHtml('<img srcset="/a.png?x=1&AMP;y=2 1x, /b.png 2x">', base)).toBe(
+      '<img srcset="https://example.com/a.png?x=1&amp;y=2 1x, https://example.com/b.png 2x">',
+    )
+  })
+
+  it('skips a value carrying an entity other than &amp; or &AMP;', () => {
     const html = '<a href="/a&#47;b">x</a>'
     expect(absolutizeHtml(html, base)).toBe(html)
+    expect(absolutizeHtml('<a href="/a&Amp;b">x</a>', base)).toBe('<a href="/a&Amp;b">x</a>')
+    expect(absolutizeHtml('<a href="/a&copy;b">x</a>', base)).toBe('<a href="/a&copy;b">x</a>')
   })
 
   it('is case-insensitive about tag and attribute names', () => {
