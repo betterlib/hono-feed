@@ -1630,12 +1630,62 @@ const xml = toAtom({ options, items }, { baseUrl: 'https://example.com' })
 
 `validateInput` rejects only what would break the document, such as a missing feed title or a missing Atom author. `lintInput` also flags fields that the spec makes optional but readers and directories expect: a missing feed `description`, `language` or `image`, an item without an `id`, `author` or date, incomplete podcast metadata when `podcast` is set, and so on. It catches common mistakes too: duplicate item ids, a `language` that isn't a language tag, such as `en_US` instead of `en-US`, a date in the future (usually a time zone mix-up), relative URLs left in `content` or `description`, an enclosure without `type` (or, in RSS, without `length`), an RSS item whose only body is `contentText` (which RSS leaves out), an overlong title or one containing HTML, a `customXml` prefix that nothing declares (XML parsers reject the whole feed), and more than 100 items without `paging`.
 
+The 20 rule IDs and the formats they inspect are:
+
+| Rule ID | Trigger | Formats |
+| --- | --- | --- |
+| `feed-description` | Feed has no `description` | RSS, Atom, JSON |
+| `feed-language` | Feed has no `language` | RSS, Atom, JSON |
+| `language-tag` | Feed or item language is not a valid language tag | RSS feed, Atom, JSON |
+| `feed-image` | Feed has neither `image` nor `favicon` | RSS, Atom, JSON |
+| `atom-feed-id` | Atom feed has no `id`, `link` or `feedUrl` | Atom |
+| `atom-feed-link` | Atom feed has no human-readable `link` | Atom |
+| `paging-archive-current` | Archive paging has no `current` link | RSS, Atom |
+| `podcast-incomplete` | RSS podcast lacks `image`, `category` or `explicit` | RSS |
+| `podcast-text-length` | Podcast text exceeds its documented character limit | RSS |
+| `item-id` | Item has no `id` | RSS, Atom, JSON |
+| `item-date` | Item has no date, or RSS item has no `published` date | RSS, Atom, JSON |
+| `item-author` | Item has no author and no inherited feed author | RSS, Atom, JSON |
+| `duplicate-id` | Items reuse an `id` or `link` | RSS, Atom, JSON |
+| `future-date` | `published` or `updated` is more than one day in the future | RSS, Atom, JSON |
+| `relative-url` | Item `content` or `description` contains a relative URL | RSS, Atom, JSON |
+| `enclosure` | Enclosure has no MIME `type`; RSS also checks `length` and extra enclosures | RSS, Atom, JSON |
+| `item-body` | RSS item has only `contentText`, which RSS does not emit | RSS |
+| `title` | Item title is over 150 characters or contains HTML | RSS, Atom, JSON |
+| `item-count` | Feed has more than 100 items without `paging` | RSS, Atom, JSON |
+| `undeclared-prefix` | `customXml` uses a namespace prefix that is not declared | RSS, Atom |
+
 `lintInput` never throws. It returns the warnings as a `string[]`, empty when there are none. `serveFeed` doesn't call it; it's meant for tests and CI:
 :::
 :::kiritan{locale=ja}
 ## リント
 
 `validateInput` がエラーにするのは、不正なドキュメントになる入力だけです。たとえばフィードのタイトルや Atom の author がない場合です。`lintInput` は、仕様上は省略可能でも、リーダーやディレクトリが期待している項目がないことも指摘します。フィードの `description`、`language`、`image` がない、記事に `id`、`author`、日付がない、`podcast` を設定したのにポッドキャストのメタデータが足りない、などです。よくある間違いも見つけます。記事の `id` の重複、`en-US` を `en_US` と書いた場合のような言語タグではない `language`、未来の日付 (多くはタイムゾーンの取り違え)、`content` や `description` に残った相対 URL、`type` がない enclosure (RSS では `length` がない場合も)、本文が `contentText` だけの RSS の記事 (RSS には `contentText` が出力されません)、長すぎるタイトルや HTML を含むタイトル、`customXml` で使った未宣言の接頭辞 (XML パーサーがフィード全体を受け付けません)、`paging` なしで 100 件を超える記事などです。
+
+20 個のルール ID と検査対象のフォーマットは次のとおりです。
+
+| ルール ID | 警告する条件 | フォーマット |
+| --- | --- | --- |
+| `feed-description` | フィードに `description` がない | RSS、Atom、JSON |
+| `feed-language` | フィードに `language` がない | RSS、Atom、JSON |
+| `language-tag` | フィードまたは記事の言語が有効な言語タグではない | RSS のフィード、Atom、JSON |
+| `feed-image` | フィードに `image` も `favicon` もない | RSS、Atom、JSON |
+| `atom-feed-id` | Atom フィードに `id`、`link`、`feedUrl` がない | Atom |
+| `atom-feed-link` | Atom フィードに人間向けの `link` がない | Atom |
+| `paging-archive-current` | アーカイブページングに `current` リンクがない | RSS、Atom |
+| `podcast-incomplete` | RSS ポッドキャストに `image`、`category`、`explicit` のいずれかがない | RSS |
+| `podcast-text-length` | ポッドキャストのテキストが推奨文字数を超える | RSS |
+| `item-id` | 記事に `id` がない | RSS、Atom、JSON |
+| `item-date` | 記事に日付がない、または RSS 記事に `published` がない | RSS、Atom、JSON |
+| `item-author` | 記事に著者がなく、フィードの著者も継承できない | RSS、Atom、JSON |
+| `duplicate-id` | 複数の記事が同じ `id` または `link` を使う | RSS、Atom、JSON |
+| `future-date` | `published` または `updated` が 1 日を超えて未来 | RSS、Atom、JSON |
+| `relative-url` | 記事の `content` または `description` に相対 URL がある | RSS、Atom、JSON |
+| `enclosure` | enclosure に MIME `type` がない。RSS では `length` と複数指定も検査 | RSS、Atom、JSON |
+| `item-body` | RSS 記事が `contentText` だけで、RSS には出力されない | RSS |
+| `title` | 記事のタイトルが 150 文字を超える、または HTML を含む | RSS、Atom、JSON |
+| `item-count` | `paging` なしで記事が 100 件を超える | RSS、Atom、JSON |
+| `undeclared-prefix` | `customXml` が未宣言の名前空間接頭辞を使う | RSS、Atom |
 
 `lintInput` は例外を投げず、警告を `string[]` で返します。問題がなければ空の配列です。`serveFeed` はこれを呼ばないので、テストや CI で使ってください。
 :::

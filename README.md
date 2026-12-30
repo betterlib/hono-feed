@@ -995,6 +995,31 @@ const xml = toAtom({ options, items }, { baseUrl: 'https://example.com' })
 
 `validateInput` rejects only what would break the document, such as a missing feed title or a missing Atom author. `lintInput` also flags fields that the spec makes optional but readers and directories expect: a missing feed `description`, `language` or `image`, an item without an `id`, `author` or date, incomplete podcast metadata when `podcast` is set, and so on. It catches common mistakes too: duplicate item ids, a `language` that isn't a language tag, such as `en_US` instead of `en-US`, a date in the future (usually a time zone mix-up), relative URLs left in `content` or `description`, an enclosure without `type` (or, in RSS, without `length`), an RSS item whose only body is `contentText` (which RSS leaves out), an overlong title or one containing HTML, a `customXml` prefix that nothing declares (XML parsers reject the whole feed), and more than 100 items without `paging`.
 
+The 20 rule IDs and the formats they inspect are:
+
+| Rule ID | Trigger | Formats |
+| --- | --- | --- |
+| `feed-description` | Feed has no `description` | RSS, Atom, JSON |
+| `feed-language` | Feed has no `language` | RSS, Atom, JSON |
+| `language-tag` | Feed or item language is not a valid language tag | RSS feed, Atom, JSON |
+| `feed-image` | Feed has neither `image` nor `favicon` | RSS, Atom, JSON |
+| `atom-feed-id` | Atom feed has no `id`, `link` or `feedUrl` | Atom |
+| `atom-feed-link` | Atom feed has no human-readable `link` | Atom |
+| `paging-archive-current` | Archive paging has no `current` link | RSS, Atom |
+| `podcast-incomplete` | RSS podcast lacks `image`, `category` or `explicit` | RSS |
+| `podcast-text-length` | Podcast text exceeds its documented character limit | RSS |
+| `item-id` | Item has no `id` | RSS, Atom, JSON |
+| `item-date` | Item has no date, or RSS item has no `published` date | RSS, Atom, JSON |
+| `item-author` | Item has no author and no inherited feed author | RSS, Atom, JSON |
+| `duplicate-id` | Items reuse an `id` or `link` | RSS, Atom, JSON |
+| `future-date` | `published` or `updated` is more than one day in the future | RSS, Atom, JSON |
+| `relative-url` | Item `content` or `description` contains a relative URL | RSS, Atom, JSON |
+| `enclosure` | Enclosure has no MIME `type`; RSS also checks `length` and extra enclosures | RSS, Atom, JSON |
+| `item-body` | RSS item has only `contentText`, which RSS does not emit | RSS |
+| `title` | Item title is over 150 characters or contains HTML | RSS, Atom, JSON |
+| `item-count` | Feed has more than 100 items without `paging` | RSS, Atom, JSON |
+| `undeclared-prefix` | `customXml` uses a namespace prefix that is not declared | RSS, Atom |
+
 `lintInput` never throws. It returns the warnings as a `string[]`, empty when there are none. `serveFeed` doesn't call it; it's meant for tests and CI:
 
 ```ts
