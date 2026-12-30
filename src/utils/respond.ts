@@ -141,16 +141,19 @@ function splitLinkValues(value: string): string[] {
   return parts
 }
 
-/** The part of a list header that isn't already on the context, so `Vary: Accept` set by a middleware isn't repeated. Field names in `Vary` compare case-insensitively (RFC 9110 §5.1), and `Vary: *` already covers everything. */
-function missingListValue(name: string, value: string, existing: string | null): string {
-  if (!existing) return value
-  if (name === 'Vary') {
-    const present = existing.split(',').map((field) => field.trim().toLowerCase())
-    return present.includes('*') || present.includes(value.toLowerCase()) ? '' : value
-  }
-  const present = new Set(splitLinkValues(existing))
-  return splitLinkValues(value)
-    .filter((link) => !present.has(link))
+/** A list header with repeated values dropped, keeping the first of each, so `Vary: Accept` set by a middleware isn't repeated by ours. Field names in `Vary` compare case-insensitively (RFC 9110 §5.1), and `Vary: *` already covers everything, so it stands alone. */
+function dedupeListValue(name: string, value: string): string {
+  const parts =
+    name === 'Vary' ? value.split(',').map((field) => field.trim()) : splitLinkValues(value)
+  if (name === 'Vary' && parts.includes('*')) return '*'
+  const seen = new Set<string>()
+  return parts
+    .filter((part) => {
+      const key = name === 'Vary' ? part.toLowerCase() : part
+      if (seen.has(key)) return false
+      seen.add(key)
+      return true
+    })
     .join(', ')
 }
 
@@ -162,13 +165,7 @@ function sendWithHeaders(
 ): Response {
   const isList = ([name]: [string, string]) => LIST_HEADERS.includes(name)
   const entries = Object.entries(headers)
-  const lists = entries
-    .filter(isList)
-    .map(([name, value]): [string, string] => [
-      name,
-      missingListValue(name, value, c.res.headers.get(name)),
-    ])
-    .filter(([, value]) => value !== '')
+  const lists = entries.filter(isList)
   for (const [name, value] of lists) c.header(name, value, { append: true })
 
   const res = send(Object.fromEntries(entries.filter((entry) => !isList(entry))))
@@ -177,6 +174,15 @@ function sendWithHeaders(
     if (`, ${res.headers.get(name)}, `.includes(`, ${value}, `)) continue
     res.headers.append(name, value)
     c.res.headers.append(name, value)
+  }
+  // Whatever was already on the context is only visible merged into `res` now: before v4.8 a `c.header` value isn't on `c.res` yet, and reading `c.res` before `send` would create its default 404 response and leak its `Content-Type` into a 304. Drop any repeats the append created, on both responses for the takeover above.
+  for (const [name] of lists) {
+    const current = res.headers.get(name)
+    if (!current) continue
+    const deduped = dedupeListValue(name, current)
+    if (deduped === current) continue
+    res.headers.set(name, deduped)
+    c.res.headers.set(name, deduped)
   }
   return res
 }
