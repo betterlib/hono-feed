@@ -3,6 +3,9 @@
   "compilerOptions": {
     "paths": {
       "hono-feed": ["../src/index.ts"],
+      "hono-feed/rss": ["../src/formats/rss/index.ts"],
+      "hono-feed/atom": ["../src/formats/atom/index.ts"],
+      "hono-feed/json": ["../src/formats/json/index.ts"],
       "hono-feed/*": ["../src/*/index.ts"]
     }
   },
