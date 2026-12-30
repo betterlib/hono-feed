@@ -119,6 +119,30 @@ describe('serveFeed', () => {
       expect(res.headers.get('vary')).toBe('Accept-Encoding, Accept')
     })
 
+    it('does not repeat a Vary or a Link that is already there', async () => {
+      const a = new Hono()
+      a.get('/feed', (c) => {
+        c.header('Vary', 'accept')
+        c.header('Link', '<https://hub.example/>; rel="hub"')
+        return serveFeed(c, hubFeed())
+      })
+      const res = await a.request('/feed')
+      expect(res.headers.get('vary')).toBe('accept')
+      expect(res.headers.get('link')).toBe(
+        '<https://hub.example/>; rel="hub", <http://localhost/feed>; rel="self"',
+      )
+    })
+
+    it('adds nothing to a Vary of *', async () => {
+      const a = new Hono()
+      a.get('/feed', (c) => {
+        c.header('Vary', '*')
+        return serveFeed(c, buildFeed())
+      })
+      const res = await a.request('/feed')
+      expect(res.headers.get('vary')).toBe('*')
+    })
+
     it('does the same on a 304 answered by etagFrom', async () => {
       const a = new Hono()
       a.get('/feed', (c) => {

@@ -120,6 +120,40 @@ const NOT_MODIFIED_OMITTED: ReadonlySet<string> = new Set(['Content-Type', 'Cont
 // Headers that hold a list, to which a middleware or the route may already have added its own values.
 const LIST_HEADERS = ['Vary', 'Link']
 
+// Split a `Link` value into its link-values; commas inside `<…>` or a quoted parameter don't separate them (RFC 8288 §3).
+function splitLinkValues(value: string): string[] {
+  const parts: string[] = []
+  let current = ''
+  let inTarget = false
+  let inQuotes = false
+  for (const char of value) {
+    if (char === '"' && !inTarget) inQuotes = !inQuotes
+    else if (char === '<' && !inQuotes) inTarget = true
+    else if (char === '>' && !inQuotes) inTarget = false
+    if (char === ',' && !inTarget && !inQuotes) {
+      parts.push(current.trim())
+      current = ''
+    } else {
+      current += char
+    }
+  }
+  if (current.trim()) parts.push(current.trim())
+  return parts
+}
+
+/** The part of a list header that isn't already on the context, so `Vary: Accept` set by a middleware isn't repeated. Field names in `Vary` compare case-insensitively (RFC 9110 §5.1), and `Vary: *` already covers everything. */
+function missingListValue(name: string, value: string, existing: string | null): string {
+  if (!existing) return value
+  if (name === 'Vary') {
+    const present = existing.split(',').map((field) => field.trim().toLowerCase())
+    return present.includes('*') || present.includes(value.toLowerCase()) ? '' : value
+  }
+  const present = new Set(splitLinkValues(existing))
+  return splitLinkValues(value)
+    .filter((link) => !present.has(link))
+    .join(', ')
+}
+
 /** Build a response with `send`, adding `Vary` and `Link` to the values already on the context instead of replacing them. */
 function sendWithHeaders(
   c: Context,
@@ -128,7 +162,13 @@ function sendWithHeaders(
 ): Response {
   const isList = ([name]: [string, string]) => LIST_HEADERS.includes(name)
   const entries = Object.entries(headers)
-  const lists = entries.filter(isList)
+  const lists = entries
+    .filter(isList)
+    .map(([name, value]): [string, string] => [
+      name,
+      missingListValue(name, value, c.res.headers.get(name)),
+    ])
+    .filter(([, value]) => value !== '')
   for (const [name, value] of lists) c.header(name, value, { append: true })
 
   const res = send(Object.fromEntries(entries.filter((entry) => !isList(entry))))
